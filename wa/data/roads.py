@@ -100,7 +100,7 @@ STRAY = 3.0       # km: a piece of a road's network shorter than this and joined
 CROSSING = 0.5    # km: a shared stretch shorter than this, with the road going on at both its ends, is not a break
 SIDE = 0.6        # km: strands of one road this near each other are the two sides of the same road
 SHORT = 1.0       # km: a line shorter than this is a leftover at a junction and is dropped
-SNAP = 0.4        # km: a line's end this near another road's line is tied onto it
+SNAP = 0.5        # km: a line's end this near another road's line is tied onto it
 APART, ALONG = 0.2, 2.0   # km: no two lines may run within APART of each other for more than ALONG
 
 # ref: (rank, well-known name). The kind is the ref's first letters.
@@ -136,6 +136,9 @@ EXTRA = {'SR-25': {'1106088117275': 'Little Sheep Creek Rd'},       # its last 1
          'US-2': {'110542836956': 'State Rte 41'}}                  # 0.7 km down the state line itself in Newport
 # stretches TIGER leaves out altogether, joined straight: ref -> [(lat, lon of one loose end, lat, lon of the other)]
 MEND = {'US-395': [(46.2713, -119.0891, 46.2777, -119.0909)]}       # 0.7 km in Pasco, north of I-182
+# an end that has to be said: in Newport US-2 goes north, a block east and back south down the state line, all within
+# 0.4 km, and the search for a line's far ends (step 4) takes that for the two sides of one road
+LAST = {'US-2': (48.1778, -117.0396)}
 
 # BEYOND: Natural Earth's records ("uident") that carry each road on outside Washington, chain by chain. A stretch
 # shared by two numbers is under one of them only in Natural Earth too, so nothing is drawn twice there either.
@@ -337,8 +340,9 @@ nets = {ref: network(ref) for ref in INSIDE}
 # ---------------------------------------------------------------------------------------------------------------
 # 3 and 4  shared stretches go to the higher road; each piece left becomes one line
 # ---------------------------------------------------------------------------------------------------------------
-def one_line(segs, net):
-    """the vertices, in order, of the one line through a connected piece: from far end to far end"""
+def one_line(segs, net, last=None):
+    """the vertices, in order, of the one line through a connected piece: from far end to far end (`last`, if
+    given and a vertex of the piece, is one of the two)"""
     verts = sorted({v for s in segs for v in s})
     at = {v: i for i, v in enumerate(verts)}
     n = len(verts)
@@ -354,6 +358,8 @@ def one_line(segs, net):
     ta, tb, tw = np.r_[pairs[:, 0], a[add]], np.r_[pairs[:, 1], b[add]], np.r_[link, w[add]]
     thick = csr_matrix((np.r_[tw, tw], (np.r_[ta, tb], np.r_[tb, ta])), shape=(n, n))
     one = int(np.argmax(dijkstra(thick, indices=0)))    # as far as can be from anywhere is one end ...
+    if last is not None and math.dist(XZ[verts][np.argmin(np.hypot(*(XZ[verts] - last).T))], last) < 0.05:
+        one = int(np.argmin(np.hypot(*(XZ[verts] - last).T)))       # (... unless it has been said)
     two = int(np.argmax(dijkstra(thick, indices=one)))  # ... and as far as can be from that is the other
     way, back = dijkstra(real, indices=one, return_predecessors=True)
     path = [two]
@@ -375,7 +381,7 @@ for ref in INSIDE:
     valid |= set(net)
     raw[ref], kept = [], []
     for p in sorted(pieces(own)[0], key=lambda p: -sum(net[s] for s in p)):
-        path = one_line(p, net)
+        path = one_line(p, net, np.array(to_map(*LAST[ref][::-1])) if ref in LAST else None)
         line = LineString(XZ[path])
         if line.length < SHORT:
             continue
@@ -512,10 +518,16 @@ def put_on(target, q):
 def tie(ref, l, end):
     """the end of line l (0 its first point, -1 its last) made to stop ON the road it meets. True if it was moved"""
     run = l[::-1] if end == 0 else list(l)              # as if the end were the last point
+    if sum(run[-1] in (o[0], o[-1]) for o in lines[ref] + beyond[ref]) > 1:
+        return False                                    # the road carries on from here in another of its own lines
     d, t = min(((LineString(o).distance(Point(run[-1])), o) for o in everything(but=ref)), key=lambda c: c[0])
     if d > SNAP:
         return False
     other = LineString(t)
+    for b in (t[0], t[-1]):                             # the other road ENDS here, on this one's side: it is the
+        if math.dist(b, run[-1]) > 0.03 and math.dist(b, run[-1]) - d < 1e-6 and \
+                LineString(run).distance(Point(b)) < math.dist(b, run[-1]) - 0.02:       # other that will be tied
+            return False
     k = len(run) - 1                                    # the TAIL: back from the end for as long as the line keeps
     while k > 1 and other.distance(Point(run[k - 1])) <= 1.5 * SNAP and length(run[k - 1:]) < 3:    # near the other
         k -= 1
@@ -535,6 +547,9 @@ def tie(ref, l, end):
     keep = [q for q in keep if q != p] + [p]
     if len(keep) < 2 or keep == run:
         return False
+    if length(run) - length(keep) > 0.3:
+        notes.append(f'{ref}: {length(run) - length(keep):.2f} km beside another road cut off its end at '
+                     + '%.4f,%.4f' % to_lonlat(*run[-1])[::-1])
     l[:] = keep[::-1] if end == 0 else keep
     return True
 

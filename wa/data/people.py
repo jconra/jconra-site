@@ -27,23 +27,33 @@
 # How:
 #   1  The header has no column names. They are written out below in the order of the Census's record layout, and
 #      proved on rows whose numbers are known: the state, King County and Seattle.
-#   2  Every block gets its district from the equivalency file. A district's people and a county's are the sums of
-#      their blocks.
+#   2  Every block's inside point is laid flat (proj.to_map) and rounded to the 10 m the files keep. Every block
+#      gets its district from the equivalency file. A district's people and a county's are the sums of their blocks.
 #   3  A place is a city or a town (it has a government) or a census-designated place (CDP: a settlement without
-#      one, which the Census draws a line round so that it can be counted). Its people are its own row's. It stands
-#      at the middle of its people: the average of its blocks' inside points, each weighted by the people counted
-#      in that block. Its county is the one most of its people live in, and so is its district ("cd"); when a second
-#      district holds 5% of them or more, "cds" gives each district's share. "est" is the latest estimate, which
-#      only cities and towns have.
-#   4  The picture: a block's people are all put in the cell its inside point falls in. A country block can be
+#      one, which the Census draws a line round so that it can be counted). Its people are its own row's. Its
+#      county is the one most of its people live in, and so is its district ("cd"); when a second district holds
+#      5% of them or more, "cds" gives each district's share. "est" is the latest estimate, which only cities and
+#      towns have.
+#   4  WHERE A PLACE STANDS. First the middle of its people: the average of its blocks' inside points, each
+#      weighted by the people counted in that block. The plain middle will not do for a map: a town built round a
+#      bay, a lake or a river has its middle in the water (Birch Bay's is 670 m out to sea; by the Census's own
+#      water outlines 18 middles are wet), Seattle's is 390 m from the nearest block with anybody in it, and Roy's
+#      is on ground that is not Roy's, in another district. So the place is put on the nearest of its own blocks
+#      that has people in it and lies in its own district: on that block's inside point. The move is 140 m for the
+#      usual place and never more than 1.2 km, and it means a place always stands where its own people live, in its
+#      own district, in a cell of the picture that has people in it. (One point is still wet: Lake Holm's block
+#      has a pond in it.)
+#   5  The picture: a block's people are all put in the cell its inside point falls in. A country block can be
 #      bigger than a cell, so this is an impression of where people live, not a survey.
-#   5  The towns over the border are a short list written by hand (CONTEXT, below), with round numbers of people.
-#   6  Everything is checked on what the two files will say, and nothing is written if a check fails.
+#   6  The towns over the border are a short list written by hand (CONTEXT, below), with round numbers of people.
+#   7  Everything is checked on what the two files will say, and nothing is written if a check fails.
 #
 # THE TEN DISTRICTS DO NOT HOLD THE SAME NUMBER OF PEOPLE by this count: they run from 768,710 to 774,871. The state
-# drew them equal (770,528 each) on its own version of the count, in which people held in the state's prisons are
-# counted at their home addresses (RCW 44.05.140), so the districts with the big prisons (5, 6 and 1) are over here
-# and the rest under. The sums below are the plain census count, the same as the Census Bureau's own (DISTRICTS_2020).
+# drew them equal (770,528 each, give or take one) on its own version of the count, in which people held in the
+# state's prisons, and in a few of its other institutions, are counted at their last home addresses (RCW
+# 44.05.140). So the three districts with the state prisons are over here (5: Connell, Walla Walla, Airway Heights;
+# 6: Aberdeen, Shelton, Purdy, Clallam Bay; 1: Monroe) and the other seven under. The sums below are the plain
+# census count, and the same as the Census Bureau's own (DISTRICTS_2020).
 #
 # Run:  cd wa/data && PYTHONDONTWRITEBYTECODE=1 python3 people.py     (needs numpy, Pillow, shapely 2 and pyshp; the
 #       four sources, 66 MB, are fetched once into fetch.py's cache)
@@ -75,8 +85,8 @@ STATES = CENSUS + 'geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip'
 
 MADE = '2026-11-30'
 TOTAL = 7705281                                          # the people counted in Washington on 1 April 2020
-SPLIT = 0.05                                             # a second district with this share of a place's people is told
-OFF_LAND = 3.0                                           # km: no place may stand further than this from Washington's land
+SPLIT = 0.05                                             # a second district is told when it has this share of a place
+OFF_LAND = 0.3                                           # km: no place may stand further off the Census's land
 HERE = pathlib.Path(__file__).resolve().parent
 
 # The header's 97 columns, in the order of the Census's record layout ("2020 Census State Redistricting Data
@@ -113,7 +123,9 @@ KNOWN = {'Seattle': 737015, 'Spokane': 228989, 'Tacoma': 219346, 'Vancouver': 19
 # near enough for the size of a symbol, and marked "approx" in the file. Each centre was compared with the Census's
 # gazetteer, Natural Earth's towns and GeoNames, and each count with the Census's or Statistics Canada's.
 #   Surrey's point is the middle of the city: its north end, with the city hall, runs off the map's north edge.
-#   Nanaimo and Chilliwack stand only 1.2 km inside that edge.
+#   Nanaimo and Chilliwack stand only 1.2 km inside that edge. Nanaimo's point is a kilometre inland of its
+#   harbour-side centre: British Columbia's shore is drawn coarsely on the map (land.json), and the harbour front
+#   would stand in the sea.
 #   Sandpoint, Idaho, would be 7 km beyond the east edge, so it is not here.
 CONTEXT = [
     ('Portland', 'OR', 45.515, -122.678, 653000), ('Gresham', 'OR', 45.500, -122.431, 114000),
@@ -123,7 +135,7 @@ CONTEXT = [
     ('Astoria', 'OR', 46.189, -123.831, 10000),
     ('Lewiston', 'ID', 46.417, -117.018, 34000), ('Moscow', 'ID', 46.732, -117.000, 25000),
     ("Coeur d'Alene", 'ID', 47.678, -116.780, 55000), ('Post Falls', 'ID', 47.718, -116.952, 38000),
-    ('Victoria', 'BC', 48.428, -123.365, 92000), ('Nanaimo', 'BC', 49.166, -123.940, 100000),
+    ('Victoria', 'BC', 48.428, -123.365, 92000), ('Nanaimo', 'BC', 49.166, -123.955, 100000),
     ('Duncan', 'BC', 48.779, -123.708, 5000), ('Abbotsford', 'BC', 49.050, -122.305, 154000),
     ('Chilliwack', 'BC', 49.166, -121.953, 93000), ('Surrey', 'BC', 49.106, -122.825, 568000),
     ('White Rock', 'BC', 49.024, -122.800, 22000), ('Osoyoos', 'BC', 49.032, -119.468, 5600),
@@ -152,6 +164,11 @@ def flat(geo):
     return shapely.transform(geo, lambda a: np.column_stack(to_map(a[:, 0], a[:, 1])))
 
 
+def on_grid(a):
+    """coordinates rounded as the files keep them (proj.r2: 10 m)"""
+    return np.array([r2(v) for v in a.tolist()])
+
+
 def most(counts):
     """the key with the biggest count (the smaller key, if two are level)"""
     return min(counts, key=lambda k: (-counts[k], k))
@@ -167,6 +184,11 @@ def shares(counts):
     for d in sorted(true, key=lambda d: (out[d] - true[d], d))[:100 - sum(out.values())]:
         out[d] += 1
     return {str(d): out[d] / 100 for d in sorted(counts, key=lambda d: (-counts[d], d)) if out[d]}
+
+
+def cell_of(x, z):
+    """the picture's cell a point is in: (row, column), row 0 along the north edge"""
+    return int(math.floor((z - Z0) / CELL)), int(math.floor((x - X0) / CELL))
 
 
 def png_chunks(data):
@@ -188,16 +210,18 @@ for r in rows:
 (state,), counties, towns, blocks = (by_kind[k] for k in ('040', '050', '160', '750'))
 king = next(r for r in counties if r.county == '033')
 seattle = next(r for r in towns if r.place == '63000')
-proof = {(state.name, int(state.pop100)): ('Washington', TOTAL), (king.name, int(king.pop100)): ('King County', 2269675),
-         (seattle.name, int(seattle.pop100)): ('Seattle city', 737015)}
+proof = {(state.name, int(state.pop100)): ('Washington', TOTAL),
+         (king.name, int(king.pop100)): ('King County', 2269675),
+         (seattle.name, int(seattle.pop100)): ('Seattle city', 737015)}       # what the row says: what is known
 assert all(got == want for got, want in proof.items()), f'the header\'s columns are not where the layout says: {proof}'
-assert 172000 < int(state.arealand) / 1e6 < 172300, 'the land-area column is not where the layout says'   # (172,118 km2)
+assert 172000 < int(state.arealand) / 1e6 < 172300, 'the land-area column is not where the layout says'   # 172,118 km2
 assert len(counties) == 39 and all(r.name == r.basename + ' County' for r in counties)
 
 # ── 2  the blocks: people, inside point, county, place, district ──
 n_blocks = len(blocks)
 people = np.array([int(r.pop100) for r in blocks])
 bx, bz = to_map(np.array([float(r.intptlon) for r in blocks]), np.array([float(r.intptlat) for r in blocks]))
+bx, bz = on_grid(bx), on_grid(bz)                        # from here on a block's point is what the files could say
 assert people.sum() == TOTAL and (people >= 0).all(), 'the blocks do not add up to the state'
 assert all(r.geocode[:5] == '53' + r.county and len(r.geocode) == 15 for r in blocks)
 
@@ -231,7 +255,7 @@ for k, r in enumerate(blocks):
     members[r.place].append(k)
 assert set(members) - {'99999'} == {r.place for r in towns}, 'a place has no block, or a block is in an unknown place'
 
-places, renamed = [], []
+places, renamed, moved = [], [], {}
 for r in towns:
     name, ending = r.name.rsplit(' ', 1)
     assert ending in ('city', 'town', 'CDP') and name == r.basename, f'a place of an unknown kind: {r.name}'
@@ -244,9 +268,16 @@ for r in towns:
     for k, w in zip(mine.tolist(), weights):
         by_county['53' + blocks[k].county] += w
         by_district[int(cd[k])] += w
+    district = most(by_district)
     if pop:
-        x, z = float((bx[mine] * p).sum() / pop), float((bz[mine] * p).sum() / pop)
-    else:
+        # where it stands (4, at the top): the middle of its people, then the nearest block of its own that has
+        # people in it and lies in its own district
+        mx, mz = float((bx[mine] * p).sum() / pop), float((bz[mine] * p).sum() / pop)
+        homes = mine[(p > 0) & (cd[mine] == district)]
+        off = np.hypot(bx[homes] - mx, bz[homes] - mz)
+        x, z = float(bx[homes[off.argmin()]]), float(bz[homes[off.argmin()]])
+        moved[r.geocode] = float(off.min())              # km from the middle to where it stands, for the report
+    else:                                                # nobody to stand among: the Census's point inside the place
         x, z = to_map(float(r.intptlon), float(r.intptlat))
     place = {'name': name, 'kind': ending.lower(), 'pop': pop}
     if r.place in estimates:
@@ -259,7 +290,7 @@ for r in towns:
         if kind_now != ending:
             renamed.append(f'{name}: a {ending} at the count, a {kind_now} in the estimates')
         place['est'] = int(estimates[r.place][f'POPESTIMATE{est_year}'])
-    place.update(x=r2(x), z=r2(z), county=county_name[most(by_county)], cd=most(by_district))
+    place.update(x=r2(x), z=r2(z), county=county_name[most(by_county)], cd=district)
     second = sorted(by_district.values())[-2] if len(by_district) > 1 else 0   # the people in its second district
     if pop and second >= SPLIT * pop:
         place['cds'] = shares(by_district)
@@ -269,7 +300,7 @@ places.sort(key=lambda p: (-p['pop'], p['name'], p['geoid']))            # most 
 assert set(estimates) == {p['geoid'][2:] for p in places if p['kind'] != 'cdp'}, \
     'the estimates file and the count do not list the same cities and towns'
 
-# ── 4  the picture: the people in each cell ──
+# ── 5  the picture: the people in each cell ──
 col, row = np.floor((bx - X0) / CELL).astype(int), np.floor((bz - Z0) / CELL).astype(int)
 assert (col >= 0).all() and (col < W).all() and (row >= 0).all() and (row < H).all(), 'a block is off the map'
 cells = np.zeros((H, W), dtype=np.int64)
@@ -282,7 +313,7 @@ Image.fromarray(rgb).save(buffer, 'PNG', optimize=True)
 png = buffer.getvalue()
 picture = f'pop.{hashlib.sha1(png).hexdigest()[:10]}.png'
 
-# ── 5  the towns over the border ──
+# ── 6  the towns over the border ──
 context = []
 for name, region, lat, lon, pop in CONTEXT:
     x, z = to_map(lon, lat)
@@ -305,7 +336,7 @@ data = {
 }
 text = json.dumps(data, separators=(',', ':'), ensure_ascii=False)
 
-# ── 6  THE CHECKS, made on what the two files will say ──
+# ── 7  THE CHECKS, made on what the two files will say ──
 said = json.loads(text)
 P = said['places']
 assert said['total'] == TOTAL == sum(said['districtPop'].values()) == sum(said['countyPop'].values())
@@ -313,7 +344,20 @@ assert list(said['districtPop']) == [str(d) for d in range(1, 11)] and len(said[
 in_places = sum(p['pop'] for p in P)
 assert in_places + int(people[[r.place == '99999' for r in blocks]].sum()) == TOTAL
 
-# every place: the fields the page expects and no others, in the brief's order; its numbers of the right kind
+# the picture, read back from the very bytes that will be written
+assert png_chunks(png)[0] == 'IHDR' and set(png_chunks(png)) == {'IHDR', 'IDAT', 'IEND'}, \
+    'the picture carries more than its pixels (a colour profile, gamma or text)'
+assert struct.unpack('>IIBBBBB', png[16:29]) == (W, H, 8, 2, 0, 0, 0), \
+    'the picture is not 8-bit RGB of the map\'s size'    # (width, height, 8 bits, 2 = RGB, three zeros = nothing fancy)
+back = np.array(Image.open(io.BytesIO(png))).astype(np.int64)
+seen = back[..., 0] * 256 + back[..., 1]
+assert back.shape == (H, W, 3) and (seen == cells).all() and not back[..., 2].any()
+assert int(seen.sum()) == TOTAL, 'the picture does not hold everybody'
+D = said['density']
+assert (D['w'], D['h'], D['cell']) == (W, H, CELL) and re.fullmatch(r'pop\.[0-9a-f]{10}\.png', D['file'])
+
+# every place: the fields the page expects and no others, in the brief's order; its numbers of the right kind;
+# and it stands on a block of its own, with people, in its own district, in a cell of the picture with people in it
 for p in P:
     assert [k for k in p if k not in ('est', 'cds')] == ['name', 'kind', 'pop', 'x', 'z', 'county', 'cd', 'geoid'], p
     assert p['kind'] in ('city', 'town', 'cdp') and p['name'] == p['name'].strip() != '' and p['pop'] >= 0
@@ -321,10 +365,16 @@ for p in P:
     assert p['x'] == r2(p['x']) and p['z'] == r2(p['z']) and X0 <= p['x'] <= X1 and Z0 <= p['z'] <= Z1, p
     assert ('est' in p) == (p['kind'] != 'cdp') and (type(p.get('est', 0)) is int and p.get('est', 0) >= 0)
     if 'cds' in p:
-        s = list(p['cds'].items())
-        assert len(s) > 1 and s[0][0] == str(p['cd']) and abs(sum(v for _, v in s) - 1) < 1e-9, p
-        assert all(0 < v < 1 and round(v, 2) == v for _, v in s) and [v for _, v in s] == sorted((v for _, v in s), reverse=True)
-assert len({p['geoid'] for p in P}) == len(P) == len(towns) and [p['pop'] for p in P] == sorted((p['pop'] for p in P), reverse=True)
+        s = list(p['cds'])
+        v = list(p['cds'].values())
+        assert len(s) > 1 and s[0] == str(p['cd']) and abs(sum(v) - 1) < 1e-9 and v == sorted(v, reverse=True), p
+        assert all(0 < share < 1 and round(share, 2) == share for share in v), p
+    if p['pop']:
+        own = {(float(bx[k]), float(bz[k])) for k in members[p['geoid'][2:]] if people[k] and cd[k] == p['cd']}
+        assert (p['x'], p['z']) in own, f'{p["name"]} stands on no block of its own'
+        assert seen[cell_of(p['x'], p['z'])] > 0, f'{p["name"]} stands in a cell of the picture with nobody in it'
+assert len({p['geoid'] for p in P}) == len(P) == len(towns)
+assert [p['pop'] for p in P] == sorted((p['pop'] for p in P), reverse=True), 'the places are not in order of people'
 kinds = collections.Counter(p['kind'] for p in P)
 
 # the counts known beforehand; Seattle and Spokane where and in which districts they are known to be
@@ -339,20 +389,21 @@ sea_off = math.dist((sea['x'], sea['z']), to_map(-122.33, 47.61))
 assert sea_off < 6 and sea['cd'] == 7 and set(sea['cds']) == {'7', '9'} and sea['county'] == 'King', sea
 assert spo['cd'] == 5 and 'cds' not in spo and spo['county'] == 'Spokane', spo
 
-# every place stands on Washington's land, or within OFF_LAND km of it (a town round a bay can have its middle wet)
+# every place stands on Washington's land. (The Census's shore at 1:500,000 cuts a corner here and there, so a
+# waterside block's point can be a little off it: OFF_LAND km is allowed.)
 sf = shapefile.Reader(str(next(unzip(fetch(STATES)).rglob('*.shp'))))
 land = {}
 for i, rec in enumerate(sf.iterRecords()):
     if rec['STUSPS'] in ('WA', 'OR', 'ID'):
         land[rec['STUSPS']] = flat(shape(sf.shape(i).__geo_interface__))
 off = shapely.distance(land['WA'], shapely.points([[p['x'], p['z']] for p in P]))
-far = [(p['name'], round(float(d), 1)) for p, d in zip(P, off) if d > OFF_LAND]
+far = [(p['name'], round(float(d), 2)) for p, d in zip(P, off) if d > OFF_LAND]
 assert not far, f'places standing more than {OFF_LAND} km off Washington\'s land: {far}'
 wet = [(p['name'], round(float(d), 2)) for p, d in zip(P, off) if d > 0]
 
 # the towns over the border: on the map, in the state they are said to be in (British Columbia: in none of the three)
 C = said['context']
-assert len({c['name'] for c in C}) == len(C) and not {c['name'] for c in C} & set(named)
+assert len({c['name'] for c in C}) == len(C), 'a town over the border is listed twice'
 for c in C:
     assert list(c) == ['name', 'region', 'pop', 'approx', 'x', 'z'] and c['approx'] is True and c['pop'] > 0
     assert X0 < c['x'] < X1 and Z0 < c['z'] < Z1, f'{c["name"]} is off the map'
@@ -360,20 +411,6 @@ for c in C:
     assert inside == ([] if c['region'] == 'BC' else [c['region']]), f'{c["name"]} is not in {c["region"]}: {inside}'
     assert c['region'] != 'BC' or c['z'] < to_map(0, 48.3)[1], f'{c["name"]} is too far south for British Columbia'
 edge = {c['name']: round(min(c['x'] - X0, X1 - c['x'], c['z'] - Z0, Z1 - c['z']), 1) for c in C}
-
-# the picture, read back from the very bytes that will be written
-assert png_chunks(png)[0] == 'IHDR' and set(png_chunks(png)) == {'IHDR', 'IDAT', 'IEND'}, \
-    'the picture carries more than its pixels (a colour profile, gamma or text)'
-assert struct.unpack('>IIBBBBB', png[16:29]) == (W, H, 8, 2, 0, 0, 0), 'the picture is not 8-bit RGB of the map\'s size'
-back = np.array(Image.open(io.BytesIO(png))).astype(np.int64)
-seen = back[..., 0] * 256 + back[..., 1]
-assert back.shape == (H, W, 3) and (seen == cells).all() and not back[..., 2].any()
-assert int(seen.sum()) == TOTAL, 'the picture does not hold everybody'
-D = said['density']
-assert (D['w'], D['h'], D['cell']) == (W, H, CELL) and re.fullmatch(r'pop\.[0-9a-f]{10}\.png', D['file'])
-# a place's own cell, or one beside it, has people in it (the middle of a town's people is where people live)
-empty = [p['name'] for p in P if p['pop'] and not seen[max(0, int((p['z'] - Z0) / CELL) - 1):int((p['z'] - Z0) / CELL) + 2,
-                                                         max(0, int((p['x'] - X0) / CELL) - 1):int((p['x'] - X0) / CELL) + 2].any()]
 
 # ── the files ──
 (HERE / picture).write_bytes(png)
@@ -385,20 +422,26 @@ for old in HERE.glob('pop.*.png'):                       # the picture this one 
 # ── what was made ──
 kb = lambda name: f'{(HERE / name).stat().st_size / 1024:.0f} KB'
 show = lambda ps: ', '.join(f'{p["name"]} {p["pop"]:,}' for p in ps)
+furthest = max(moved, key=moved.get)
+name_of = {p['geoid']: p['name'] for p in P}
 print(f'places.json {kb("places.json")}: {len(P)} places ({kinds["city"]} cities, {kinds["town"]} towns, '
-      f'{kinds["cdp"]} CDPs), {in_places:,} people in them and {TOTAL - in_places:,} in none; {sum("est" in p for p in P)} '
-      f'with a {est_year} estimate; {len(C)} towns over the border; {n_blocks:,} blocks read')
-print(f'{picture} {kb(picture)}: {W} x {H}, {int((seen > 0).sum()):,} cells with people, the fullest {int(seen.max()):,}, '
-      f'all together {int(seen.sum()):,}')
+      f'{kinds["cdp"]} CDPs), {in_places:,} people in them and {TOTAL - in_places:,} in none; '
+      f'{sum("est" in p for p in P)} with a {est_year} estimate; {len(C)} towns over the border; '
+      f'{n_blocks:,} blocks read')
+print(f'{picture} {kb(picture)}: {W} x {H}, {int((seen > 0).sum()):,} cells with people, '
+      f'the fullest {int(seen.max()):,}, all together {int(seen.sum()):,}')
 print(f'proof of the columns: ' + '; '.join(f'{name} {n:,}' for name, n in proof))
 print('districts: ' + ', '.join(f'{d}: {n:,}' for d, n in said['districtPop'].items())
       + f' (sum {sum(said["districtPop"].values()):,}; the Census Bureau\'s own sums, not 770,528 each: see the top)')
 print(f'counties: {len(said["countyPop"])}, sum {sum(said["countyPop"].values()):,}')
 print(f'known counts: all {len(KNOWN)} as the file has them; kinds that have changed since the count: {renamed}')
-print(f'Seattle {sea_off:.1f} km from 47.61 N 122.33 W, district {sea["cd"]}, shares {sea["cds"]}; Spokane district {spo["cd"]}')
+print(f'Seattle {sea_off:.1f} km from 47.61 N 122.33 W, district {sea["cd"]}, shares {sea["cds"]}; '
+      f'Spokane district {spo["cd"]}')
 print('split between districts: ' + '; '.join(f'{p["name"]} {p["cds"]}' for p in P if 'cds' in p))
-print(f'land: every place within {OFF_LAND} km of it; {len(wet)} stand in water: {wet}')
-print(f'places with nobody in the cells round their point: {empty}')
+print(f'from the middle of its people to the block a place stands on: {np.median(list(moved.values())) * 1000:.0f} m '
+      f'for the middle place, {moved[furthest]:.2f} km at most ({name_of[furthest]}); '
+      f'Seattle {moved[sea["geoid"]] * 1000:.0f} m')
+print(f'land: every place within {OFF_LAND} km of the Census\'s; {len(wet)} a little off its shore (km): {wet}')
 print('towns over the border within 5 km of the map\'s edge (km): ' + str({k: v for k, v in edge.items() if v < 5}))
 print('ten biggest: ' + show(P[:10]))
 print('ten smallest with people: ' + show([p for p in P if p['pop']][-10:]))

@@ -62,6 +62,7 @@ NE = 'https://naturalearth.s3.amazonaws.com/10m_physical/'
 STATES = 'https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'water.json')
 DEBUG = os.environ.get('WA_DEBUG')
+ONLY = os.environ.get('WA_ONLY')                       # for trying things: only these rivers (a|b|c), and nothing is written
 
 # the counties read (5-digit FIPS): all 39 of Washington, the Oregon counties along the Columbia (and Clackamas for
 # the Willamette, Wallowa for the Snake), the Idaho counties along the border (and Idaho County for the Snake above
@@ -160,7 +161,10 @@ def full_name(n):
     return NICE[n] if n in NICE else ' '.join(WORDS.get(w, w) for w in n.split())
 
 
+# named like running water. A river or creek is one whatever TIGER classes its outline as; a slough, channel or
+# wasteway only when classed as a stream (the others are backwater lakes)
 RIVERISH = re.compile(r'(Riv|Crk|Slough|Slu|Chnnl|Waterway|Frk|Cnl|Wasteway|Ditch|Drain)$')
+STREAM = re.compile(r'(Riv|Crk|Frk)$')
 # a piece named like this is a bay or an arm of the lake it opens on, not a lake of its own
 BAYISH = re.compile(r'(Bay|Cv|Arm|Horn|Beach|Narrows|Hole)$|^(North|South|East|West) End '
                     r'|^(Devils Punch Bowl|Osborn Bay Lk|Little Kachess Lk)$')
@@ -208,7 +212,7 @@ def kind_of(name, mtfcc, county):
         return 'river', POOLS[name]
     if (name, county) in POOLS_IN:
         return 'river', POOLS_IN[(name, county)]
-    if RIVERISH.search(name):
+    if RIVERISH.search(name) and (mtfcc.startswith('H30') or STREAM.search(name)):
         return 'river', name
     return 'lake', name
 
@@ -269,6 +273,19 @@ def read_ne(name):
         if g.intersects(RECT):
             out.append((sf.record(i).as_dict(), g))
     return out
+
+
+def read_canada(states):
+    """British Columbia's land from Natural Earth: its mainland north of the border, and the islands that are not
+    the states' own"""
+    out = []
+    for r, g in read_ne('ne_10m_land'):
+        for p in polys(g.intersection(RECT)):
+            if p.area > 20000:
+                out.append(p.intersection(box(X0, Z0, X1, ZB)))
+            elif states.distance(p.representative_point()) > 3:
+                out.append(p)
+    return unary_union(out)
 
 
 def read_states():
@@ -393,16 +410,22 @@ NAMED_HERE = [(47.224, -122.178, 'Lake Tapps', True), (47.700, -121.662, 'South 
 # TIGER 2023 still draws Lake Mills and Lake Aldwell on the Elwha; both were drained when the dams came out (2011-14)
 DRAINED = {'Lk Mills', 'Lk Aldwell'}
 # dammed lakes that TIGER classes as plain lakes
+NATURAL = {'Lk Kapowsin'}                              # and one it classes a reservoir that a mudflow made
 RESERVOIRS = {'Franklin D Roosevelt Lk', 'Baker Lk', 'Lk Shannon', 'Rimrock Lk', 'Mayfield Lk', 'Bumping Lk',
               'Kachess Lk', 'Cle Elum Lk', 'Wynoochee Lk', 'Billy Clap Lk', 'Skookumchuck Lk', 'Sullivan Lk'}
 MIN_LAKE, MIN_LAKE_OUT = 1.5, 5.0                      # km2: the smallest lake kept in Washington, and elsewhere
 
 
 def tidy(g, salt_near, part=0.05, hole=0.05):
-    """an outline as the file keeps it: simplified to TOL, no islands or bits under `hole`/`part` km2, nothing on
-    salt water, corners on the 10 m grid"""
-    g = g.simplify(TOL, preserve_topology=True)
-    g = unary_union([Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= hole]) for p in polys(g) if p.area >= part])
+    """an outline as the file keeps it: simplified to TOL (narrow water more gently: by a quarter of its mean width,
+    down to 30 m, or opposite banks would cross), no islands or bits under `hole`/`part` km2, nothing on salt water,
+    corners on the 10 m grid"""
+    kept = []
+    for p in polys(g):
+        if p.area >= part:
+            p = p.simplify(min(TOL, max(0.03, 0.5 * p.area / p.length)), preserve_topology=True)   # mean width = 2 x area / shore
+            kept.append(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= hole]))
+    g = unary_union(kept)
     if salt_near is not None and not salt_near.is_empty:
         g = g.difference(salt_near)
     g = shapely.set_precision(g, 0.01)
@@ -456,7 +479,7 @@ def thread(bounds, res, src, target, own_lines, own_area, lakes, mouth_water, ot
     code[burn(lakes, shp, tr)] = 3
     code[burn(mouth_water, shp, tr) & (code != 3)] = 4
     code[burn(own_area, shp, tr)] = 2
-    code[burn(own_lines, shp, tr) & ((code == 0) | (code == 7))] = 1
+    code[burn(own_lines, shp, tr) & (code != 2)] = 1
     tg = burn([target], shp, tr)
     rows, cols = np.nonzero((code > 0) | tg)
     lin = rows.astype(np.int64) * nx + cols
@@ -482,14 +505,15 @@ def thread(bounds, res, src, target, own_lines, own_area, lakes, mouth_water, ot
         ww.append(res * math.hypot(dr, dc) * 0.5 * (cost[a] + cost[b]))
     ii, jj, ww = np.concatenate(ii), np.concatenate(jj), np.concatenate(ww)
     G = sparse.coo_matrix((ww, (ii, jj)), shape=(n, n)).tocsr()
-    ncomp, lab = csgraph.connected_components(G, directed=False)
+    # the separate parts of the water proper, and of the other streams: counted apart, because two reaches of a river
+    # either side of a dam are still two parts when some creek and canal happen to join them the long way round
+    same = (cd[ii] == 7) == (cd[jj] == 7)
+    ncomp, lab = csgraph.connected_components(sparse.coo_matrix((ww[same], (ii[same], jj[same])), shape=(n, n)).tocsr(), directed=False)
     jumps = {}
     if ncomp > 1:
-        # jumps over gaps (a dam, a break in the drawing): between two separate parts no farther apart than `gap`,
-        # and only to or from a part that holds some of the river's own water, a lake or the target. Looked for
-        # between one shore cell of each 5 x 5 block, then the two nearest cells are found exactly.
-        anchor = np.zeros(ncomp, bool)
-        anchor[lab[(cd == 1) | (cd == 2) | (cd == 3) | tg[rows, cols]]] = True
+        # jumps over gaps (a dam, a break in the drawing): between two parts no farther apart than `gap` and not
+        # already touching. Looked for between one shore cell of each 5 x 5 block of each part, then the two
+        # nearest cells are found exactly.
         deg = np.bincount(np.concatenate([ii, jj]), minlength=n)
         edge = np.nonzero(deg < 8)[0]
         blk = (rows[edge] // BLOCK).astype(np.int64) * (nx // BLOCK + 1) + cols[edge] // BLOCK
@@ -498,7 +522,7 @@ def thread(bounds, res, src, target, own_lines, own_area, lakes, mouth_water, ot
         pairs = cKDTree(np.column_stack((x[rep], z[rep]))).query_pairs(gap + 2 * BLOCK * res, output_type='ndarray')
         if len(pairs):
             a, b = rep[pairs[:, 0]], rep[pairs[:, 1]]
-            k = (lab[a] != lab[b]) & (anchor[lab[a]] | anchor[lab[b]])
+            k = lab[a] != lab[b]
             a, b = a[k], b[k]
         else:
             a = b = np.zeros(0, int)
@@ -517,7 +541,7 @@ def thread(bounds, res, src, target, own_lines, own_area, lakes, mouth_water, ot
                 ca, cb = ca[lab[edge[ca]] == lab[p]], cb[lab[edge[cb]] == lab[q]]
                 dm = np.hypot(exy[ca, 0][:, None] - exy[cb, 0][None, :], exy[ca, 1][:, None] - exy[cb, 1][None, :])
                 u, v = np.unravel_index(np.argmin(dm), dm.shape)
-                if dm[u, v] <= gap:
+                if 1.5 * res < dm[u, v] <= gap:
                     ja.append(edge[ca[u]])
                     jb.append(edge[cb[v]])
                     jd.append(dm[u, v])
@@ -539,7 +563,7 @@ def thread(bounds, res, src, target, own_lines, own_area, lakes, mouth_water, ot
         path.append(pred[path[-1]])
     path = np.array(path)
     used = [(float(x[p]), float(z[p]), jumps[(p, q)]) for p, q in zip(path[:-1].tolist(), path[1:].tolist()) if (p, q) in jumps]
-    info = dict(codes=cd[path], jumps=used, off=float(math.hypot(x[s] - src[0], z[s] - src[1])))
+    info = dict(codes=cd[path], jumps=used, off=float(math.hypot(x[s] - src[0], z[s] - src[1])), xy=np.column_stack((x[path], z[path])))
     return np.column_stack((x[path], z[path])), info
 
 
@@ -676,14 +700,14 @@ SEAS = [
     ('Haro Strait', (48.560, -123.190), ['Haro Strait']),
     ('Rosario Strait', (48.560, -122.750), ['Rosario Strait']),
     ('Admiralty Inlet', (48.110, -122.690), ['Admiralty Inlt']),
-    ('Puget Sound', (47.600, -122.450), ['Puget Sound']),
+    ('Puget Sound', (47.750, -122.440), ['Puget Sound']),
     ('Hood Canal', (47.660, -122.850), ['Hood Cnl']),
     ('Possession Sound', (47.950, -122.330), ['Possession Sound']),
     ('Saratoga Passage', (48.150, -122.520), ['Saratoga Psge']),
     ('Skagit Bay', (48.330, -122.480), ['Skagit Bay']),
     ('Bellingham Bay', (48.700, -122.560), ['Bellingham Bay']),
-    ('Padilla Bay', (48.520, -122.520), ['Padilla Bay']),
-    ('Elliott Bay', (47.605, -122.370), ['Elliott Bay', 'Puget Sound']),
+    ('Padilla Bay', (48.490, -122.520), ['Padilla Bay']),
+    ('Elliott Bay', (47.605, -122.370), ['Salish Sea']),          # TIGER has no piece of this name
     ('Commencement Bay', (47.285, -122.455), ['Commencement Bay']),
     ('Budd Inlet', (47.090, -122.910), ['Budd Inlt']),
     ('Dabob Bay', (47.750, -122.830), ['Dabob Bay']),
@@ -723,7 +747,7 @@ def main():
         area = true_km2(g)
         if area < MIN_LAKE or L['tiger'] in DRAINED or (not L['wa'] and area < MIN_LAKE_OUT):
             continue
-        name, res = full_name(L['tiger']), L['res'] or L['tiger'] in RESERVOIRS or 'Reservoir' in L['tiger']
+        name, res = full_name(L['tiger']), (L['res'] or L['tiger'] in RESERVOIRS or 'Reservoir' in L['tiger']) and L['tiger'] not in NATURAL
         if not L['tiger']:
             hit = [v for (la, lo), v in here.items() if g.contains(Point(*pt(la, lo)))]
             if not hit:
@@ -773,10 +797,11 @@ def main():
     for rv in RIVERS:
         t = time.time()
         cs = rv.get('counties')
-        mine = [p for p in P if p['kind'] == 'river' and p['key'] in rv['names'] and (cs is None or p['c'] in cs)]
-        adopted = [p for p in P if p['kind'] == 'none' and p['body'][0] == 'river' and p['body'][1] in rv['names'] and (cs is None or p['c'] in cs)]
-        rv['area'] = unary_union([p['g'] for p in mine + adopted])
-        own_area = unary_union([p['g'] for p in mine]).intersection(RECT)
+        # the river's own water: the pieces of the bodies named for it (the unnamed pieces joined to them too)
+        rv['area'] = unary_union([p['g'] for p in P if p['body'][0] == 'river' and p['body'][1] in rv['names'] and (cs is None or p['c'] in cs)])
+        if ONLY and rv['name'] not in ONLY:
+            continue
+        own_area = rv['area'].intersection(RECT)
         own_lines = [l for l in (lgeoms[i].intersection(RECT) for nm in rv['names'] for i in by_name.get(nm, ())
                                  if cs is None or lnames[i][1] in cs) if not l.is_empty]
         own = unary_union([own_area] + own_lines)
@@ -811,12 +836,14 @@ def main():
             other_lines = [lgeoms[i] for i in line_tree.query(win, predicate='intersects')]
         xy, info = thread(win.bounds, rv.get('res', 0.02), src, target, own_lines, [own_area], lk, mouth_water, other_area, other_lines,
                           shore_dist, rv.get('gap', 0.8))
-        xy = smooth(xy)
+        xy = np.clip(smooth(xy), (X0, Z0), (X1, Z1))
         if end == 'sea':                                             # stop on the shore of the sea
             first = lines_of(LineString(xy).difference(target))
             xy = np.array(first[0].coords) if first else xy
         xy = on_edge(xy)
         raw[rv['name']] = xy
+        if ONLY and DEBUG:
+            np.save(os.path.join(DEBUG, 'path_' + rv['name'].replace(' ', '_') + '.npy'), np.column_stack((info['xy'], info['codes'])))
         ln = LineString(xy)
         for i in ltree.query(ln, predicate='intersects'):            # unnamed water the line runs through is the river's
             if not lakes[i]['tiger'] and ln.intersection(lakes[i]['g']).length >= 0.5:
@@ -829,6 +856,8 @@ def main():
         for x, z, d in info['jumps']:
             if d > 0.3:
                 say(f'        a jump of {d:.2f} km at {ll(x, z)}')
+    if ONLY:
+        return
     # the Fraser: Natural Earth alone
     fr = [l for l in ne_bc(ne_rivers, FRASER['ne'])]
     if fr:
@@ -894,7 +923,7 @@ def main():
         g = wide(unary_union(gs).intersection(RECT))
         if true_km2(g) >= 3.0:
             ps = tidy(g, no_salt(g), part=0.1)
-            if ps:
+            if true_km2(unary_union(ps)) >= 3.0:
                 areas.append(dict(name=full_name(key), poly=poly_json(ps)))
     areas.sort(key=lambda a: -sum(Polygon(p[0]).area for p in a['poly']))
 
@@ -1038,7 +1067,7 @@ def checks(doc, P, salt, states, notes, lgeoms):
     # seas: on TIGER's salt water of that name; and off the land (the states' land less TIGER's salt water, and
     # Natural Earth's land for Canada)
     land_us = states.difference(salt)
-    canada = unary_union([g for r, g in read_ne('ne_10m_land')]).intersection(RECT).difference(states.buffer(3.0)).difference(salt)
+    canada = read_canada(states).difference(salt)
     for (nm, (la, lo), tig), s in zip(SEAS, doc['seas']):
         q = Point(*s['c'])
         good = not land_us.contains(q) and not canada.contains(q) and X0 < q.x < X1 and Z0 < q.y < Z1
@@ -1056,7 +1085,7 @@ def pictures(doc, salt, states):
     """check pictures into WA_DEBUG: the whole map at 2 px a km, and two closer looks at 6"""
     from PIL import Image, ImageDraw
     land = states.difference(salt)
-    land_ne = unary_union([g for r, g in read_ne('ne_10m_land')]).intersection(RECT).difference(states.buffer(3.0))
+    land_ne = read_canada(states)
     lk = [(L['name'], doc_shape(L['poly'])) for L in doc['lakes']]
     ra = [doc_shape(a['poly']) for a in doc['riverAreas']]
     for fn, (x0, z0, x1, z1), s in (('water_all.png', (X0, Z0, X1, Z1), 2), ('water_basin.png', (50, -100, 200, 60), 6),

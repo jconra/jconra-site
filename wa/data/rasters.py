@@ -9,22 +9,29 @@
 # and asks this picture where the high ground is. It is not a height map to be drawn as it stands.
 #
 # HEIGHTS: the Terrain Tiles open dataset on AWS (https://registry.opendata.aws/terrain-tiles: Mapzen's "terrarium"
-# PNG tiles, a mix of USGS 3DEP, SRTM and GMTED2010, Canada's CDEM and NOAA's ETOPO1 sea floor), read 2026-11-30: the
-# 117 Web-Mercator tiles of zoom 9 under the map, about 0.2 km a pixel here. A cell's height is the mean of 3 x 3
-# points spread over it, each read from the mosaic between the four pixels round it.
-#   At this zoom the tiles carry some hundreds of BROKEN PIXELS, all on or beside water (lakes, reservoirs, the big
-#   rivers, the Sound): single pixels and small knots that are hundreds or thousands of metres out (6,020 m on the
-#   Columbia at Roosevelt, -2,789 m in Hood Canal). mend() finds them and gives them the level of the sound pixels
-#   round them before the cells are averaged; how it tells a broken pixel from a sharp summit is told there.
+# PNG tiles, version 1.1 of 2017; at this zoom and place a mix of SRTM and GMTED2010 from the USGS, Canada's CDEM and
+# NOAA's ETOPO1 sea floor, as each tile's own x-amz-meta-x-imagery-sources header tells), read 2026-11-30: the 117
+# Web-Mercator tiles of zoom 9 under the map, about 0.2 km a pixel here. A cell's height is the mean of 3 x 3 points
+# spread over it, each read from the mosaic between the four pixels round it. Two faults of the tiles are put right
+# first:
+#   - round Vancouver Island and over the north half of the Strait of Juan de Fuca zoom 9 has no sea floor, only a
+#     flat 0 m; there the depths come from the 35 tiles of zoom 8 (with_sea_floor)
+#   - about 800 BROKEN PIXELS, all on or beside water (lakes, reservoirs, the big rivers, the Sound, the sea stacks of
+#     the coast): single pixels and small knots that are hundreds or thousands of metres out (6,020 m by the Columbia
+#     near Roosevelt, -2,789 m in Hood Canal). mend() finds them and gives them the level of the sound pixels round
+#     them; how it tells a broken pixel from a sharp summit, and what it cannot put right, is told there.
 #
 # LAND COVER: ESA WorldCover 2021 v200 (10 m, CC BY 4.0), the eight 3-degree tiles under the map, read over the
 # network at a quarter of their size (the tiles' own small copy, in which a sample is the commonest class of a 4 x 4
 # block of 10 m pixels: about 37 m north-south by 25 m east-west here). That puts some 267 samples in a cell; the
 # cell's nine shares are their counts, scaled to add up to exactly 255. Open sea has no data in WorldCover and counts
-# as water; moss and lichen count as bare; mangrove (never met here) would count as wetland.
+# as water; moss and lichen count as bare; mangrove (never met here) would count as wetland. WorldCover calls the dry
+# east's sagebrush grass, hardly ever shrub: read shrub and grass together.
 #
-# Run from this folder: python3 rasters.py. It ends by reading its own files back from disk and checking them
-# against places whose height and cover are known; a check that fails stops it with a message.
+# Run:  cd wa/data && PYTHONDONTWRITEBYTECODE=1 python3 rasters.py      (WA_CACHE says where downloads are kept;
+#       WA_DEBUG, if set, is a folder that gets check pictures of the layers)
+# It ends by reading its own files back from disk and checking them against places whose height and cover are
+# known; a check that fails stops it with a message.
 import hashlib
 import io
 import json
@@ -46,13 +53,20 @@ from proj import BBOX, CELL, H, W, X0, Z0, to_lonlat, to_map
 
 HERE = pathlib.Path(__file__).resolve().parent
 MADE = '2026-11-30'
-SOURCE = ('Heights: Terrain Tiles (Mapzen, a Linux Foundation project; zoom 9 terrarium tiles), accessed on 2026-11-30 from '
-          'https://registry.opendata.aws/terrain-tiles: United States 3DEP (formerly NED) and global GMTED2010 and SRTM '
-          'terrain data courtesy of the U.S. Geological Survey; Canada terrain data contains information licensed under '
-          'the Open Government Licence – Canada; global ETOPO1 terrain data U.S. National Oceanic and Atmospheric '
-          'Administration. Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) '
-          'processed by ESA WorldCover consortium (WorldCover 10 m 2021 v200, CC BY 4.0), reduced here to the share of '
-          'each class in half-kilometre cells.')
+SOURCE = ('Heights: Terrain Tiles 1.1 (Mapzen, a Linux Foundation project, 2017; terrarium tiles of zooms 9 and 8), accessed '
+          'on 2026-11-30 from https://registry.opendata.aws/terrain-tiles: United States 3DEP (formerly NED) and global '
+          'GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; Canada terrain data contains '
+          'information licensed under the Open Government Licence – Canada; global ETOPO1 terrain data U.S. National '
+          'Oceanic and Atmospheric Administration. Land cover: © ESA WorldCover project 2021 / Contains modified '
+          'Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (WorldCover 10 m 2021 v200, CC BY 4.0), '
+          'reduced here to the share of each class in half-kilometre cells.')
+
+
+def cell(lat, lon):
+    """the (row, column) of the cell a place falls in"""
+    x, z = to_map(lon, lat)
+    return int((z - Z0) // CELL), int((x - X0) // CELL)
+
 
 # ── the land cover ──
 COVER_URL = 'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{}_Map.tif'
@@ -123,12 +137,12 @@ WORLD = 256 * 2 ** ZOOM                                                 # the wo
 
 
 def world_px(lon, lat):
-    """degrees -> the tiles' pixel coordinates (Web Mercator: x east from 180 W, y south from 85.05 N)"""
+    """degrees -> the tiles' pixel coordinates at zoom 9 (Web Mercator: x east from 180 W, y south from 85.05 N)"""
     return (lon + 180) / 360 * WORLD, (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * WORLD
 
 
 def world_lonlat(px, py):
-    """the tiles' pixel coordinates -> degrees"""
+    """the tiles' pixel coordinates at zoom 9 -> degrees"""
     return px / WORLD * 360 - 180, np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * py / WORLD))))
 
 
@@ -162,26 +176,36 @@ def read_at(m, fx, fy):
 
 def with_sea_floor(m, ox, oy):
     """Where Canada's survey covers the sea (round Vancouver Island and the north half of the Strait of Juan de Fuca:
-    100,000 pixels, 4,400 km2) the zoom-9 tiles lay it flat at exactly 0 m. The tiles one zoom coarser still carry
-    NOAA's sea floor there, and agree with zoom 9 to a few metres wherever both have it. So a pixel that is exactly 0
-    takes zoom 8's depth where zoom 8 is below sea level."""
+    89,000 pixels of the map, 3,700 km2) the zoom-9 tiles lay it flat at exactly 0 m. The tiles one zoom coarser still
+    carry NOAA's sea floor there, and agree with zoom 9 to a few metres wherever both have it. So a pixel that is
+    exactly 0 takes zoom 8's depth where zoom 8 is below sea level. (The narrow channels among the Gulf Islands are
+    land in zoom 8, and stay at 0.) Returns the mosaic so filled, and which pixels were."""
     c, cx, cy = mosaic(ZOOM - 1)
-    coarse = read_at(c, (np.arange(m.shape[1]) + 0.5 + ox) / 2 - cx, (np.arange(m.shape[0]) + 0.5 + oy) / 2 - cy)
+    coarse = read_at(c, (np.arange(m.shape[1]) + 0.5 + ox) / 2 - cx, (np.arange(m.shape[0]) + 0.5 + oy) / 2 - cy)   # zoom 8 at the middle of every zoom-9 pixel
     flat = (m == 0) & (coarse < 0)
     return np.where(flat, coarse, m), flat
 
 
-# MENDING THE TILES. What tells a broken pixel from a real one (measured against a second model of the ground, the
-# Copernicus 90 m one, while this was written): it stands further from the middle value of its 8 neighbours than the
-# ground round it explains, AND there is water close by. Away from water nothing on this map stands more than 232 m
-# clear of its neighbours' middle value, summits and canyon floors included, while the broken pixels by the water run
-# from some tens of metres to thousands. So a pixel is called broken when
-#   it lies within a cell of one that is at least a tenth water (the land cover's count), and
+# MENDING THE TILES. What tells a broken pixel from a real one was worked out against a second model of the ground
+# (Copernicus DEM 90 m, used for the checking only: none of it is in the pictures). Two things together: a broken
+# pixel stands further from the middle value of its 8 neighbours than the ground round it explains, AND there is
+# water close by (why water is a guess: SRTM's radar gets no echo off still water, and zoom 9 here is SRTM; zoom 11,
+# where the tiles bring in 3DEP, is whole at the spots that were looked at). Away from water nothing on this map
+# stands more than 232 m clear of its neighbours' middle value, summits and canyon floors included; by the water the
+# broken pixels run from some tens of metres to thousands. So a pixel is called broken when
+#   its own cell, or one touching it, is at least a tenth water (by the land cover's count), and
 #   it is 60 m + 3/4 of the roughness away from the middle value of its 8 neighbours, the roughness being the spread
 #   of the middle half of the 24 pixels within two of it (nothing on a lake, hundreds of metres on a mountainside).
 # Land is judged with the sea laid flat at zero, and the sea floor only against the sea floor beside it, because the
 # sea floor here comes from a far coarser survey and meets the shore in a step that is no fault. The worst are found
-# first and left out of the sums, then the pixels round them are looked at again, until nothing more turns up.
+# first and left out of the sums, then the pixels within two of them are looked at again (these need not be by the
+# water themselves: a knot at the shore can reach a km inland), until nothing more turns up.
+#   How it scored (the 947,000 cells of land, against the Copernicus model): before the mending 232 cells stood more
+#   than 100 m off, 26 more than 200 m, the worst 684 m; after it 172, 2 and 296 m. Six real pixels are taken by
+#   mistake (sharp crests above tarns, lowered by 110 to 275 m: under 50 m in a cell). What is left, and cannot be
+#   told from here, is SRTM itself standing 150 to 300 m out over a square km or so in a few places of the North
+#   Cascades and the Columbia Gorge (a dozen cells: cliffs its radar could not see), and one row of pixels some tens
+#   of metres out just south of the 49th parallel, where the two countries' surveys meet.
 BASE, SLACK = 60.0, 0.75                                                # metres; the part of the roughness allowed on top
 RING8 = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]              # a pixel's 8 neighbours
 RING24 = [(dy, dx) for dy in range(-2, 3) for dx in range(-2, 3) if dy or dx]         # the 24 pixels within two of it
@@ -217,17 +241,17 @@ def stands_out(g, ys, xs, alone, shelf):
 
 def broken(g, by_water, alone=None, shelf=None):
     """the pixels of the surface g that stand out, peeled off round by round (NaN in g = a pixel that takes no part)"""
-    may = np.isfinite(g) & by_water
+    may = np.isfinite(g)
     may[:2] = may[-2:] = False                                          # the mosaic's rim has not all its neighbours (and lies off the map)
     may[:, :2] = may[:, -2:] = False
-    bad, look = np.zeros(g.shape, bool), may
+    bad, look = np.zeros(g.shape, bool), may & by_water                 # the first round: every pixel by water
     while True:
         ys, xs = np.nonzero(look)
         new = stands_out(np.where(bad, np.nan, g), ys, xs, alone, shelf)
         if not new.any():
             return bad
         bad[ys[new], xs[new]] = True
-        look = may & ~bad & ndimage.binary_dilation(bad, structure=np.ones((5, 5), bool))   # next round: only within two pixels of a broken one
+        look = may & ~bad & ndimage.binary_dilation(bad, structure=np.ones((5, 5), bool))   # later rounds: within two pixels of a broken one, by water or not (a knot can reach a km inland)
 
 
 def mend(m, by_water):
@@ -338,10 +362,6 @@ def check():
     share = {name: cover[..., k] for k, name in enumerate(CLASSES)}
     failed = []
 
-    def cell(lat, lon):
-        x, z = to_map(lon, lat)
-        return int((z - Z0) // CELL), int((x - X0) // CELL)             # row, column
-
     def want(what, value, low=None, high=None):
         ok = (low is None or value >= low) and (high is None or value <= high)
         print(f'{"ok  " if ok else "FAIL"} {what}: {value:.2f}' + (f'  (wanted {low} to {high})' if not ok else ''))
@@ -349,28 +369,28 @@ def check():
             failed.append(what)
 
     def around(a, lat, lon, km):
-        """the mean of a over the cells within km of a place"""
+        """the mean of a over the square of cells reaching km each way from a place"""
         j, i = cell(lat, lon)
         r = int(km / CELL)
         return a[j - r:j + r + 1, i - r:i + r + 1].mean()
 
-    print(f'guide: lowest {metres.min():.1f} m, highest {metres.max():.1f} m')
+    print(f'guide: lowest {metres.min():.1f} m ({int((metres <= -1000).sum())} cells of deep ocean held at -1000), highest {metres.max():.1f} m')
     assert (info['guide']['min'], info['guide']['max']) == (round(metres.min(), 1), round(metres.max(), 1))
     rainier = cell(46.8523, -121.7603)
-    want('Mount Rainier, the summit cell (m)', metres[rainier], 3900)
-    top = np.unravel_index(metres.argmax(), metres.shape)
-    want('the highest cell is Rainier\'s summit cell (1 = yes)', float(tuple(int(v) for v in top) == rainier), 1)
-    want('Mount Hood, lower than Rainier (m)', metres[cell(45.3735, -121.6959)], 3000, metres[rainier] - 1)
+    want('Mount Rainier, the summit\'s cell (m)', metres[rainier], 3900)
+    want('... and no cell is higher (1 = so)', float(np.unravel_index(metres.argmax(), metres.shape) == rainier), 1)
+    want('Mount Hood, at the south edge and lower (m)', metres[cell(45.3735, -121.6959)], 3000, metres[rainier] - 1)
     want('Mount Adams (m)', metres[cell(46.2024, -121.4909)], 3300)
     want('Mount Baker (m)', metres[cell(48.7767, -121.8144)], 2900)
-    want('Mount St Helens, the crater rim (m)', metres[cell(46.1914, -122.1956)], 2200)
-    want('Mount St Helens, rim above crater floor (m)', metres[cell(46.1914, -122.1956)] - metres[cell(46.2075, -122.1885)], 200)
+    want('Mount St Helens, the crater rim at the summit (m)', metres[cell(46.1914, -122.1956)], 2200)
+    want('Mount St Helens, the crater floor 1.8 km north of it (m)', metres[cell(46.2075, -122.1885)], 1500, metres[cell(46.1914, -122.1956)] - 200)
     want('Mount Olympus (m)', metres[cell(47.8013, -123.7108)], 2100)
     want('Puget Sound off Seattle (m)', metres[cell(47.62, -122.45)], -280, -150)
-    want('the Pacific at the west edge, mid-map (m)', metres[cell(47.27, -125.10)], None, -100)
+    # the west edge is open ocean up to 48.3 N; north of 48.43 N it crosses the shallow bank off Vancouver Island, then the island
+    want('the Pacific along the west edge south of 48.3 N, its shallowest cell (m)', metres[cell(48.3, -125.0)[0]:, 0].max(), None, -100)
     want('Spokane (m)', metres[cell(47.66, -117.42)], 540, 620)
     want('the Tri-Cities (m)', metres[cell(46.23, -119.15)], 90, 140)
-    want('Lake Chelan, the surface mid-lake (m)', metres[cell(48.03, -120.34)], 325, 345)
+    want('Lake Chelan, the surface in mid-lake (m)', metres[cell(48.03, -120.34)], 325, 345)   # 48.03 N 120.34 W is the lake's middle; its surface is held near 335 m
     want('Snoqualmie Pass (m)', metres[cell(47.4245, -121.4138)], 880, 1000)
 
     want('tree, the Hoh rain forest', share['tree'][cell(47.86, -123.93)], 0.7)
@@ -379,15 +399,41 @@ def check():
     want('built, downtown Seattle', share['built'][cell(47.61, -122.33)], 0.5)
     want('snow, Rainier\'s summit', share['snow'][rainier], 0.5)
     want('water, mid Puget Sound', share['water'][cell(47.62, -122.45)], 0.98)
-    want('water, Lake Chelan mid-lake', share['water'][cell(48.03, -120.34)], 0.98)
+    want('water, Lake Chelan in mid-lake', share['water'][cell(48.03, -120.34)], 0.98)
     want('shrub + grass, the Yakima Training Center', (share['shrub'] + share['grass'])[cell(46.75, -120.2)], 0.6)
     want('shrub + grass, the Hanford Reach', (share['shrub'] + share['grass'])[cell(46.6, -119.5)], 0.6)
     state = washington()
     print(f'Washington: {int(state.sum())} cells, {state.sum() * CELL * CELL:.0f} km2; mean shares: ' +
           ', '.join(f'{name} {share[name][state].mean():.3f}' for name in CLASSES))
     want('tree, over Washington\'s land', share['tree'][state].mean(), 0.4, 0.6)
+    if os.environ.get('WA_DEBUG'):
+        pictures_for_the_eye(pathlib.Path(os.environ['WA_DEBUG']), metres, cover)
     if failed:
         raise SystemExit('FAILED: ' + '; '.join(failed))
+
+
+# ── pictures for the eye, not data: only when WA_DEBUG names a folder ──
+TINT = [(-1000, (10, 30, 80)), (-300, (25, 70, 140)), (-1, (130, 185, 225)), (0, (60, 120, 60)), (250, (120, 160, 90)),
+        (700, (190, 185, 120)), (1400, (160, 120, 85)), (2100, (175, 160, 150)), (2800, (235, 235, 235)), (4400, (255, 255, 255))]   # metres -> colour
+PAINT = {'tree': (30, 95, 40), 'crop': (222, 184, 60), 'built': (215, 40, 40), 'shrub': (205, 185, 135), 'grass': (205, 185, 135),
+         'bare': (140, 140, 140), 'snow': (255, 255, 255), 'water': (50, 105, 195), 'wetland': (70, 160, 150)}
+
+
+def pictures_for_the_eye(folder, metres, cover):
+    """the guide tinted by height and lit from the north-west, and the cover in colours (tree dark green, crop gold,
+    shrub and grass tan, built red, snow white, water blue, bare grey, wetland teal): each for the whole map at 2 px
+    a km, and for Puget Sound with Rainier at 6 px a km"""
+    folder.mkdir(parents=True, exist_ok=True)
+    h = np.where(metres < 0, metres * 0.3, metres)                      # the sea floor's relief toned down
+    dx, dz = (np.gradient(h, axis=a) / (CELL * 1000) * 3 for a in (1, 0))   # the slopes east and south, drawn 3 times steeper than life
+    light = np.clip((0.5 * dx + 0.5 * dz + 0.707) / np.sqrt(dx * dx + dz * dz + 1), 0, 1)    # how squarely each cell faces a light in the north-west, 45 degrees up
+    tint = np.stack([np.interp(metres, [t[0] for t in TINT], [t[1][c] for t in TINT]) for c in range(3)], -1)
+    views = {'guide': tint * (0.35 + 0.9 * light[..., None]), 'cover': cover @ np.array([PAINT[c] for c in CLASSES], float)}
+    (j0, i0), (j1, i1) = cell(48.3, -123.3), cell(46.6, -121.2)
+    for name, rgb in views.items():
+        rgb = np.clip(rgb, 0, 255).astype(np.uint8)
+        Image.fromarray(rgb).save(folder / f'rasters_{name}_all.png')
+        Image.fromarray(rgb[j0:j1, i0:i1].repeat(3, 0).repeat(3, 1)).save(folder / f'rasters_{name}_puget.png')
 
 
 if __name__ == '__main__':

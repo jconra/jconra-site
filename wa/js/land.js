@@ -10,8 +10,10 @@
 // the whole map, and land.setStyle(style) cuts the real map into them, in this order:
 //   roads    within 0.6 km of a highway the ground takes the road's own height, easing back to the style's over a
 //            few km: a highway runs up its valley and over its pass, a notch at its true height, through anything
-//   canyons  near a river or a lake the ground is never higher than a cone opening upward from that water
-//            (LAND.wall): whatever a style raises across a river, the river cuts through. The Columbia Gorge above all
+//   canyons  near a river or a lake a style may add little to the land's own height: nothing to speak of at the
+//            bank, and 1.4 more for each km from the water (LAND.wall). So whatever a style raises across a river, the
+//            river cuts through, in a canyon as wide as the ridge is high: the Columbia Gorge above all. The land's
+//            own valleys are never cut deeper: the guide has them already
 //   rims     ground within 0.6 km of any water is never lower than that water (a lake high in the hills keeps its
 //            rim), the lift fading out by 1.5 km (so the valley below a dam is not filled to the lake's level)
 //   shores   within 0.8 km of water the ground comes down to meet it; a cell on the water holds the water's level
@@ -34,14 +36,15 @@
 //   land.ctx: what a style's shape(ctx) and dress(ctx, land) are handed: { G, guide, base, mtn, relief, landMask, inWA,
 //     landmarks (wa/data/landmarks.json, or null), lift, unlift, at(field, x, z) (a field on G read at a place),
 //     xOf(i), zOf(j), iOf(x), jOf(z), noise: { value, fbm, ridged }, fields (all of fields.js), tier }
-//   land.roads: [{ ref, kind, rank, name, pts: [[x, z], ...] every quarter km, target: Float32Array, the road's height at each }]
+//   land.roads: [{ ref, kind, rank, name, pts: [[x, z], ...] every quarter km, target: Float32Array, the road's height at
+//     each: its own grade, brought down to the water where it runs beside or over it, as the ground under it is }]
 //     (one for each unbroken line of a highway, inside Washington or beyond)
 //   land.road: { d (km to the nearest highway), h (its height there), pull (0..1 how far the ground is pulled to it) }
 //   land.shore: { d (km to the nearest water; under 0 on it), level (that water's), kind (Uint8Array: water.js's KIND) }
-//   land.cap: the canyons' cones, the height no ground may pass
+//   land.cap: the canyons: the height no style's ground may pass
 //   land.ms: how long buildLand's parts took (ms), and under `style` the last setStyle's
 import * as THREE from 'three';
-import { G, lift, unlift, xOf, zOf, iOf, jOf } from './proj.js';
+import { G, X0, X1, Z0, Z1, lift, unlift, xOf, zOf, iOf, jOf } from './proj.js';
 import * as fields from './fields.js';
 import { KIND } from './water.js';
 
@@ -56,13 +59,22 @@ export const LAND = {
   mtnBlur: 4,                                          // (cells: 2 km) and the edge of mountain country softened this much
   waEdge: 1,                                           // (cells) the softening of Washington's line in inWA
   road: { step: 0.25, even: 3, half: 0.6, blend: { 1: 6, 2: 5, 3: 3 } },   // (km) a point every `step`; the road's height evened along it over `even`; the ground wholly the road's within `half` of it; back to the style's own `blend` further out, by rank (interstates widest)
-  wall: { foot: 0.1, slope: 1.4, free: 3, open: 2 },   // a canyon's cone: `foot` above its water at the bank, rising `slope` a km; past `free` km it lets go quickly (another `open` x km² on top), so a far summit is never clipped
+  wall: { foot: 0.1, slope: 1.4, free: 3, open: 2, head: [2, 6] },   // a canyon's side: no more than `foot` above the land's own height at the bank, and `slope` more a km from the water; past `free` km it lets go quickly (another `open` x km² on top). head: within the first km of a river's source there is no canyon at all, and a whole one only from the second on (a river cuts nothing above its own spring: without this a style could not raise a volcano whose rivers start high on it)
   rim: { rise: 0.03, slope: 0.05, full: 0.6, gone: 1.5 },   // ground near water is at least `rise` above it, and `slope` more a km: in full within `full` km, not at all past `gone`
   shore: 0.8,                                          // (km) the ground comes down to its water over this
   sun: [-0.52, 0.66, -0.54],                           // the way to the sun until the sky says otherwise: from the north-west, 41° up (light from the upper left, as maps are shaded)
   sunSize: 4,                                          // (degrees) half the width the sun is taken to have: what makes a shadow's edge soft, and wider the further it falls
   hollow: { reach: 5, depth: 1.6, most: 0.45 },        // a cell `depth` or more below the ground round it (blurred over `reach` cells) loses `most` of its light
 };
+
+// THE WATER'S SAY over a height y, d km from the nearest water (under 0: on it), that water standing at `level`:
+// on the water its level; near it never lower than it (in full within rim.full, not at all past rim.gone), and
+// brought down to meet it over the last LAND.shore km
+function meetWater(y, d, level) {
+  if (d < 0) return level;
+  if (d < LAND.rim.gone) { const least = level + LAND.rim.rise + LAND.rim.slope * d; if (y < least) y += (least - y) * (1 - smooth(LAND.rim.full, LAND.rim.gone, d)); }
+  return d < LAND.shore ? level + (y - level) * smooth(0, LAND.shore, d) : y;
+}
 
 // THE SUN'S SHADOW in one pass over the grid, not a walk from every cell: the cells are gone through row by row
 // starting at the sun's side (column by column when the sun is more east or west), and each hands on to the next how
@@ -119,7 +131,7 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
   // (a cell's centre is a texel's centre when F has an odd number of texels to the cell, and the corner four texels
   // share when it has an even number: the distance is theirs blended, and the one deepest in the water, or nearest
   // it, answers for the level and the kind: as water.sdfAt and water.answering would say, without asking a million times)
-  const shore = { d: new Float32Array(n), level: new Float32Array(n), kind: new Uint8Array(n) }, cap = new Float32Array(n), fresh = new Float32Array(n);
+  const shore = { d: new Float32Array(n), level: new Float32Array(n), kind: new Uint8Array(n) }, cap = new Float32Array(n), fresh = new Float32Array(n);   // fresh: km to the nearest river or lake
   const four = per % 2 === 0, lead = Math.floor((per - 1) / 2), sdf = water.sdf;
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
     let q = (j * per + lead) * F.w + i * per + lead, d = sdf[q];
@@ -130,14 +142,20 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
     }
     const kind = water.kind[water.near[q]];
     shore.d[k] = d; shore.level[k] = water.level[q]; shore.kind[k] = kind;
-    const cuts = kind === KIND.river || kind === KIND.lake;             // (the sea cuts no canyons)
-    cap[k] = cuts ? water.level[q] + LAND.wall.foot + LAND.wall.slope * Math.max(0, d) : Infinity;
-    fresh[k] = cuts ? Math.max(0, d) : Infinity;
+    fresh[k] = kind === KIND.river || kind === KIND.lake ? Math.max(0, d) : Infinity;   // (the sea cuts no canyons)
   }
-  // the cones of every river and lake at once, each cell taking the lowest over it (not only its nearest water's:
-  // that would leave a cliff where the nearest water changes), then let go with distance from any of them
-  cones(cap, w, h, LAND.wall.slope * cell); cones(fresh, w, h, cell);
-  for (let k = 0; k < n; k++) { const past = Math.max(0, fresh[k] - LAND.wall.free); cap[k] += LAND.wall.open * past * past; }
+  // how far every cell is from a river or a lake (the nearest of them all: each cell above knew only its own nearest
+  // water, which may be the sea), with the first km of every river that rises on the map counted as further off
+  for (const r of water.rivers) {
+    const [x, z] = r.pts[0], [inner, outer] = LAND.wall.head;
+    if (x < X0 + 1 || x > X1 - 1 || z < Z0 + 1 || z > Z1 - 1) continue;      // (it comes in over the map's edge: no spring here)
+    for (let j = Math.max(0, Math.floor(jOf(z - outer))); j <= Math.min(h - 1, Math.ceil(jOf(z + outer))); j++) for (let i = Math.max(0, Math.floor(iOf(x - outer))); i <= Math.min(w - 1, Math.ceil(iOf(x + outer))); i++) {
+      const far = Math.hypot(xOf(i) - x, zOf(j) - z);
+      if (far < outer) fresh[j * w + i] += 3 * outer * (1 - smooth(inner, outer, far));
+    }
+  }
+  cones(fresh, w, h, cell);
+  for (let k = 0; k < n; k++) { const past = Math.max(0, fresh[k] - LAND.wall.free); cap[k] = base[k] + LAND.wall.foot + LAND.wall.slope * fresh[k] + LAND.wall.open * past * past; }
   lap('water');
 
   // ── the highways ──
@@ -151,11 +169,18 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
       target.set(tmp);
     }
     for (let p = 0; p < m; p++) target[p] = lift(target[p]);
-    roads.push({ ref: r.ref, kind: r.kind, rank: r.rank, name: r.name, pts, target });
+    roads.push({ ref: r.ref, kind: r.kind, rank: r.rank, name: r.name, pts, target, grade: target.slice() });
   }
   const order = roads.map((r, i) => i).sort((a, b) => roads[b].rank - roads[a].rank || a - b), N = roads.reduce((sum, r) => sum + r.pts.length, 0);   // (the lesser roads first: where two share a cell the greater has it)
   const px = new Float32Array(N), pz = new Float32Array(N), pRoad = new Int32Array(N), pTarget = new Float32Array(N), pBlend = new Float32Array(N);
-  { let p = 0; for (const i of order) roads[i].pts.forEach((q, m) => { px[p] = q[0]; pz[p] = q[1]; pTarget[p] = roads[i].target[m]; pBlend[p] = R.blend[roads[i].rank]; pRoad[p++] = i; }); }
+  { let p = 0; for (const i of order) roads[i].pts.forEach((q, m) => { px[p] = q[0]; pz[p] = q[1]; pTarget[p] = roads[i].grade[m]; pBlend[p] = R.blend[roads[i].rank]; pRoad[p++] = i; }); }
+  // a road's height as the ground under it will have it: its grade, kept under the canyons' cap and given the water's
+  // say where it runs beside or over water (the ground is pulled to the grade, then each cell is capped and meets its
+  // water: this is the same done at the road's own points)
+  for (const r of roads) {
+    r.pts.forEach((q, p) => { r.target[p] = meetWater(Math.min(r.grade[p], at(cap, G, q[0], q[1])), water.sdfAt(q[0], q[1]), water.levelAt(q[0], q[1])); });
+    delete r.grade;
+  }
   const line = nearLines(G, px, pz, pRoad, R.half + cell), road = { d: line.d, h: new Float32Array(n), pull: new Float32Array(n) };
   for (let k = 0; k < n; k++) {
     const a = line.at[k]; if (a < 0) continue;
@@ -192,14 +217,8 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
       let y = shaped[k];
       if (!(y > -1e6 && y < 1e6)) { y = base[k]; lost++; }               // (no number, or a wild one: the plain land there)
       y += (road.h[k] - y) * road.pull[k];
-      const d = shore.d[k], level = shore.level[k];
-      if (d < 0) y = level;
-      else {
-        if (y > cap[k]) y = cap[k];
-        if (d < LAND.rim.gone) { const least = level + LAND.rim.rise + LAND.rim.slope * d; if (y < least) y += (least - y) * (1 - smooth(LAND.rim.full, LAND.rim.gone, d)); }
-        if (d < LAND.shore) y = level + (y - level) * smooth(0, LAND.shore, d);
-      }
-      H[k] = y;
+      if (y > cap[k]) y = cap[k];
+      H[k] = meetWater(y, shore.d[k], shore.level[k]);
     }
     if (lost) console.warn(`The range style "${id}" gave ${lost} cells no height; the plain land is used there.`);
     mark('cut');
