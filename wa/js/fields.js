@@ -30,7 +30,8 @@
 //     a set of lines and where along them that is. The lines are given as their points one after another (x, z:
 //     Float32Array, km; line: each point's line number, so the last point of one line is not joined to the first of
 //     the next), with a point at least every cell. at: the place as a point number with a fraction (12.25 is a
-//     quarter of the way from point 12 to point 13). Exact within `reach` km of a line; further off, good to a cell
+//     quarter of the way from point 12 to point 13). Exact within `reach` km of a line; further off it is measured
+//     to the nearest point, not to the line between two, and that point is the nearest only to within a cell
 //   coverLines(grid, lines, width) -> Float32Array: the share (0..1) of every cell under lines drawn `width` km thick
 //   at(field, grid, x, z) -> the field read at a place (km), blended from the four cells round it
 //   gradient(src, w, h, cell) -> { gx, gz }: the rise of the field per km eastward and southward
@@ -292,9 +293,10 @@ export function resample(line, step) {
 
 // HOW FAR FROM THE LINES, AND WHERE ALONG THEM. Each point marks the cell it falls in (a later point taking a cell
 // from an earlier one, so give the lines that matter most last); the distance transform then tells every cell which
-// marked cell, and so which point, is nearest. That is good to a cell. Within reach of a line the true distance is
-// then worked out from the cell's centre to the four pieces of line round that point
-export function nearLines(grid, x, z, line, reach = Infinity) {
+// marked cell, and so which point, is nearest: far from the lines that is as good as exact. Close to them it is
+// not (it is the cells that were measured, not the points in them), so each piece of line then goes over the cells
+// within `reach` of itself and measures to each centre exactly
+export function nearLines(grid, x, z, line, reach = 0) {
   const { w, h, cell } = grid, n = w * h, N = x.length, mark = new Int32Array(n);
   for (let p = 0; p < N; p++) {
     const i = Math.floor((x[p] - X0) / cell), j = Math.floor((z[p] - Z0) / cell);
@@ -303,16 +305,19 @@ export function nearLines(grid, x, z, line, reach = Infinity) {
   const { d, near } = distance(mark, w, h), at = new Float32Array(n);
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
     if (near[k] < 0) { at[k] = -1; continue; }
-    const p = mark[near[k]] - 1, cx = X0 + (i + 0.5) * cell, cz = Z0 + (j + 0.5) * cell;
-    let best = (cx - x[p]) * (cx - x[p]) + (cz - z[p]) * (cz - z[p]), where = p;
-    if (d[k] * cell <= reach + cell) for (let a = Math.max(0, p - 2); a <= p + 1 && a + 1 < N; a++) {
-      if (line[a] !== line[p] || line[a + 1] !== line[p]) continue;
-      const bx = x[a + 1] - x[a], bz = z[a + 1] - z[a], len2 = bx * bx + bz * bz;
-      const t = len2 > 0 ? clamp(((cx - x[a]) * bx + (cz - z[a]) * bz) / len2, 0, 1) : 0;
-      const dx = cx - x[a] - bx * t, dz = cz - z[a] - bz * t, dd = dx * dx + dz * dz;
-      if (dd < best) { best = dd; where = a + t; }
+    const p = mark[near[k]] - 1;
+    d[k] = Math.hypot(X0 + (i + 0.5) * cell - x[p], Z0 + (j + 0.5) * cell - z[p]); at[k] = p;
+  }
+  const pad = reach / cell;
+  for (let a = 0; a + 1 < N; a++) {
+    if (line[a] !== line[a + 1]) continue;
+    const ax = (x[a] - X0) / cell - 0.5, az = (z[a] - Z0) / cell - 0.5, ux = (x[a + 1] - X0) / cell - 0.5 - ax, uz = (z[a + 1] - Z0) / cell - 0.5 - az, len2 = ux * ux + uz * uz;   // (in cells from here on)
+    const i0 = Math.max(0, Math.ceil(Math.min(ax, ax + ux) - pad)), i1 = Math.min(w - 1, Math.floor(Math.max(ax, ax + ux) + pad));
+    const j0 = Math.max(0, Math.ceil(Math.min(az, az + uz) - pad)), j1 = Math.min(h - 1, Math.floor(Math.max(az, az + uz) + pad));
+    for (let j = j0; j <= j1; j++) for (let i = i0, k = j * w + i0; i <= i1; i++, k++) {
+      const t = len2 > 0 ? clamp(((i - ax) * ux + (j - az) * uz) / len2, 0, 1) : 0, dx = i - ax - ux * t, dz = j - az - uz * t, dd = Math.sqrt(dx * dx + dz * dz) * cell;
+      if (dd < d[k]) { d[k] = dd; at[k] = a + t; }
     }
-    d[k] = Math.sqrt(best); at[k] = where;
   }
   return { d, at };
 }
