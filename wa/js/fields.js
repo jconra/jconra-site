@@ -12,7 +12,7 @@
 //     (a square 2r + 1 cells across)
 //   distance(mask, w, h) -> { d, near }: for every cell how far the nearest cell with mask != 0 is, centre to
 //     centre (Float32Array, 0 on the marked cells themselves), and which cell that is (Int32Array of indices).
-//     With nothing marked d is Infinity and near -1
+//     With nothing marked d is Infinity and near -1. (mask: a Uint8Array for choice; another kind works, slower)
 //   signedDistance(cover, w, h) -> { sdf, nearIn, nearOut }: how far every cell's centre is from the edge of a
 //     shape given as COVER, the share (0..1) of each cell the shape takes up: + outside, - inside, 0 where the edge
 //     runs through the centre. Read between cells, its zero line passes where the shape's own edge does, not round
@@ -26,13 +26,15 @@
 //   stampPolygons(out, grid, polys, id) -> how many cells: writes id into every cell of `out` whose CENTRE is
 //     inside the polygons, so a cell is one polygon's or another's and never a blend of two ids
 //   resample(line, step) -> [[x, z], ...]: the line again in equal steps of about `step` km, both ends kept
-//   nearLines(grid, x, z, line, reach) -> { d, at }: for every cell, how far (km) its centre is from the nearest of
+//   nearLines(grid, x, z, line, reach, coarse = 1) -> { d, at }: for every cell, how far (km) its centre is from the nearest of
 //     a set of lines and where along them that is. The lines are given as their points one after another (x, z:
 //     Float32Array, km; line: each point's line number, so the last point of one line is not joined to the first of
 //     the next), with a point at least every cell. at: the place as a point number with a fraction (12.25 is a
 //     quarter of the way from point 12 to point 13). Exact within `reach` km of a line; further off it is measured
-//     to the nearest point, not to the line between two, and that point is the nearest only to within a cell
+//     to the nearest point, not to the line between two, and that point is the nearest only to within a cell (or
+//     `coarse` cells: the far part is then worked out on a grid that much coarser, which is quicker)
 //   coverLines(grid, lines, width) -> Float32Array: the share (0..1) of every cell under lines drawn `width` km thick
+//     with round ends (judged by how far the cell's centre is inside the line's edge: right to about a twentieth)
 //   at(field, grid, x, z) -> the field read at a place (km), blended from the four cells round it
 //   gradient(src, w, h, cell) -> { gx, gz }: the rise of the field per km eastward and southward
 //   noise.value(x, z, seed), noise.fbm(x, z, octaves, seed), noise.ridged(x, z, octaves, seed) -> 0..1: smooth
@@ -76,38 +78,50 @@ export function blur(src, w, h, r, passes = 2) {
 }
 
 // ── lowest and highest nearby ─────────────────────────────────────────────────
-// the lowest (with `high`, the highest) of every run of 2r + 1 values along a line, by van Herk's two running passes
-// over blocks of 2r + 1: about three comparisons a value however long the run. `line` holds n values and has r
-// values that can never win added at each end; a and b are scratch as long as it. The answer for the run that
-// starts at x is pick(b[x], a[x + 2r])
-function runs(line, n, r, a, b, high) {
-  const k = 2 * r + 1, pick = high ? Math.max : Math.min;
-  for (let x = 0; x < n; x++) a[x] = x % k === 0 ? line[x] : pick(a[x - 1], line[x]);
-  for (let x = n - 1; x >= 0; x--) b[x] = x % k === k - 1 || x === n - 1 ? line[x] : pick(b[x + 1], line[x]);
+// the highest of every run of 2r + 1 values along a line, by van Herk's two running passes over blocks of 2r + 1:
+// about three comparisons a value however long the run. `line` holds n values and has r values of -Infinity added at
+// each end; a and b are scratch as long as it. The answer for the run that starts at x is the higher of b[x] and a[x + 2r]
+function runs(line, n, r, a, b) {
+  const span = 2 * r + 1;
+  for (let x = 0; x < n; x++) a[x] = x % span === 0 || line[x] > a[x - 1] ? line[x] : a[x - 1];
+  for (let x = n - 1; x >= 0; x--) b[x] = x % span === span - 1 || x === n - 1 || line[x] > b[x + 1] ? line[x] : b[x + 1];
 }
 
-function extreme(src, w, h, r, high) {
+export function maxFilter(src, w, h, r) {
   r = Math.max(0, Math.round(r));
-  const out = new Float32Array(src), k = 2 * r, len = Math.max(w, h) + k, never = high ? -Infinity : Infinity, pick = high ? Math.max : Math.min;
-  const line = new Float32Array(len), a = new Float32Array(len), b = new Float32Array(len);
+  const out = new Float32Array(src), k = 2 * r, span = k + 1;
   if (r === 0) return out;
-  line.fill(never);
+  const line = new Float32Array(w + k).fill(-Infinity), a = new Float32Array(w + k), b = new Float32Array(w + k);
   for (let j = 0; j < h; j++) {                                        // along the rows
     const o = j * w;
     for (let i = 0; i < w; i++) line[r + i] = out[o + i];
-    runs(line, w + k, r, a, b, high);
-    for (let i = 0; i < w; i++) out[o + i] = pick(b[i], a[i + k]);
+    runs(line, w + k, r, a, b);
+    for (let i = 0; i < w; i++) out[o + i] = b[i] > a[i + k] ? b[i] : a[i + k];
   }
-  line.fill(never);
-  for (let i = 0; i < w; i++) {                                        // then down the columns, of what the rows gave
-    for (let j = 0; j < h; j++) line[r + j] = out[j * w + i];
-    runs(line, h + k, r, a, b, high);
-    for (let j = 0; j < h; j++) out[j * w + i] = pick(b[j], a[j + k]);
+  // then down the columns, of what the rows gave: the same two running passes, done for every column at once a row
+  // at a time, so the memory is still gone through in order. A and B have r rows of -Infinity at each end
+  const rows = h + k, A = new Float32Array(rows * w).fill(-Infinity), B = new Float32Array(rows * w).fill(-Infinity);
+  for (let y = r; y < h + r; y++) {
+    const o = y * w, from = (y - r) * w, fresh = y % span === 0;
+    for (let i = 0; i < w; i++) { const v = out[from + i], was = A[o - w + i]; A[o + i] = fresh || v > was ? v : was; }
   }
+  for (let y = h + r; y < rows; y++) if (y % span !== 0) for (let i = 0, o = y * w; i < w; i++) A[o + i] = A[o - w + i];
+  for (let y = h + r - 1; y >= r; y--) {
+    const o = y * w, from = (y - r) * w, fresh = y % span === span - 1;
+    for (let i = 0; i < w; i++) { const v = out[from + i], was = B[o + w + i]; B[o + i] = fresh || v > was ? v : was; }
+  }
+  for (let y = r - 1; y >= 0; y--) if (y % span !== span - 1) for (let i = 0, o = y * w; i < w; i++) B[o + i] = B[o + w + i];
+  for (let j = 0; j < h; j++) for (let i = 0, o = j * w, far = (j + k) * w; i < w; i++) out[o + i] = B[o + i] > A[far + i] ? B[o + i] : A[far + i];
   return out;
 }
-export const minFilter = (src, w, h, r) => extreme(src, w, h, r, false);
-export const maxFilter = (src, w, h, r) => extreme(src, w, h, r, true);
+// (the lowest is the highest of everything turned upside down)
+export function minFilter(src, w, h, r) {
+  const flip = new Float32Array(src.length);
+  for (let k = 0; k < flip.length; k++) flip[k] = -src[k];
+  const out = maxFilter(flip, w, h, r);
+  for (let k = 0; k < out.length; k++) out[k] = -out[k];
+  return out;
+}
 
 // ── distance ──────────────────────────────────────────────────────────────────
 // THE DISTANCE TO THE NEAREST MARKED CELL, exactly, in two passes (after Felzenszwalb and Huttenlocher, "Distance
@@ -116,7 +130,7 @@ export const maxFilter = (src, w, h, r) => extreme(src, w, h, r, true);
 // one of the row's columns, i' say, at (i - i')² + (that column's own distance)², a parabola in i for each column;
 // the answer is the lowest parabola over each cell, found by keeping only the parabolas that are lowest somewhere
 export function distance(mask, w, h) {
-  const n = w * h, row = new Int32Array(n), below = new Int32Array(w).fill(-1);
+  const n = w * h, row = h < 32768 ? new Int16Array(n) : new Int32Array(n), below = new Int32Array(w).fill(-1);
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) row[k] = mask[k] ? j : j ? row[k - w] : -1;   // the nearest marked row at or above
   for (let j = h - 1; j >= 0; j--) for (let i = 0, k = j * w; i < w; i++, k++) {                                   // or below, if that is nearer
     if (mask[k]) below[i] = j;
@@ -293,20 +307,23 @@ export function resample(line, step) {
 
 // HOW FAR FROM THE LINES, AND WHERE ALONG THEM. Each point marks the cell it falls in (a later point taking a cell
 // from an earlier one, so give the lines that matter most last); the distance transform then tells every cell which
-// marked cell, and so which point, is nearest: far from the lines that is as good as exact. Close to them it is
-// not (it is the cells that were measured, not the points in them), so each piece of line then goes over the cells
-// within `reach` of itself and measures to each centre exactly
-export function nearLines(grid, x, z, line, reach = 0) {
-  const { w, h, cell } = grid, n = w * h, N = x.length, mark = new Int32Array(n);
+// marked cell, and so which point, is nearest: far from the lines that is as good as exact, and it can be done on a
+// grid `coarse` times coarser to save time. Close to the lines it is not good enough (it is the cells that were
+// measured, not the points in them), so each piece of line then goes over the cells within `reach` of itself and
+// measures to each centre exactly
+export function nearLines(grid, x, z, line, reach = 0, coarse = 1) {
+  const { w, h, cell } = grid, n = w * h, N = x.length, cw = Math.ceil(w / coarse), ch = Math.ceil(h / coarse), big = cell * coarse;
+  const mark = new Uint8Array(cw * ch), point = new Int32Array(cw * ch);
   for (let p = 0; p < N; p++) {
-    const i = Math.floor((x[p] - X0) / cell), j = Math.floor((z[p] - Z0) / cell);
-    if (i >= 0 && j >= 0 && i < w && j < h) mark[j * w + i] = p + 1;
+    const i = Math.floor((x[p] - X0) / big), j = Math.floor((z[p] - Z0) / big);
+    if (i >= 0 && j >= 0 && i < cw && j < ch) { mark[j * cw + i] = 1; point[j * cw + i] = p; }
   }
-  const { d, near } = distance(mark, w, h), at = new Float32Array(n);
-  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
-    if (near[k] < 0) { at[k] = -1; continue; }
-    const p = mark[near[k]] - 1;
-    d[k] = Math.hypot(X0 + (i + 0.5) * cell - x[p], Z0 + (j + 0.5) * cell - z[p]); at[k] = p;
+  const near = distance(mark, cw, ch).near, d = new Float32Array(n), at = new Float32Array(n);
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0, o = Math.floor(j / coarse) * cw; i < w; i++, k++) {
+    const m = near[o + Math.floor(i / coarse)];
+    if (m < 0) { d[k] = Infinity; at[k] = -1; continue; }
+    const p = point[m], dx = X0 + (i + 0.5) * cell - x[p], dz = Z0 + (j + 0.5) * cell - z[p];
+    d[k] = Math.sqrt(dx * dx + dz * dz); at[k] = p;
   }
   const pad = reach / cell;
   for (let a = 0; a + 1 < N; a++) {
