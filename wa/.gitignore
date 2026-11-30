@@ -1,0 +1,3 @@
+# what the data scripts leave behind, and the throwaway pages made while testing
+__pycache__/
+_*.html
