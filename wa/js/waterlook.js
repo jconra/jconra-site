@@ -78,7 +78,7 @@ export const WATER_LOOK = {
   glint: { rough: 0.035, strength: 0.3, sheen: 0.05, sheenPower: 24, wide: 0.5 },   // the sun's mirror image: the roughness of the smallest ripples (never drawn), how strong the glitter is; the broad sheen's strength and tightness; how far waves too small to see widen the glitter
   sparkle: { from: 0.55, strength: 1.6, tight: 40, near: [0.025, 0.06] },   // points of sun where two scatters of seeds meet over this much; how bright; how tightly round the sun's mirror image they gather; seen only where a pixel is under `near` km (fading out between)
   surf: { reach: 0.45, apart: 0.13, speed: 0.012, share: 0.7, wash: 0.35, fetch: 1.6 },   // foam lines: within `reach` of a shore, `apart` between them, running in at `speed` km a second; at most this much foam; the wash of foam at the water's very edge; only where the water is still open `fetch` km out from the shore
-  froth: { from: 16, full: 45, share: 0.7 },           // (m a km) a river falling this steeply starts to froth, and is all white water by `full`; at most this much white
+  froth: { from: 16, full: 140, share: 0.75 },         // (m a km) a river falling this steeply starts to froth, whiter evenly until `full` (a dam's face); at most this much white
   foam: '#eef6f3',                                     // foam and white water
   wetSand: { wide: 0.05, dark: 0.62, share: 0.8 },     // the wet band of a beach: how wide (km), how dark against the dry sand, how much of it shows
   beyond: '#a9b4bc',                                   // water outside Washington loses most of its colour and is lifted a little toward this grey (as far as the ground's LOOK.water.beyond says)
@@ -224,9 +224,10 @@ export const WATER_GLSL = /* glsl */`
 
     // FROTH: where a river falls steeply along its way: the ground under it holds the water's level, so its slope
     // down the river's course is the river's fall (m a km, from map height a km). Only on a big river, as strongly
-    // as it runs, and broken into drifting streaks
+    // as it runs (fading in where the still water above a dam starts to run), growing evenly with the fall, kept
+    // off the banks, and broken into streaks that are carried down with the waves
     float drop = dot(ground.xz, way) / max(ground.y, 0.1) * (unlift(body.x + 0.01) - unlift(body.x)) * 100.0;
-    float froth = smoothstep(uFroth.x, uFroth.y, drop) * smoothstep(0.45, 0.75, length(flow)) * uFroth.z * smoothstep(0.3, 0.6, blot + 0.25 * seeds);
+    float froth = clamp((drop - uFroth.x) / (uFroth.y - uFroth.x), 0.0, 1.0) * smoothstep(0.15, 0.75, length(flow)) * smoothstep(0.0, 0.2, off) * uFroth.z * smoothstep(0.25, 0.75, blot + 0.6 * seeds + 0.15 * s.x / max(rough, 0.1));
 
     // LIGHT: the water's own colour in the light, under a share of the sky mirrored on the waves
     float cosv = max(dot(toEye, n), 0.0);
