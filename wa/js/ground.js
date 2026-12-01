@@ -523,7 +523,6 @@ export function makeGround(app) {
   function tick(seconds) {
     uniforms.uTime.value += seconds;
     if (WIND.on) tickWind(seconds);
-    if (app.camera) surface.spotFrom(app.camera);   // (the water's sun spot follows the view: waterlook.js)
   }
 
   if (app.sky) setSun(app.sky);
