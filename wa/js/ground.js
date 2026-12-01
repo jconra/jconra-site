@@ -134,7 +134,8 @@ export const LOOK = {
   shadow: 0.42,                                        // how much of the sun still reaches ground in a hill's shadow
   fill: 0.2,                                           // the light from the side away from the sun, as a share of the sky's
   water: { beyond: 0.7 },                              // how far water outside Washington is greyed
-  haze: { from: 1.9, full: 5.5, most: 0.45, far: [60, 420], bright: 1.5 },   // ground pales where the line of sight to it is shallow: from a flatness of `from` (the distance over the camera's height above it: 1.9 is 32° below level) to `full` (10°), by at most `most`, and only as it gets far (km: from, full); the haze is the horizon's colour, this much brighter than the sky's light makes white paper
+  haze: { from: 2.4, full: 7, most: 0.18, far: [140, 650], bright: 1.0 },   // (2026-12-01, to Jacob's eye on a phone: was from 1.9, full 5.5, most 0.45, far 60-420, bright 1.5, and a low view went silvery)
+    // ground pales where the line of sight to it is shallow: from a flatness of `from` (the distance over the camera's height above it: 1.9 is 32° below level) to `full` (10°), by at most `most`, and only as it gets far (km: from, full); the haze is the horizon's colour, this much brighter than the sky's light makes white paper
 };
 
 // THE DEFAULT RANGE PAINT: rock, a snow line, meadow under it

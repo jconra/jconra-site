@@ -33,6 +33,7 @@
 // rig as window.__wa (THE PROBE, below).
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
+import { twoFingers } from './touch.js';
 import { chooseTier } from '../../src/quality.js';
 import { G, X0, X1, Z0, Z1 } from './proj.js';
 import { clamp } from './fields.js';
@@ -110,10 +111,11 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(CAMERA.fov, innerWidth / innerHeight, 1, 3000);
-// MapControls: drag to slide over the ground, the wheel (or a pinch) to zoom, toward the pointer; right-drag or two
-// fingers to turn and tilt
+// MapControls: drag to slide over the ground, the wheel to zoom, toward the pointer; right-drag to turn and tilt.
+// Two fingers on a touch screen are touch.js's: pinch to zoom, twist to turn, both up or down to tilt
 const controls = new MapControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, zoomToCursor: true, zoomSpeed: 1.5, minDistance: CAMERA.dist[0], maxDistance: CAMERA.dist[1], maxPolarAngle: rad(CAMERA.tilt) });
+twoFingers({ camera, controls, minDistance: CAMERA.dist[0], maxDistance: CAMERA.dist[1], maxPolar: rad(CAMERA.tilt) });   // (on a touch screen, two fingers pinch, twist and tilt as on a phone's own maps: touch.js)
 
 const app = { renderer, scene, camera, controls, tier: QUAL.tier, quality: QUAL, data: null, water: null, land: null, mesh: null, ground: null, sky: null, ui: null,
   overlay: null, lines: null, labels: null, styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, view, fly, fit, debug, onFrame, render };
