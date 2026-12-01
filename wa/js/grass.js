@@ -44,7 +44,7 @@
 //     on: whether it is shown;   setOn(on): grown up out of the ground, or shrunk back into it, over GRASS.rise
 //     setCut(on): the map cut at Washington's line (cut.js): the tufts beyond it go
 //     count: the tufts in the patch now;   tris: their triangles and their shadows' (what a frame draws at most);   ms: how
-//       long the patch last took to fill
+//       long the patch last took to fill (all told, over the frames it was spread over)
 import * as THREE from 'three';
 import { G, X0, X1, Z0, Z1 } from './proj.js';
 import { clamp, smooth, at, noise } from './fields.js';
@@ -57,9 +57,12 @@ export const GRASS = {
   budget: { potato: 250000, normal: 1000000, gaming: 2000000 },   // the most triangles of grass a frame draws, by tier
   dense: 0.8,                                          // the share of the patch taken to be grass when the budget is shared out (the dry east is mostly so; a patch that is not draws fewer)
   cell: 0.04,                                          // (km) the finest grid a tuft is placed on: the closest two tufts get
-  patch: { reach: 0.5, low: 0.8, edge: 0.35, move: 0.15 },   // the patch's radius as a share of the camera's distance, and this much more again looking along the ground (times the cosine of the camera's pitch, squared: a low view sees further); the outer share of it over which the tufts sink away; how far (a share of its radius) the spot looked at moves before the patch is filled again
+  patch: { reach: 0.5, low: 0.8, edge: 0.35, move: 0.25 },   // the patch's radius as a share of the camera's distance, and this much more again looking along the ground (times the cosine of the camera's pitch, squared: a low view sees further); the outer share of it over which the tufts sink away; how far (a share of its radius) the spot looked at moves before the patch is filled again
   grow: { from: 12, power: 0.6, least: 0.8, most: 3 }, // (km) the distance at which a tuft is its own size; nearer it is smaller and further bigger, as the distance to this power (between `least` and `most` times): the further, the fewer and bigger the stand-ins
   far: [70, 150],                                      // (km of camera distance) the grass sinks away over this, and is not drawn at all past it
+  early: 0.35,                                         // (a share of a doubling of the distance) how far ahead the patch is filled at the next size down, coming down: so its tufts are there before they start to grow
+  work: 4,                                             // (ms) the most time a frame gives to filling the patch
+  ease: 3,                                             // (a second) how quickly the patch's edge eases out to where it should be: a newly filled patch grows into place
   rise: 0.9,                                           // (s) how long a tuft takes to grow out of the ground, or shrink back in, when the Grass switch is turned
   stagger: 0.55,                                       // how far one tuft's growing lags another's (0 all at once .. under 1): a share of the whole
   tuft: { blades: 10, inner: 3, segs: { potato: 2, normal: 3, gaming: 3 }, radius: 0.075, height: 0.065, width: 0.5, sink: 0.006 },   // a bunch: how many blades, the steps along each, how far its blades reach out and up (km), a blade's width at the root against its reach, and how far it is sunk so no root shows
@@ -318,46 +321,56 @@ export function makeGrass(app) {
   // the colours, as paints
   const C = GRASS.colours, inks = { gold: C.gold.map((c) => ink(c)), green: C.green.map((c) => ink(c)), sage: C.sage.map((c) => ink(c)) };
 
-  // ── filling the patch ──
+  // ── filling the patch: a few ms a frame (GRASS.work), into arrays of its own, handed over when it is done; the
+  // patch already drawn stays until then (doing it all at once stalls a phone for a tenth of a second) ──
   const grass = { group, on: true, cut: false, setOn, setCut, count: 0, tris: 0, ms: 0 };
   const built = { L: -1, x: 0, z: 0, R: 0, reach: 0, wide: 1, version: -1, cut: false };
-  function fill(L, cx, cz, wide) {
-    const t0 = performance.now(), c0 = GRASS.cell, cL = c0 * 2 ** L, R = P.reach * wide * (c0 * 2 ** (L + 1) / keep) * (1 + P.move), found = [];
+  const stage = {};
+  for (const kind of ['grass', 'sage']) { stage[kind] = {}; for (const [name, b] of Object.entries(attrs[kind])) stage[kind][name] = new Float32Array(b.array.length); }
+  const clock = { stop: 0, spent: 0 };
+  function* filling(L, cx, cz, wide) {
+    const c0 = GRASS.cell, cL = c0 * 2 ** L, R = P.reach * wide * (c0 * 2 ** (L + 1) / keep) * (1 + P.move), found = [], version = land.version, cut = grass.cut;
     const I0 = Math.max(0, Math.floor((cx - R - X0) / cL)), I1 = Math.min(Math.ceil((X1 - X0) / cL) - 1, Math.floor((cx + R - X0) / cL));
     const J0 = Math.max(0, Math.floor((cz - R - Z0) / cL)), J1 = Math.min(Math.ceil((Z1 - Z0) / cL) - 1, Math.floor((cz + R - Z0) / cL));
+    let tried = 0;
+    const tired = () => (++tried & 255) === 0 && performance.now() > clock.stop;
     for (let J = J0; J <= J1; J++) for (let I = I0; I <= I1; I++) {
+      if (tired()) yield;
       let i = I, j = J;
       for (let l = L; l > 0; l--) { const k = pick(i, j, l); i = 2 * i + (k & 1); j = 2 * j + (k >> 1); }   // (down to the one finest square this square has kept)
       const x = X0 + (i + 0.1 + 0.8 * hash(i, j, 1)) * c0, z = Z0 + (j + 0.1 + 0.8 * hash(i, j, 2)) * c0, d = Math.hypot(x - cx, z - cz);
       if (d > R || hash(i, j, 3) >= at(room, G, x, z) || inField(x, z)) continue;
-      if (grass.cut && at(land.inWA, G, x, z) < 0.5) continue;
+      if (cut && at(land.inWA, G, x, z) < 0.5) continue;
       found.push({ i, j, x, z, d, up: pick(I >> 1, J >> 1, L + 1) === ((I & 1) | ((J & 1) << 1)) });
     }
     let reach = R;
-    if (found.length > cap) { found.sort((a, b) => a.d - b.d).length = cap; reach = found[cap - 1].d; }   // (more than the budget: the nearest, and the patch's edge drawn in to them)
-    const filled = { grass: 0, sage: 0 };
+    if (found.length > cap) { yield; found.sort((a, b) => a.d - b.d).length = cap; reach = found[cap - 1].d; }   // (more than the budget: the nearest, and the patch's edge drawn in to them)
+    const filled = { grass: 0, sage: 0 }, S = GRASS.sage, e = 0.12;   // (e: the ground's slope is read over this far each way, km)
     for (const t of found) {
-      const { i, j, x, z } = t, S = GRASS.sage, sage = hash(i, j, 4) < (S.share[0] + (S.share[1] - S.share[0]) * at(sageShare, G, x, z)) * 2 * noise.value(x / S.patch, z / S.patch, 47), kind = sage ? 'sage' : 'grass', a = attrs[kind], m = filled[kind]++;
+      if (tired()) yield;
+      const { i, j, x, z } = t, sage = hash(i, j, 4) < (S.share[0] + (S.share[1] - S.share[0]) * at(sageShare, G, x, z)) * 2 * noise.value(x / S.patch, z / S.patch, 47);
+      const kind = sage ? 'sage' : 'grass', a = stage[kind], m = filled[kind]++;
       const list = sage ? inks.sage : noise.value(x / C.patch, z / C.patch, 31) + 0.35 * (hash(i, j, 5) - 0.5) > 0.5 ? inks.green : inks.gold;
       const col = list[Math.floor(hash(i, j, 6) * list.length)], tone = 1 + C.vary * (2 * hash(i, j, 7) - 1);
-      const y = mesh.heightAt(x, z), e = 0.12;            // (the slope read over this far each way, km)
-      a.iPos.array.set([x, y - GRASS.tuft.sink, z], 3 * m);
-      a.iTilt.array.set([(mesh.heightAt(x + e, z) - mesh.heightAt(x - e, z)) / (2 * e), (mesh.heightAt(x, z + e) - mesh.heightAt(x, z - e)) / (2 * e)], 2 * m);
-      a.iCol.array.set([col.r * tone, col.g * tone, col.b * tone], 3 * m);
-      a.iSet.array.set([hash(i, j, 8) * 6.2832, GRASS.size[0] + (GRASS.size[1] - GRASS.size[0]) * hash(i, j, 9), L + (t.up ? 1 : 0), hash(i, j, 10)], 4 * m);
+      a.iPos[3 * m] = x; a.iPos[3 * m + 1] = mesh.heightAt(x, z) - GRASS.tuft.sink; a.iPos[3 * m + 2] = z;
+      a.iTilt[2 * m] = (mesh.heightAt(x + e, z) - mesh.heightAt(x - e, z)) / (2 * e); a.iTilt[2 * m + 1] = (mesh.heightAt(x, z + e) - mesh.heightAt(x, z - e)) / (2 * e);
+      a.iCol[3 * m] = col.r * tone; a.iCol[3 * m + 1] = col.g * tone; a.iCol[3 * m + 2] = col.b * tone;
+      a.iSet[4 * m] = hash(i, j, 8) * 6.2832; a.iSet[4 * m + 1] = GRASS.size[0] + (GRASS.size[1] - GRASS.size[0]) * hash(i, j, 9); a.iSet[4 * m + 2] = L + (t.up ? 1 : 0); a.iSet[4 * m + 3] = hash(i, j, 10);
     }
+    // handed over
     for (const kind of ['grass', 'sage']) {
-      const g = geos[kind], a = attrs[kind];
-      for (const b of Object.values(a)) { b.updateRange.offset = 0; b.updateRange.count = filled[kind] * b.itemSize; b.needsUpdate = true; }
-      g.instanceCount = shadows[kind].instanceCount = filled[kind];
+      for (const [name, b] of Object.entries(attrs[kind])) {
+        b.array.set(stage[kind][name].subarray(0, filled[kind] * b.itemSize));
+        b.updateRange.offset = 0; b.updateRange.count = filled[kind] * b.itemSize; b.needsUpdate = true;
+      }
+      geos[kind].instanceCount = shadows[kind].instanceCount = filled[kind];
     }
     grass.count = filled.grass + filled.sage; grass.tris = filled.grass * perTuft.grass + filled.sage * perTuft.sage;
-    Object.assign(built, { L, x: cx, z: cz, R: R / (1 + P.move), reach, wide, version: land.version, cut: grass.cut });
-    grass.ms = Math.round(performance.now() - t0);
+    Object.assign(built, { L, x: cx, z: cz, R: R / (1 + P.move), reach, wide, version, cut });
   }
 
   // ── each frame: the patch follows the camera, the uniforms follow the distance, the switch plays ──
-  let roomVersion = -1, show = 1;
+  let roomVersion = -1, show = 1, job = null, shown = 0;
   app.onFrame((dt) => {
     show = clamp(show + (grass.on ? 1 : -1) * dt / GRASS.rise, 0, 1);
     const D = camera.position.distanceTo(controls.target), near = 1 - smooth(GRASS.far[0], GRASS.far[1], D);
@@ -366,11 +379,21 @@ export function makeGrass(app) {
     u.z = near; u.w = show;
     if (!group.visible) return;
     if (roomVersion !== land.version) { roomFor(); roomVersion = land.version; }
-    const level = Math.max(0, Math.log2(keep * D / GRASS.cell)), L = Math.floor(level), { x, z } = controls.target;
+    const level = Math.max(0, Math.log2(keep * D / GRASS.cell)), { x, z } = controls.target;
+    const L = Math.max(0, Math.floor(level - GRASS.early));                // (a size early, coming down: its tufts are there, still nothing, before they start to grow)
     const level2 = 1 - ((camera.position.y - controls.target.y) / D) ** 2, wide = 1 + P.low * level2;   // (level2: the cosine of the pitch, squared)
     u.x = level; u.y = clamp((D / GRASS.grow.from) ** GRASS.grow.power, GRASS.grow.least, GRASS.grow.most);
-    if (L !== built.L || built.version !== land.version || built.cut !== grass.cut || Math.hypot(x - built.x, z - built.z) > P.move * built.R || Math.abs(wide / built.wide - 1) > 0.12) fill(L, x, z, wide);
-    own.uPatch.value.set(x, z, Math.min(P.reach * wide * D, built.reach - Math.hypot(x - built.x, z - built.z)), P.edge);
+    const stale = L !== built.L || built.version !== land.version || built.cut !== grass.cut || Math.hypot(x - built.x, z - built.z) > P.move * built.R || Math.abs(wide / built.wide - 1) > 0.12;
+    if (!job && stale) { job = filling(L, x, z, wide); clock.spent = 0; }
+    if (job) {
+      const t = performance.now();
+      clock.stop = built.L < 0 ? Infinity : t + GRASS.work;               // (the first patch all at once)
+      if (job.next().done) { job = null; grass.ms = Math.round(clock.spent + performance.now() - t); } else clock.spent += performance.now() - t;
+    }
+    // (the patch's edge eases out to where it should be, so a patch handed over grows into place; it never passes the tufts there are)
+    shown += (P.reach * wide * D - shown) * Math.min(1, dt * GRASS.ease);
+    shown = Math.max(0, Math.min(shown, built.reach - Math.hypot(x - built.x, z - built.z)));
+    own.uPatch.value.set(x, z, shown, P.edge);
   });
 
   function setOn(on) { grass.on = !!on; }

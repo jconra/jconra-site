@@ -50,6 +50,7 @@ import { makeLines } from './lines.js';
 import { makeLabels } from './labels.js';
 import { makeTrees } from './trees.js';
 import { makeGrass } from './grass.js';
+import { makeTowns } from './towns.js';
 import { STYLES } from './ranges/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -283,6 +284,7 @@ try {
   app.overlay = makeOverlay(app); app.lines = makeLines(app); app.labels = makeLabels(app); app.cut = makeCut(app);
   app.trees = makeTrees(app);                                         // (the forest's little pines: trees.js)
   app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
+  app.towns = makeTowns(app);                                         // (the people as little houses, blocks and towers: towns.js)
   app.ui = makeUI(app);
   app.mesh.setMaterial(app.ground.material); scene.add(app.mesh.group);
   const asked = STYLES.find((s) => s.info.id === Q.get('style'));

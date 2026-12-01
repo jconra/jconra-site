@@ -81,6 +81,8 @@ export function makeUI(app) {
   $('lNames').onchange = () => { app.labels.setOn($('lNames').checked); show(); };
   $('lTrees').onchange = () => { app.trees.setOn($('lTrees').checked); show(); };
   $('lGrass').onchange = () => { app.grass.setOn($('lGrass').checked); show(); };
+  if (app.towns) $('townsNote').textContent = app.towns.note;            // (what a house stands for)
+  $('lTowns').onchange = () => { app.towns.setOn($('lTowns').checked); show(); };
   $('lClouds').onchange = () => { ground.setClouds($('lClouds').checked ? 1 : 0); show(); };
   $('lCut').onchange = () => {                                         // (the map cut at the state's line, and the address says so: ?cut)
     app.cut.set($('lCut').checked);
@@ -136,6 +138,7 @@ export function makeUI(app) {
     $('lRoads').checked = app.lines.roads; $('lNames').checked = app.labels.on; $('lClouds').checked = ground.clouds > 0; $('lCut').checked = app.cut.on;
     if (app.trees) $('lTrees').checked = app.trees.on;
     if (app.grass) $('lGrass').checked = app.grass.on;
+    if (app.towns) { $('lTowns').checked = app.towns.on; $('townsNote').hidden = !app.towns.on; }
     const h = sky.hour, m = Math.round(h * 60) % 1440;
     $('hour').value = h; $('hourOut').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     $('debug').value = ground.debug || '';
