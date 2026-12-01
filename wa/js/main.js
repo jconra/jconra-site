@@ -37,6 +37,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { twoFingers } from './touch.js';
 import { makeCut } from './cut.js';
+import { makeGlide } from './glide.js';
 import { chooseTier } from '../../src/quality.js';
 import { G, X0, X1, Z0, Z1 } from './proj.js';
 import { clamp } from './fields.js';
@@ -286,6 +287,7 @@ try {
   await say('Painting the land');
   app.sky = makeSky(app); app.ground = await timed('ground', () => makeGround(app));
   onFrame(glide);                                                       // (the camera's glide first: the lines and the names follow where it has put the camera)
+  app.drift = makeGlide(app);                                           // (a quick drag slides on, and W A S D and the arrows move the map: glide.js)
   app.overlay = makeOverlay(app); app.lines = makeLines(app); app.labels = makeLabels(app); app.cut = makeCut(app);
   app.trees = makeTrees(app);                                         // (the forest's little pines: trees.js)
   app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
