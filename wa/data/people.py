@@ -5,7 +5,7 @@
 #                   bearings; and the name of the picture below
 #   pop.<mark>.png  where people live: the people counted in each half-km cell of the map's grid (proj.py), one
 #                   pixel a cell, row 0 the north edge, people = R * 256 + G (blue is 0). <mark> is the first ten
-#                   hex digits of the file's SHA-1: the site keeps a picture for a year, so a changed picture has
+#                   hex digits of the file's SHA-256: the site keeps a picture for a year, so a changed picture has
 #                   to have a new name. The older picture is deleted.
 #
 # Sources, all the U.S. Census Bureau's (public domain):
@@ -23,6 +23,13 @@
 #   Cartographic boundary file 2023, states, 1:500,000 (clipped to the shoreline): the land of Washington, Oregon
 #     and Idaho. Nothing is drawn from it: it is only used to check where the towns stand.
 #     https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip
+# and two files of this folder, made before this one: land.json (shapes.py), the land as the page draws it, and
+# water.json (water.py), its lakes, rivers and arms of the sea.
+#
+# A place's fields: name, kind ('city' | 'town' | 'cdp'), pop, est (cities and towns), x, z, county (its name),
+# cd (the district most of its people live in), cds (only for a place split between districts: { district: share },
+# written biggest first, but JSON readers hand whole-number keys back in rising order, so the order means nothing:
+# cd is the main district), geoid, fips (its county's five-figure number, the key of countyPop).
 #
 # How:
 #   1  The header has no column names. They are written out below in the order of the Census's record layout, and
@@ -41,10 +48,14 @@
 #      is on ground that is not Roy's, in another district. So the place is put on the nearest of its own blocks
 #      that has people in it and lies in its own district: on that block's inside point. The move is 140 m for the
 #      usual place and never more than 1.2 km, and it means a place always stands where its own people live, in its
-#      own district, in a cell of the picture that has people in it. (One point is still wet: Lake Holm's block
-#      has a pond in it.)
+#      own district, in a cell of the picture that has people in it. A block whose point lies on water.json's
+#      water (a lake, a river's area or an arm of the sea) is passed over: Lake Cavanaugh's middle and its
+#      nearest blocks are out on the lake. (One point is still wet by the Census's finer outlines: Lake Holm's
+#      block has a pond in it.)
 #   5  The picture: a block's people are all put in the cell its inside point falls in. A country block can be
-#      bigger than a cell, so this is an impression of where people live, not a survey.
+#      bigger than a cell, so this is an impression of where people live, not a survey. A cell that touches none
+#      of land.json's land (its shore is simplified, so a waterside block can fall a cell off it: some 70 people)
+#      gives its people to the nearest cell that does.
 #   6  The towns over the border are a short list written by hand (CONTEXT, below), with round numbers of people.
 #   7  Everything is checked on what the two files will say, and nothing is written if a check fails.
 #
@@ -69,13 +80,17 @@ import struct
 import zipfile
 
 import numpy as np
+import rasterio
 import shapefile
 import shapely
 from PIL import Image
-from shapely.geometry import shape
+from rasterio import features
+from shapely.geometry import Polygon, shape
+from scipy import ndimage
 
 from fetch import fetch, unzip
 from proj import CELL, H, W, X0, X1, Z0, Z1, r2, to_map
+from rasters import png_bytes
 
 CENSUS = 'https://www2.census.gov/'
 COUNT = CENSUS + 'programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/Washington/wa2020.pl.zip'
@@ -83,7 +98,7 @@ DISTRICTS = CENSUS + 'programs-surveys/decennial/rdo/mapping-files/2023/118-cong
 ESTIMATES = CENSUS + 'programs-surveys/popest/datasets/2020-2025/cities/totals/sub-est2025_53.csv'
 STATES = CENSUS + 'geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip'
 
-MADE = '2026-11-30'
+MADE = '2026-12-01'
 TOTAL = 7705281                                          # the people counted in Washington on 1 April 2020
 SPLIT = 0.05                                             # a second district is told when it has this share of a place
 OFF_LAND = 0.3                                           # km: no place may stand further off the Census's land
@@ -244,6 +259,16 @@ assert county_pop == {'53' + r.county: int(r.pop100) for r in sorted(counties, k
     'the blocks do not add up to the counties\' own rows'
 assert district_pop == DISTRICTS_2020, f'the districts do not hold the Census Bureau\'s own sums: {district_pop}'
 
+# the water as the page draws it: a place must not stand on it (4)
+def polygons_of(polys):
+    return [Polygon(p[0], p[1:]) for p in polys]
+
+
+water = json.loads((HERE / 'water.json').read_text(encoding='utf-8'))
+wet = shapely.union_all([q for rec in water['lakes'] + water['riverAreas'] for q in polygons_of(rec['poly'])])
+shapely.prepare(wet)
+dry = ~shapely.contains_xy(wet, bx, bz)                  # is a block's point off the water?
+
 # ── 3  the places ──
 with open(fetch(ESTIMATES), encoding='ascii', newline='') as f:
     estimates = list(csv.DictReader(f))
@@ -273,7 +298,9 @@ for r in towns:
         # where it stands (4, at the top): the middle of its people, then the nearest block of its own that has
         # people in it and lies in its own district
         mx, mz = float((bx[mine] * p).sum() / pop), float((bz[mine] * p).sum() / pop)
-        homes = mine[(p > 0) & (cd[mine] == district)]
+        homes = mine[(p > 0) & (cd[mine] == district) & dry[mine]]
+        if not len(homes):                               # (never so today: every place has a block of its own on dry land)
+            homes = mine[(p > 0) & (cd[mine] == district)]
         off = np.hypot(bx[homes] - mx, bz[homes] - mz)
         x, z = float(bx[homes[off.argmin()]]), float(bz[homes[off.argmin()]])
         moved[r.geocode] = float(off.min())              # km from the middle to where it stands, for the report
@@ -295,6 +322,7 @@ for r in towns:
     if pop and second >= SPLIT * pop:
         place['cds'] = shares(by_district)
     place['geoid'] = r.geocode
+    place['fips'] = most(by_county)
     places.append(place)
 places.sort(key=lambda p: (-p['pop'], p['name'], p['geoid']))            # most people first
 assert set(estimates) == {p['geoid'][2:] for p in places if p['kind'] != 'cdp'}, \
@@ -305,13 +333,21 @@ col, row = np.floor((bx - X0) / CELL).astype(int), np.floor((bz - Z0) / CELL).as
 assert (col >= 0).all() and (col < W).all() and (row >= 0).all() and (row < H).all(), 'a block is off the map'
 cells = np.zeros((H, W), dtype=np.int64)
 np.add.at(cells, (row, col), people)                     # (add.at: two blocks in one cell both count)
+land = json.loads((HERE / 'land.json').read_text(encoding='utf-8'))
+on_land = features.rasterize([(g, 1) for g in polygons_of(land['wa'])], out_shape=(H, W), all_touched=True,
+                             transform=rasterio.Affine(CELL, 0, X0, 0, CELL, Z0)).astype(bool)
+off_land = (cells > 0) & ~on_land                        # cells with people that touch none of land.json's land
+shifted = (int(off_land.sum()), int(cells[off_land].sum()))
+if shifted[0]:
+    _, (to_row, to_col) = ndimage.distance_transform_edt(~on_land, return_indices=True)
+    rr, cc = np.nonzero(off_land)
+    np.add.at(cells, (to_row[rr, cc], to_col[rr, cc]), cells[rr, cc])
+    cells[rr, cc] = 0
 assert cells.max() < 65536, 'a cell holds more people than two bytes can say'
 rgb = np.zeros((H, W, 3), dtype=np.uint8)
 rgb[..., 0], rgb[..., 1] = cells >> 8, cells & 255       # people = R * 256 + G
-buffer = io.BytesIO()
-Image.fromarray(rgb).save(buffer, 'PNG', optimize=True)
-png = buffer.getvalue()
-picture = f'pop.{hashlib.sha1(png).hexdigest()[:10]}.png'
+png = png_bytes(rgb)                                     # (rasters.py's writer: plain RGB, packed tight)
+picture = f'pop.{hashlib.sha256(png).hexdigest()[:10]}.png'
 
 # ── 6  the towns over the border ──
 context = []
@@ -353,13 +389,16 @@ back = np.array(Image.open(io.BytesIO(png))).astype(np.int64)
 seen = back[..., 0] * 256 + back[..., 1]
 assert back.shape == (H, W, 3) and (seen == cells).all() and not back[..., 2].any()
 assert int(seen.sum()) == TOTAL, 'the picture does not hold everybody'
+assert not ((seen > 0) & ~on_land).any(), 'people in a cell of the picture that touches no land'
 D = said['density']
 assert (D['w'], D['h'], D['cell']) == (W, H, CELL) and re.fullmatch(r'pop\.[0-9a-f]{10}\.png', D['file'])
+assert D['file'] == f'pop.{hashlib.sha256(png).hexdigest()[:10]}.png', 'the picture is not named by its own SHA-256'
 
 # every place: the fields the page expects and no others, in the brief's order; its numbers of the right kind;
 # and it stands on a block of its own, with people, in its own district, in a cell of the picture with people in it
 for p in P:
-    assert [k for k in p if k not in ('est', 'cds')] == ['name', 'kind', 'pop', 'x', 'z', 'county', 'cd', 'geoid'], p
+    assert [k for k in p if k not in ('est', 'cds')] == ['name', 'kind', 'pop', 'x', 'z', 'county', 'cd', 'geoid', 'fips'], p
+    assert re.fullmatch(r'53\d{3}', p['fips']) and county_name[p['fips']] == p['county'] and p['fips'] in said['countyPop'], p
     assert p['kind'] in ('city', 'town', 'cdp') and p['name'] == p['name'].strip() != '' and p['pop'] >= 0
     assert re.fullmatch(r'53\d{5}', p['geoid']) and p['cd'] in range(1, 11) and p['county'] in county_name.values()
     assert p['x'] == r2(p['x']) and p['z'] == r2(p['z']) and X0 <= p['x'] <= X1 and Z0 <= p['z'] <= Z1, p
@@ -373,6 +412,7 @@ for p in P:
         own = {(float(bx[k]), float(bz[k])) for k in members[p['geoid'][2:]] if people[k] and cd[k] == p['cd']}
         assert (p['x'], p['z']) in own, f'{p["name"]} stands on no block of its own'
         assert seen[cell_of(p['x'], p['z'])] > 0, f'{p["name"]} stands in a cell of the picture with nobody in it'
+        assert not wet.contains(shapely.Point(p['x'], p['z'])), f'{p["name"]} stands on water.json\'s water'
 assert len({p['geoid'] for p in P}) == len(P) == len(towns)
 assert [p['pop'] for p in P] == sorted((p['pop'] for p in P), reverse=True), 'the places are not in order of people'
 kinds = collections.Counter(p['kind'] for p in P)
@@ -399,7 +439,7 @@ for i, rec in enumerate(sf.iterRecords()):
 off = shapely.distance(land['WA'], shapely.points([[p['x'], p['z']] for p in P]))
 far = [(p['name'], round(float(d), 2)) for p, d in zip(P, off) if d > OFF_LAND]
 assert not far, f'places standing more than {OFF_LAND} km off Washington\'s land: {far}'
-wet = [(p['name'], round(float(d), 2)) for p, d in zip(P, off) if d > 0]
+wet_places = [(p['name'], round(float(d), 2)) for p, d in zip(P, off) if d > 0]
 
 # the towns over the border: on the map, in the state they are said to be in (British Columbia: in none of the three)
 C = said['context']
@@ -441,7 +481,8 @@ print('split between districts: ' + '; '.join(f'{p["name"]} {p["cds"]}' for p in
 print(f'from the middle of its people to the block a place stands on: {np.median(list(moved.values())) * 1000:.0f} m '
       f'for the middle place, {moved[furthest]:.2f} km at most ({name_of[furthest]}); '
       f'Seattle {moved[sea["geoid"]] * 1000:.0f} m')
-print(f'land: every place within {OFF_LAND} km of the Census\'s; {len(wet)} a little off its shore (km): {wet}')
+print(f'land: every place within {OFF_LAND} km of the Census\'s; {len(wet_places)} a little off its shore (km): {wet_places}; '
+      f'none on water.json\'s water; {shifted[1]} people in {shifted[0]} cells off land.json\'s land given to the nearest cell on it')
 print('towns over the border within 5 km of the map\'s edge (km): ' + str({k: v for k, v in edge.items() if v < 5}))
 print('ten biggest: ' + show(P[:10]))
 print('ten smallest with people: ' + show([p for p in P if p['pop']][-10:]))

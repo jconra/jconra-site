@@ -10,14 +10,21 @@
 #   regions   rough outlines of the country people name (the Palouse, the Yakima Valley ...) with what grows there
 #
 # In landmarks.json:
-#   a peak     { name, kind ('volcano' | 'peak' | 'butte'), range, elev (the true height, m), x, z, show (1 = the map is
+#   a peak     { name, kind ('volcano' | 'peak' | 'butte'), range (the name of its record in ranges, where it has
+#                one: 'Palouse', 'San Juans' and 'Black Hills' have none), elev (the true height, m), x, z, show (1 = the map is
 #                wrong without it, 2 = should be there, 3 = nice to have), note }, sorted by show, then highest first
 #   a pass     { name, road (as roads.json calls it), elev (m), x, z }, highest first
 #   a range    { name, crest (points in order: north to south, or west to east), and for each crest point how far the
 #                mountains reach to their foot on either side (km): west and east for a range that runs north-south
 #                (measured due west and due east), north and south for one that runs east-west; note }
-#              or, for a massif, { name, c (its middle), r (km), note }. The Cascade Range comes first.
-#   a dam      { name, river, x, z, note }
+#              or, for a massif, { name, c (its middle), r (km), note }. The Cascade Range comes first. NOTE: so a
+#              crest range has west and east OR north and south (the three that run north-south, the Cascade Range,
+#              Kettle River Range and Selkirk Mountains: west and east; the Wenatchee Mountains and the nine fold-belt
+#              ridges: north and south); a reader looks for whichever pair is there, each as long as crest.
+#   a dam      { name, river (as water.json names it wherever water.json has that river: so for 37 of the 43; the
+#                Chelan, Kachess, Cle Elum, Tieton and North Fork Skokomish rivers are not in water.json, and Dry Falls
+#                Dam, which closes Banks Lake, is on no river: null), lake (only for a dam that holds a lake of
+#                water.json: its name there), x, z, note }
 #   a feature  { name, kind, x and z or, for a long thing, line (points in order), r (a rough radius in km, where it
 #                has a size), note }
 #   a region   { name, kind, ring (8 to 24 points, not closed, turned so that its shoelace area is positive), note }
@@ -99,7 +106,7 @@ from shapely.ops import nearest_points, unary_union
 from proj import CELL, H, W, X0, X1, Z0, Z1, r2, to_map
 
 HERE = pathlib.Path(__file__).resolve().parent
-MADE = '2026-11-30'
+MADE = '2026-12-01'
 SOURCE = ('Landmarks (peaks, passes, ranges, dams, features, regions): a gazetteer compiled by hand for this map in 2026 from '
           'public reference sources (U.S. Geological Survey Geographic Names Information System and topographic map heights, '
           'Washington State Department of Transportation pass elevations, Wikipedia). Every position is checked against the '
@@ -112,47 +119,47 @@ SOURCE = ('Landmarks (peaks, passes, ranges, dams, features, regions): a gazette
 # to have), a line for the map-maker, and now and then: near = km (test against the highest cell this near, and keep
 # the true spot), out = True (outside Washington)
 PEAKS = [
-    ('Mount Rainier', 'volcano', 'Cascades', 4392, 46.8529, -121.7604, 1, "The state's summit and emblem: a huge rounded ice dome with 25 glaciers and two small craters on top, 3 km higher than everything round it; it fills the south-east sky from Seattle and Tacoma."),
-    ('Mount Adams', 'volcano', 'Cascades', 3743, 46.2024, -121.4909, 1, 'Broad, flat-topped and massive, second only to Rainier; it stands astride the crest with glaciers all round, wet forest to its west and dry pine to its east: the mountain over Trout Lake and the Yakima Valley.'),
-    ('Mount Baker', 'volcano', 'Cascades', 3286, 48.7768, -121.8144, 1, "A lone ice-clad cone well west of the crest, white all year and among the snowiest places on earth; steam rises at times from Sherman Crater just south of the top. Bellingham's mountain."),
-    ('Glacier Peak', 'volcano', 'Cascades', 3213, 48.1119, -121.1139, 1, 'The hidden volcano: a glaciated cone deep in roadless wilderness just west of the crest, seen from few towns; from Seattle a white tooth low in the north-east.'),
-    ('Mount St. Helens', 'volcano', 'Cascades', 2549, 46.1912, -122.1944, 1, 'Blown open on 18 May 1980: a grey, cut-off cone with a horseshoe crater 2 km wide open to the north, a lava dome and a young glacier inside it; the blast zone and Spirit Lake lie at its north foot.'),
-    ('Mount Olympus', 'peak', 'Olympics', 2432, 47.8013, -123.7108, 1, 'Top of the Olympics: a cluster of rock summits over the Blue and Hoh glaciers, hidden in the middle of the range and seen from hardly any road; one of the wettest places in the lower 48.'),
-    ('Mount Hood', 'volcano', 'Cascades', 3429, 45.3736, -121.6960, 2, "Oregon's sharp white pyramid at the map's south edge: the peak that stands over Portland and Vancouver.", {'out': True}),
-    ('Bonanza Peak', 'peak', 'Cascades', 2899, 48.2378, -120.8661, 2, 'The highest summit in Washington that is not a volcano: a remote dark rock massif with glaciers, above Holden and the head of Lake Chelan.'),
+    ('Mount Rainier', 'volcano', 'Cascade Range', 4392, 46.8529, -121.7604, 1, "The state's summit and emblem: a huge rounded ice dome with 25 glaciers and two small craters on top, 3 km higher than everything round it; it fills the south-east sky from Seattle and Tacoma."),
+    ('Mount Adams', 'volcano', 'Cascade Range', 3743, 46.2024, -121.4909, 1, 'Broad, flat-topped and massive, second only to Rainier; it stands astride the crest with glaciers all round, wet forest to its west and dry pine to its east: the mountain over Trout Lake and the Yakima Valley.'),
+    ('Mount Baker', 'volcano', 'Cascade Range', 3286, 48.7768, -121.8144, 1, "A lone ice-clad cone well west of the crest, white all year and among the snowiest places on earth; steam rises at times from Sherman Crater just south of the top. Bellingham's mountain."),
+    ('Glacier Peak', 'volcano', 'Cascade Range', 3213, 48.1119, -121.1139, 1, 'The hidden volcano: a glaciated cone deep in roadless wilderness just west of the crest, seen from few towns; from Seattle a white tooth low in the north-east.'),
+    ('Mount St. Helens', 'volcano', 'Cascade Range', 2549, 46.1912, -122.1944, 1, 'Blown open on 18 May 1980: a grey, cut-off cone with a horseshoe crater 2 km wide open to the north, a lava dome and a young glacier inside it; the blast zone and Spirit Lake lie at its north foot.'),
+    ('Mount Olympus', 'peak', 'Olympic Mountains', 2432, 47.8013, -123.7108, 1, 'Top of the Olympics: a cluster of rock summits over the Blue and Hoh glaciers, hidden in the middle of the range and seen from hardly any road; one of the wettest places in the lower 48.'),
+    ('Mount Hood', 'volcano', 'Cascade Range', 3429, 45.3736, -121.6960, 2, "Oregon's sharp white pyramid at the map's south edge: the peak that stands over Portland and Vancouver.", {'out': True}),
+    ('Bonanza Peak', 'peak', 'Cascade Range', 2899, 48.2378, -120.8661, 2, 'The highest summit in Washington that is not a volcano: a remote dark rock massif with glaciers, above Holden and the head of Lake Chelan.'),
     ('Mount Stuart', 'peak', 'Wenatchee Mountains', 2870, 47.4751, -120.9031, 2, 'A great grey granite pyramid, the second-highest non-volcanic peak in the state; it crowns the Stuart Range, with the Enchantments just east, and fills the view up the Teanaway.'),
-    ('Mount Shuksan', 'peak', 'Cascades', 2783, 48.8312, -121.6029, 2, 'A dark rock pyramid hung with glaciers just east of Mount Baker: the much-photographed peak above Picture Lake.'),
-    ('Gilbert Peak (Goat Rocks)', 'peak', 'Cascades', 2494, 46.4884, -121.4087, 2, 'Highest of the Goat Rocks, the jagged worn-down stump of an old volcano on the crest between Rainier and Adams: small glaciers, alpine meadows, mountain goats.'),
-    ('Mount Daniel', 'peak', 'Cascades', 2426, 47.5651, -121.1806, 2, 'A five-topped snow dome on the crest, the highest point of King and Kittitas counties, with the biggest glaciers between Rainier and Glacier Peak.'),
-    ('Mount Constance', 'peak', 'Olympics', 2364, 47.7724, -123.1280, 2, "The highest of the Olympics' eastern front: the craggy peak on the skyline seen from Seattle across the Sound."),
-    ('Liberty Bell Mountain', 'peak', 'Cascades', 2353, 48.5154, -120.6579, 2, 'A bell-shaped granite tower with the Early Winters Spires beside it, straight above Washington Pass: the emblem of the North Cascades Highway.', {'near': 1.5}),
-    ('Abercrombie Mountain', 'peak', 'Selkirks', 2227, 48.9284, -117.4602, 2, 'A rocky ridge top with a far view, the highest point between the Columbia and the Pend Oreille.'),
+    ('Mount Shuksan', 'peak', 'Cascade Range', 2783, 48.8312, -121.6029, 2, 'A dark rock pyramid hung with glaciers just east of Mount Baker: the much-photographed peak above Picture Lake.'),
+    ('Gilbert Peak (Goat Rocks)', 'peak', 'Cascade Range', 2494, 46.4884, -121.4087, 2, 'Highest of the Goat Rocks, the jagged worn-down stump of an old volcano on the crest between Rainier and Adams: small glaciers, alpine meadows, mountain goats.'),
+    ('Mount Daniel', 'peak', 'Cascade Range', 2426, 47.5651, -121.1806, 2, 'A five-topped snow dome on the crest, the highest point of King and Kittitas counties, with the biggest glaciers between Rainier and Glacier Peak.'),
+    ('Mount Constance', 'peak', 'Olympic Mountains', 2364, 47.7724, -123.1280, 2, "The highest of the Olympics' eastern front: the craggy peak on the skyline seen from Seattle across the Sound."),
+    ('Liberty Bell Mountain', 'peak', 'Cascade Range', 2353, 48.5154, -120.6579, 2, 'A bell-shaped granite tower with the Early Winters Spires beside it, straight above Washington Pass: the emblem of the North Cascades Highway.', {'near': 1.5}),
+    ('Abercrombie Mountain', 'peak', 'Selkirk Mountains', 2227, 48.9284, -117.4602, 2, 'A rocky ridge top with a far view, the highest point between the Columbia and the Pend Oreille.'),
     ('Copper Butte', 'peak', 'Kettle River Range', 2177, 48.7023, -118.4651, 2, 'Highest point of the Kettle Crest: a rounded, half-open ridge top of meadow, sagebrush and burnt lodgepole pine.'),
     ('Mission Peak (Mission Ridge)', 'peak', 'Wenatchee Mountains', 2096, 47.2847, -120.4411, 2, 'The basalt-capped top of Mission Ridge, the ski hill above Wenatchee: forest and talus on the north side, open grass on the south.', {'near': 1.5}),
-    ('The Brothers', 'peak', 'Olympics', 2085, 47.6537, -123.1407, 2, 'The double-topped peak in the middle of the Olympic skyline seen from Seattle.'),
+    ('The Brothers', 'peak', 'Olympic Mountains', 2085, 47.6537, -123.1407, 2, 'The double-topped peak in the middle of the Olympic skyline seen from Seattle.'),
     ('Moses Mountain', 'peak', 'Okanogan Highlands', 2065, 48.3716, -119.0611, 2, 'A forested dome with a fire lookout on the Colville Reservation, the most prominent summit of the Okanogan Highlands.'),
     ('Oregon Butte', 'peak', 'Blue Mountains', 1947, 46.1104, -117.6797, 2, "Highest of Washington's Blue Mountains: a grassy knob with a staffed lookout on a ridge between deep forested canyons."),
-    ('Mount Index', 'peak', 'Cascades', 1826, 47.7745, -121.5809, 2, 'Three sharp towers rising 1,600 m straight above US-2 and the Skykomish River: the wall you drive under on the way to Stevens Pass.'),
-    ('Mount Spokane', 'peak', 'Selkirks', 1793, 47.9234, -117.1124, 2, "A bald granite dome with ski runs and radio towers on Spokane's north-east skyline."),
-    ('Mount Pilchuck', 'peak', 'Cascades', 1629, 48.0580, -121.7978, 2, 'The front-range peak east of Everett and Marysville: a lone hump with a lookout cabin on its granite top.'),
-    ('Mount Si', 'peak', 'Cascades', 1270, 47.5079, -121.7401, 2, "A blunt cliffed block rising 1,100 m straight above North Bend, with the rock 'Haystack' on top: the mountain every Seattle hiker has climbed.", {'near': 1.5}),
+    ('Mount Index', 'peak', 'Cascade Range', 1826, 47.7745, -121.5809, 2, 'Three sharp towers rising 1,600 m straight above US-2 and the Skykomish River: the wall you drive under on the way to Stevens Pass.'),
+    ('Mount Spokane', 'peak', 'Selkirk Mountains', 1793, 47.9234, -117.1124, 2, "A bald granite dome with ski runs and radio towers on Spokane's north-east skyline."),
+    ('Mount Pilchuck', 'peak', 'Cascade Range', 1629, 48.0580, -121.7978, 2, 'The front-range peak east of Everett and Marysville: a lone hump with a lookout cabin on its granite top.'),
+    ('Mount Si', 'peak', 'Cascade Range', 1270, 47.5079, -121.7401, 2, "A blunt cliffed block rising 1,100 m straight above North Bend, with the rock 'Haystack' on top: the mountain every Seattle hiker has climbed.", {'near': 1.5}),
     ('Steptoe Butte', 'butte', 'Palouse', 1101, 47.0321, -117.2969, 2, 'A quartzite cone standing 300 m out of the wheat with a road spiralling to its top: the classic view over the Palouse hills.'),
     ('Rattlesnake Mountain', 'peak', 'Rattlesnake Hills', 1075, 46.4057, -119.6106, 2, 'A long, bare, wind-scoured ridge over Hanford and the Tri-Cities, steep on its north-east face: called the tallest treeless mountain in the country.'),
     ('Wahatis Peak (Saddle Mountains)', 'peak', 'Saddle Mountains', 822, 46.8062, -119.5575, 2, 'High point of the Saddle Mountains east of the Columbia: a bare basalt ridge with a cliff face north over Crab Creek and a long slope south to the Wahluke orchards.'),
     ('Mount Constitution', 'peak', 'San Juans', 731, 48.6775, -122.8311, 2, 'Top of Orcas Island and of the San Juans, with a stone lookout tower: forested, falling steeply east to the sea.'),
-    ('Mount Goode', 'peak', 'Cascades', 2810, 48.4829, -120.9107, 3, 'Highest peak of North Cascades National Park: a great dark wall above the head of the Stehekin valley.'),
-    ('Jack Mountain', 'peak', 'Cascades', 2763, 48.7729, -120.9562, 3, 'A huge solitary peak rising 2,270 m straight above Ross Lake.'),
-    ('Tiffany Mountain', 'peak', 'Cascades', 2513, 48.6696, -119.9325, 3, 'A gentle, bare alpine dome, the high point of the dry ranges between the Methow and the Okanogan.'),
-    ('Mount Deception', 'peak', 'Olympics', 2374, 47.8132, -123.2330, 3, "Second-highest of the Olympics, in the drier north-east corner of the range."),
-    ('Mount Aix', 'peak', 'Cascades', 2367, 46.7943, -121.2565, 3, 'A dry, bare-topped peak east of the crest between Rainier and Yakima, in the rain shadow.'),
-    ('Gypsy Peak', 'peak', 'Selkirks', 2231, 48.9458, -117.1522, 3, 'The highest point of eastern Washington: a quartzite ridge in the Salmo-Priest corner, wild enough for grizzly bears.'),
+    ('Mount Goode', 'peak', 'Cascade Range', 2810, 48.4829, -120.9107, 3, 'Highest peak of North Cascades National Park: a great dark wall above the head of the Stehekin valley.'),
+    ('Jack Mountain', 'peak', 'Cascade Range', 2763, 48.7729, -120.9562, 3, 'A huge solitary peak rising 2,270 m straight above Ross Lake.'),
+    ('Tiffany Mountain', 'peak', 'Cascade Range', 2513, 48.6696, -119.9325, 3, 'A gentle, bare alpine dome, the high point of the dry ranges between the Methow and the Okanogan.'),
+    ('Mount Deception', 'peak', 'Olympic Mountains', 2374, 47.8132, -123.2330, 3, "Second-highest of the Olympics, in the drier north-east corner of the range."),
+    ('Mount Aix', 'peak', 'Cascade Range', 2367, 46.7943, -121.2565, 3, 'A dry, bare-topped peak east of the crest between Rainier and Yakima, in the rain shadow.'),
+    ('Gypsy Peak', 'peak', 'Selkirk Mountains', 2231, 48.9458, -117.1522, 3, 'The highest point of eastern Washington: a quartzite ridge in the Salmo-Priest corner, wild enough for grizzly bears.'),
     ('Mount Bonaparte', 'peak', 'Okanogan Highlands', 2212, 48.7853, -119.1223, 3, 'A broad forested dome alone above Tonasket, with the highest fire lookout in eastern Washington.'),
-    ('Three Fingers', 'peak', 'Cascades', 2090, 48.1700, -121.6878, 3, 'Three rock summits over a glacier on the skyline north-east of Everett; a fire lookout cabin sits on the south one.'),
-    ('Calispell Peak', 'peak', 'Selkirks', 2089, 48.4369, -117.5025, 3, 'A rounded summit, the high point of the forested range between the Colville valley and the Pend Oreille River.'),
-    ('Whitehorse Mountain', 'peak', 'Cascades', 2085, 48.2114, -121.6781, 3, 'Rises 2,000 m straight above Darrington and the Stillaguamish valley, snow on its north face all year.'),
-    ('Mount Angeles', 'peak', 'Olympics', 1967, 47.9953, -123.4613, 3, 'The rocky peak right behind Port Angeles, beside the Hurricane Ridge road.'),
-    ('Lemei Rock (Indian Heaven)', 'peak', 'Cascades', 1806, 46.0180, -121.7600, 3, 'High point of Indian Heaven, a forested lava plateau of small cones, lakes and huckleberry fields on the crest between Adams and the Gorge.'),
-    ('Silver Star Mountain', 'peak', 'Cascades', 1330, 45.7476, -122.2390, 3, 'A bare, flowery summit ridge at the west edge of the Cascades, burnt clear by the Yacolt Burn of 1902: the skyline north-east of Vancouver.'),
+    ('Three Fingers', 'peak', 'Cascade Range', 2090, 48.1700, -121.6878, 3, 'Three rock summits over a glacier on the skyline north-east of Everett; a fire lookout cabin sits on the south one.'),
+    ('Calispell Peak', 'peak', 'Selkirk Mountains', 2089, 48.4369, -117.5025, 3, 'A rounded summit, the high point of the forested range between the Colville valley and the Pend Oreille River.'),
+    ('Whitehorse Mountain', 'peak', 'Cascade Range', 2085, 48.2114, -121.6781, 3, 'Rises 2,000 m straight above Darrington and the Stillaguamish valley, snow on its north face all year.'),
+    ('Mount Angeles', 'peak', 'Olympic Mountains', 1967, 47.9953, -123.4613, 3, 'The rocky peak right behind Port Angeles, beside the Hurricane Ridge road.'),
+    ('Lemei Rock (Indian Heaven)', 'peak', 'Cascade Range', 1806, 46.0180, -121.7600, 3, 'High point of Indian Heaven, a forested lava plateau of small cones, lakes and huckleberry fields on the crest between Adams and the Gorge.'),
+    ('Silver Star Mountain', 'peak', 'Cascade Range', 1330, 45.7476, -122.2390, 3, 'A bare, flowery summit ridge at the west edge of the Cascades, burnt clear by the Yacolt Burn of 1902: the skyline north-east of Vancouver.'),
     ('Kamiak Butte', 'butte', 'Palouse', 1110, 46.8624, -117.1673, 3, 'A long quartzite ridge above the wheat north of Pullman, pine and fir on its north side and grass on its south.'),
     ('Boistfort Peak', 'peak', 'Willapa Hills', 949, 46.4881, -123.2153, 3, 'High point of the Willapa Hills (also Baw Faw Peak): a logged and replanted forest swell, nothing like a peak.'),
     ('Capitol Peak', 'peak', 'Black Hills', 810, 46.9730, -123.1393, 3, 'The antenna-topped summit of the Black Hills, the logged forest hills just west of Olympia.'),
@@ -181,6 +188,9 @@ PASSES = [
     ('Alpowa Summit', 'US-12', 849, 46.4361, -117.4262),            # not a gap: US-12 climbs over a spur of the Blue Mountains between Pomeroy and Clarkston
 ]
 
+# rivers of the dams below that water.json has not got (its rivers are the main stems): a dam on one of these, or on
+# no river at all (None), names its lake as well
+NOT_IN_WATER = {'Chelan River', 'Kachess River', 'Cle Elum River', 'Tieton River', 'North Fork Skokomish River'}
 # name, river, lat, lon, a line for the map-maker, and now and then: lake = the reservoir of its own in water.json
 # (the dam must stand where the river leaves it, or at least on its shore), out = True (outside Washington)
 DAMS = [
@@ -211,7 +221,7 @@ DAMS = [
     ('Little Falls Dam', 'Spokane River', 47.8300, -117.9183, 'A small power dam of 1910 just below Long Lake, at the edge of the Spokane Reservation.'),
     ('Nine Mile Dam', 'Spokane River', 47.7747, -117.5444, 'A power dam of 1908 nine miles below Spokane.'),
     ('Lake Chelan Dam', 'Chelan River', 47.8347, -120.0128, 'A low dam at Chelan that raised the natural lake 6 m; below it the Chelan River drops 120 m to the Columbia in 6 km.', {'lake': 'Lake Chelan'}),
-    ('Dry Falls Dam', 'Banks Lake (Columbia Basin Project)', 47.6200, -119.3069, 'The earth dam at Coulee City that closes the south end of Banks Lake, the feeder reservoir in the upper Grand Coulee; US-2 runs along its top.', {'lake': 'Banks Lake'}),
+    ('Dry Falls Dam', None, 47.6200, -119.3069, 'The earth dam at Coulee City that closes the south end of Banks Lake, the feeder reservoir in the upper Grand Coulee; US-2 runs along its top.', {'lake': 'Banks Lake'}),
     ("O'Sullivan Dam", 'Crab Creek', 46.9836, -119.2725, "One of the longest earth dams in the country (5.6 km) across Crab Creek; Potholes Reservoir behind it collects the Columbia Basin Project's used water to use again.", {'lake': 'Potholes Reservoir'}),
     ('Keechelus Dam', 'Yakima River', 47.3225, -121.3394, 'The earth dam that raised Keechelus Lake, the first lake I-90 passes east of Snoqualmie Pass, to store water for the Yakima Valley.', {'lake': 'Keechelus Lake'}),
     ('Kachess Dam', 'Kachess River', 47.2619, -121.2011, 'The earth dam that raised Kachess Lake, the second of the three Yakima headwater reservoirs.', {'lake': 'Kachess Lake'}),
@@ -751,7 +761,10 @@ def make():
             on = nearest_points(lay['river'][river], Point(x, z))[0]
             assert on.distance(Point(x, z)) <= 1.0, f'{name}: {on.distance(Point(x, z)):.1f} km from the line of the {river}'
             x, z = on.x, on.y
-        dam = {'name': name, 'river': river, 'x': r2(x), 'z': r2(z), 'note': note}
+        dam = {'name': name, 'river': river}
+        if opt.get('lake'):
+            dam['lake'] = opt['lake']
+        dam.update(x=r2(x), z=r2(z), note=note)
         if opt.get('out'):
             dam['out'] = True
         dams.append(dam)
@@ -836,6 +849,8 @@ def check():
     print(f'{n_points} points, all inside the map: {want("inside", True)}')
 
     # the peaks
+    loose = sorted({p['range'] for p in data['peaks']} - {r['name'] for r in data['ranges']})
+    print(f'peaks whose range has no record in ranges: {loose}  {want("the peaks\' ranges", set(loose) <= {"Palouse", "San Juans", "Black Hills"}, "name a range by another name than its record")}')
     print(f'PEAKS ({len(data["peaks"])}: ' + ', '.join(f'{sum(p["show"] == s for p in data["peaks"])} of show {s}' for s in (1, 2, 3)) + ')')
     near = {p[0]: p[8]['near'] for p in PEAKS if len(p) > 8 and 'near' in p[8]}
     written = {p[0]: to_map(p[5], p[4]) for p in PEAKS}                 # where the gazetteer above puts each summit
@@ -950,7 +965,12 @@ def check():
             said.append(f'the river drops {above - below:.0f} m here in the guide')
             ok = ok and above - below >= 5
         want(f'{dam["name"]}: out flag', lay['wa'].distance(p) <= 1.0 or dam.get('out'))
-        print(f'  {dam["name"]:22s} {dam["river"]:28s} ' + '; '.join(said) + f'  {want(dam["name"], ok, "is not on its water")}')
+        print(f'  {dam["name"]:22s} {str(dam["river"]):28s} ' + '; '.join(said) + f'  {want(dam["name"], ok, "is not on its water")}')
+    # the names join: a dam's river is water.json's wherever water.json has that river, its lake is a lake of water.json
+    missing = sorted({d['river'] for d in data['dams'] if d['river'] is not None and d['river'] not in lay['river']})
+    print(f'  rivers water.json has not got: {missing}  {want("the dams\' rivers", set(missing) <= NOT_IN_WATER, "name rivers water.json has under other names")}')
+    print(f'  lakes: {sum("lake" in d for d in data["dams"])}, all of water.json  '
+          f'{want("the dams\' lakes", all(d["lake"] in lay["lake"] for d in data["dams"] if "lake" in d), "name a lake water.json has not got")}')
 
     # the features
     print(f'FEATURES ({len(data["features"])}: {sum("line" in f for f in data["features"])} lines)')

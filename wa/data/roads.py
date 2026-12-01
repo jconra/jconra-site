@@ -20,7 +20,8 @@
 # thinned: what another road carries is not counted), lines (inside Washington: as few pieces as can be, each a run
 # of points in order along the road) and, for a road that carries on outside the state, beyond (the same route on to
 # the edge of the map's rectangle: each piece starts at its Washington end, and the piece nearest Washington comes
-# first) }. Even-numbered roads run west to east and odd ones south to north, both the lines and the points in them.
+# first) }. lines is [] (and len 0) for the two roads that only pass near, I-84 and US-95: they have beyond alone.
+# Even-numbered roads run west to east and odd ones south to north, both the lines and the points in them.
 # No two neighbouring points are more than 4 km apart. The roads come sorted by rank, then by ref (I before SR before
 # US, then by number).
 #
@@ -35,6 +36,8 @@
 #   (U.S. Census Bureau, cartographic boundary file 2023, states, 1:500,000: only to check that no road leaves
 #     Washington's land except on a bridge, and to draw the check pictures.
 #     https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip)
+#   and two files of this folder, made before this one: water.json (water.py) and land.json (shapes.py), the water
+#   and the land as the page draws them (step 9).
 #
 # What TIGER gives, and what has to be done about it. The file is 3,004 named chains of points. A stretch of road is
 # there once for EACH name it goes by ('I- 90', 'US Hwy 97', 'State Rte 2' for US-2, 'Sunset Hwy'), with the very
@@ -61,7 +64,15 @@
 #   6  BEYOND is Natural Earth's line for the same number, cut to the rectangle and started on our Washington end
 #   7  a line's end within 0.5 km of another road is TIED onto it: carried straight across if it stops short; cut
 #      back if it had crossed the other road already or ran on beside it (the long merging lanes of a junction)
-#   8  everything is checked (the last part), and the script stops rather than write a wrong file
+#   8  where a line runs on along the state line itself it ends where it first meets it (US-2 in Newport)
+#   9  OFF THE WATER: roads, lakes, rivers and the land were each thinned on their own (0.1-0.15 km), so a road
+#      along a shore often lies a little out on the water as the page draws it (water.json's lakes, river areas
+#      and arms of the sea, and the sea round land.json's land): up to 0.16 km, for kilometres. Every stretch of a
+#      line on the water that keeps to one bank (the bank between where it goes onto the water and where it comes off
+#      is no more than twice as long as the stretch) and is never more than SHORE km out is laid along that bank,
+#      PUSH km inland, a point every 0.15 km; a stretch that goes from one bank to the other is a bridge, and stays.
+#      A stretch with a point another road's line ends on stays where it is.
+#  10  everything is checked (the last part), and the script stops rather than write a wrong file
 #
 # Left out because it could not be made cleanly: none of the roads asked for. Not asked for and not here: spurs,
 # business loops and alternates (SR-20 Spur to Anacortes, US-97 Alt, SR-105's leg to Westport), and the last 6 km into
@@ -83,7 +94,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, MultiLineString, Point, box, shape
-from shapely.ops import substring
+from shapely.ops import nearest_points, substring
 
 from fetch import fetch, unzip
 from proj import LAT0, X0, X1, Z0, Z1, r2, to_lonlat, to_map
@@ -92,7 +103,7 @@ TIGER = 'https://www2.census.gov/geo/tiger/TIGER2023/PRISECROADS/tl_2023_53_pris
 EARTH = 'https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_roads_north_america.zip'
 STATES = 'https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip'
 
-MADE = '2026-11-30'
+MADE = '2026-12-01'
 SOURCE = ('Roads: U.S. Census Bureau, TIGER/Line 2023, primary and secondary roads (Washington). '
           'Beyond the state line: Natural Earth, 1:10m roads, North America supplement, version 4.1.0 (2018).')
 HERE = pathlib.Path(__file__).resolve().parent
@@ -108,6 +119,9 @@ CROSSING = 0.5    # km: a shared stretch shorter than this, with the road going 
 SIDE = 0.6        # km: strands of one road this near each other are the two sides of the same road
 SHORT = 1.0       # km: a line shorter than this is a leftover at a junction and is dropped
 SNAP = 0.5        # km: a line's end this near another road's line is tied onto it
+SHORE = 0.2       # km: a stretch on the water no further out than this, keeping to one bank, is laid along it (9)
+PUSH = 0.03       # km: ... this far inland
+AT_LINE = {'US-2': 'ID'}                                # a road that ends where it first meets this state's line (8)
 APART, ALONG = 0.2, 2.0   # km: no two lines may run within APART of each other for more than ALONG
 
 # ref: (rank, well-known name). The kind is in the ref's letters.
@@ -484,6 +498,15 @@ for sr in shapefile.Reader(str(unzip(fetch(STATES)) / 'cb_2023_us_state_500k.shp
                                                        lambda c: np.column_stack(to_map(c[:, 0], c[:, 1])))
 land = state['WA']
 
+# 8  a line that runs on along the state line ends where it first meets it (in Newport US-2 goes north, a block east to
+# the Idaho line and 0.7 km back down it, partly in Idaho)
+for ref, st in AT_LINE.items():
+    for l in lines[ref]:
+        k = next((k for k, p in enumerate(l) if state[st].distance(Point(p)) <= 0.02), None)
+        if k is not None and 0 < k < len(l) - 1 and length(l[k:]) < 2.0:
+            notes[ref].append(f'{length(l[k:]):.2f} km along the {st} line cut off its end at ' + '%.4f,%.4f' % to_lonlat(*l[k])[::-1])
+            del l[k + 1:]
+
 
 def stitch(parts):
     """Natural Earth's parts of one chain put end to end as one run of points (they meet to within metres)"""
@@ -580,6 +603,90 @@ def tie(ref, l, end):
 
 
 tied = sum(tie(ref, l, end) for ref in sorted(ROADS, key=order) for l in lines[ref] + beyond[ref] for end in (0, -1))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# 9  off the water
+# ---------------------------------------------------------------------------------------------------------------
+def polygons_of(polys):
+    return [shapely.Polygon(p[0], p[1:]) for p in polys]
+
+
+water_json = json.loads((HERE / 'water.json').read_text(encoding='utf-8'))
+land_json = json.loads((HERE / 'land.json').read_text(encoding='utf-8'))
+dry_page = shapely.union_all([q for ps in [land_json['wa']] + list(land_json['neighbours'].values()) for q in polygons_of(ps)])
+wet = shapely.union_all([box(X0, Z0, X1, Z1).difference(dry_page)]
+                        + [q for rec in water_json['lakes'] + water_json['riverAreas'] for q in polygons_of(rec['poly'])])
+bank = wet.boundary
+shapely.prepare(wet)
+bank_parts = list(shapely.get_parts(bank))
+bank_tree = shapely.STRtree(bank_parts)
+
+
+def on_water(l):
+    """the stretches of a line out on the water, 0.1 km or longer: [(from, to) along it, km]"""
+    g = LineString(l)
+    out = []
+    for piece in shapely.get_parts(shapely.line_merge(g.intersection(wet))):
+        if piece.geom_type == 'LineString' and piece.length >= 0.1:
+            out.append(tuple(sorted(g.project(Point(c)) for c in (piece.coords[0], piece.coords[-1]))))
+    return out
+
+
+def shore_between(p, q):
+    """the bank from p to q (two points on it) the short way round, if both are on the same stretch of bank and that
+    way is short; else None"""
+    k = bank_tree.nearest(p)
+    ring = bank_parts[k]
+    if ring.distance(q) > 0.01 or ring.distance(p) > 0.01:
+        return None
+    a, b = sorted((ring.project(p), ring.project(q)))
+    ways = [substring(ring, a, b)]
+    if ring.is_closed:
+        ways.append(shapely.line_merge(shapely.union_all([substring(ring, b, ring.length), substring(ring, 0, a)])))
+    return min(ways, key=lambda w: w.length)
+
+
+def ashore(l, pinned):
+    """the line l with each stretch on the water that keeps to one bank, no further out than SHORE, laid along that
+    bank PUSH km inland. Keeping to one bank: the bank from where it goes onto the water to where it comes off is
+    no more than twice as long as the stretch (from one bank to the other is a bridge). Returns the km moved"""
+    moved = 0.0
+    for a, b in sorted(on_water(l), reverse=True):      # (from the far end, so that the places along it stay put)
+        g = LineString(l)
+        s = np.linspace(a, b, max(3, int(math.ceil((b - a) / 0.15)) + 1))
+        pts = [g.interpolate(v) for v in s]
+        side = shore_between(pts[0], pts[-1])
+        if side is None or side.length > 2 * (b - a) + 0.1:
+            continue
+        near = [nearest_points(side, q)[0] for q in pts]
+        if max(q.distance(n) for q, n in zip(pts, near)) > SHORE:
+            continue
+        cum = np.r_[0, np.cumsum([math.dist(p, q) for p, q in zip(l, l[1:])])]
+        i, j = int(np.searchsorted(cum, a, 'right')), int(np.searchsorted(cum, b, 'left'))   # l[i:j] lie between a and b
+        if any(p in pinned for p in l[i:j]):            # a junction on the stretch: leave it alone
+            continue
+        mid = []
+        for q, n in zip(pts[1:-1], near[1:-1]):         # each point to the bank, and PUSH beyond it (away from the water)
+            d = q.distance(n)
+            if d < 1e-6:
+                continue
+            mid.append((r2(n.x + PUSH * (n.x - q.x) / d), r2(n.y + PUSH * (n.y - q.y) / d)))
+        trial = l[:i] + mid + l[j:]
+        trial = [p for k, p in enumerate(trial) if k == 0 or p != trial[k - 1]]
+        if LineString(trial).is_simple and min(math.dist(p, q) for p, q in zip(trial, trial[1:])) >= 0.02:
+            l[:] = trial
+            moved += b - a
+    return moved
+
+
+pinned = {tuple(l[e]) for ref in ROADS for l in lines[ref] + beyond[ref] for e in (0, -1)}
+water_before = sum(b - a for ref in INSIDE for l in lines[ref] for a, b in on_water(l))
+ashore_km = {ref: sum(ashore(l, pinned) for l in lines[ref]) for ref in INSIDE}
+water_after = sum(b - a for ref in INSIDE for l in lines[ref] for a, b in on_water(l))
+for ref, k in ashore_km.items():
+    if k > 0.3:
+        notes[ref].append(f'{k:.1f} km laid off the water onto the bank')
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -685,6 +792,8 @@ for i, (ref, g) in enumerate(flat):
     pairs = cKDTree(pts).query_pairs(APART, output_type='ndarray')
     assert (np.abs(far[pairs[:, 0]] - far[pairs[:, 1]]) > 3).sum() < 10, f'{ref}: a line runs back beside itself'
 assert worst[0] <= ALONG, f'{worst[1]} run together for {worst[0]:.2f} km'
+assert water_after < water_before, 'laying the roads off the water did nothing'
+assert all(state[st].intersection(LineString(l)).length < 0.05 for ref, st in AT_LINE.items() for l in lines[ref]), 'a road runs on in the next state'
 
 # how many line ends rest on a point of another road's line
 points_of = {ref: {p for l in lines[ref] + beyond[ref] for p in l} for ref in ROADS}
@@ -702,6 +811,8 @@ print(f'roads.json {len(text.encode()) / 1024:.0f} KB: {len(roads)} roads, '
       f"{sum(len(r.get('beyond', [])) for r in roads)} beyond ({sum(sum(k[1]) for k in kms.values()):.0f} km), "
       f"{points} points ({sum(len(l) for r in roads for l in r['lines'])} in Washington); {tied} ends tied, "
       f'{resting} of the {2 * len(flat)} line ends rest on a point of another road')
+print(f'on the water as the page draws it (stretches of 0.1 km or more, bridges included): {water_before:.1f} km before step 9, '
+      f'{water_after:.1f} km after ({sum(ashore_km.values()):.1f} km laid onto the bank)')
 for r in roads:                                         # (true km on the ground, every one)
     print(f"  {r['ref']:7} rank {r['rank']}  {r['len']:6.1f} km in {len(r['lines'])} "
           f"({', '.join('%.1f' % k for k in kms[r['ref']][0])})"

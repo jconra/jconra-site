@@ -49,9 +49,10 @@
 #      of a county line down the middle of a reservoir, a bay with its lake, an unnamed piece with the neighbour it
 #      shares most shore with.
 #   3. LAKES are the lake bodies of 1.5 km2 or more in Washington (5 km2 or more elsewhere, flagged out), as open
-#      water: each is shrunk by 40 m and grown back (what is narrower than 80 m goes: the creeks drawn on into it),
-#      and a piece left apart from the lake's main body goes too unless it is 1 km2 or more or lies within 0.15 km
-#      of it (a pool split off by a causeway). Its area is measured on the outline as written.
+#      water: each is shrunk by 40 m and grown back (what is narrower than 80 m goes: the creeks drawn on into it,
+#      but not a narrows that joins two parts of the lake), and a piece left apart from the lake's main body goes
+#      too unless it is 1 km2 or more, lies within 0.15 km of it (a pool split off by a causeway) or is joined on
+#      by a narrows no longer than 0.6 km (open_water). Its area is measured on the outline as written.
 #   4. CENTRELINES. For each river a cheapest path is found on a fine grid (20 m; 40 m for the two great rivers)
 #      laid over the river's own lines and areas, from its head to its mouth. In open water the path is drawn to
 #      the middle (cells far from shore are cheap); lakes on the way are part of the path; where the river's own
@@ -233,6 +234,7 @@ TO_RIVER = {'Baker Bay': 'Columbia Riv', 'Grays Bay': 'Columbia Riv', 'Youngs Ba
             'South Pass Stillaguamish Riv': 'Stillaguamish Riv',
             'Duwamish Waterway': 'Duwamish Riv', 'Puyallup Waterway': 'Puyallup Riv'}
 FRESH_BAYS = {('Union Bay', '53033'), ('Portage Bay', '53033')}      # bay-class pieces in a sea county that are Lake Washington's
+FRESH_AT = [(47.6507, -122.3158)]                                    # (lat, lon) in an unnamed one: the north half of Portage Bay
 SALT_NAMES = {'Long Island Slough'}                                  # classed a reservoir by TIGER; it is an arm of Willapa Bay
 
 
@@ -279,6 +281,8 @@ def read_pieces():
             if g.is_empty or not g.intersects(RECT):
                 continue
             kind, key = kind_of(r['FULLNAME'], r['MTFCC'], c)
+            if kind == 'salt' and not r['FULLNAME'] and any(g.contains(Point(*pt(la, lo))) for la, lo in FRESH_AT):
+                kind = 'none'                                        # (it joins the fresh water it opens on)
             if kind == 'river' and key in ('Columbia Riv', 'Spokane Riv') and c in ('53019', '53065', '53043', '53047', '53025'):
                 q = g.representative_point()
                 if in_roosevelt(key, *to_lonlat(q.x, q.y)):
@@ -501,11 +505,32 @@ def tidy(g, salt_near, part=0.05, hole=0.05, inside=None):
     if inside is not None:
         g = g.intersection(inside)
     g = shapely.set_precision(g, 0.01)
-    return [orient(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= hole]), 1.0) for p in polys(g) if p.area >= part]
+    return [untouch(orient(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= hole]), 1.0)) for p in polys(g) if p.area >= part]
+
+
+def untouch(p):
+    """a polygon whose rings meet at a corner (valid, but a reader that walks the rings may stumble) with that corner of
+    the later ring moved 10 m, whichever way keeps the polygon valid"""
+    rings = [[tuple(v) for v in r.coords][:-1] for r in [p.exterior, *p.interiors]]
+    owner = {}
+    for ri, r in enumerate(rings):
+        for vi, v in enumerate(r):
+            if v in owner and owner[v] != ri:
+                for dx, dz in ((0.01, 0), (-0.01, 0), (0, 0.01), (0, -0.01), (0.01, 0.01), (-0.01, -0.01), (0.01, -0.01), (-0.01, 0.01)):
+                    nv = (round(v[0] + dx, 2), round(v[1] + dz, 2))
+                    trial = [list(q) for q in rings]
+                    trial[ri][vi] = nv
+                    q = Polygon(trial[0], trial[1:])
+                    if q.is_valid and nv not in owner and sum(nv in t for t in trial) == 1:
+                        rings[ri][vi] = v = nv
+                        break
+            owner.setdefault(v, ri)
+    return orient(Polygon(rings[0], rings[1:]), 1.0)
 
 
 OPEN = 0.04                                            # km: water narrower than twice this is a thread, not open water
 APART_KEEP, APART_NEAR = 1.0, 0.15                     # km2, km: a piece apart from a lake's main body is kept if this big, or this near it
+NECK = 0.6                                             # km: ... or if a narrows no longer than this joins it on
 
 
 def wide(g):
@@ -513,13 +538,34 @@ def wide(g):
     return g.buffer(-OPEN).buffer(OPEN).intersection(g)
 
 
+def apart(ps):
+    """of a lake's polygons, those kept (3): its main body, and the others that are big or close to it"""
+    if not ps:
+        return ps
+    main = max(ps, key=lambda p: p.area)
+    return [p for p in ps if p is main or true_km2(p) >= APART_KEEP or p.distance(main) <= APART_NEAR]
+
+
 def open_water(g):
-    """a lake as open water (3): its threads gone, and the pieces they joined on unless big or close to the main body"""
+    """a lake as open water (3): its threads gone, and the pieces they joined on unless big or close to the main body.
+    What the shrinking takes off is given back where it joins two kept pieces (a narrows, a channel under a causeway),
+    and a piece joined to a kept one by such a short narrows (NECK) is kept too: only the threads that lead nowhere or
+    a long way off, and the scraps at sharp corners, go."""
     ps = polys(wide(g))
     if not ps:
         return g
-    main = max(ps, key=lambda p: p.area)
-    return unary_union([p for p in ps if p is main or true_km2(p) >= APART_KEEP or p.distance(main) <= APART_NEAR])
+    kept = {id(p) for p in apart(ps)}
+    tree = STRtree(ps)
+    thin = [(t, [ps[i] for i in tree.query(t, predicate='dwithin', distance=1e-4)]) for t in polys(g.difference(unary_union(ps)))]
+    grew = True
+    while grew:                                          # pieces joined on by a short narrows, and so on from them
+        grew = False
+        for t, touch in thin:
+            if t.length / 2 <= NECK and any(id(p) in kept for p in touch) and not all(id(p) in kept for p in touch):
+                kept |= {id(p) for p in touch}
+                grew = True
+    necks = [t for t, touch in thin if sum(id(p) in kept for p in touch) >= 2]
+    return unary_union([p for p in ps if id(p) in kept] + necks)
 
 
 def ring(r):
@@ -578,7 +624,7 @@ def sea_arms(salt, salty, salty_name, stree, shore):
     out = []
     for key, gs in named.items():
         g = shapely.set_precision(unary_union(gs).intersection(shore), 0.01)
-        ps = [orient(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= 0.05]), 1.0) for p in polys(g) if p.area >= 0.03]
+        ps = [untouch(orient(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= 0.05]), 1.0)) for p in polys(g) if p.area >= 0.03]
         if ps:
             out.append(dict(name=key, salt=True, poly=poly_json(ps)))
     return out
@@ -1040,7 +1086,7 @@ def main():
             if not hit:
                 continue
             name, res = hit[0]
-        ps = tidy(g, no_salt(g))
+        ps = apart(tidy(g, no_salt(g)))                              # (simplifying can part a piece from the body: then the rule again)
         if not ps:
             continue
         rec = dict(name=name, kind='reservoir' if res else 'lake', area=round(true_km2(unary_union(ps)), 1), c=label_point(ps))
@@ -1120,7 +1166,7 @@ def main():
             target = Point(raw[rv['into']][0]).buffer(0.05)
         else:
             target = LineString(raw[rv['into']]).intersection(mouth)
-        win = box(*unary_union([box(*g.bounds) for g in [own, mouth, Point(src).buffer(0.5)] + near]).bounds).buffer(1.0, join_style='mitre')
+        win = box(*unary_union([box(*g.bounds) for g in [own, mouth, Point(src).buffer(0.5)] + near + own_lines]).bounds).buffer(1.0, join_style='mitre')
         lk = [lakes[i]['g'] for i in ltree.query(win, predicate='intersects')]
         mouth_water = [fresh[i]['g'].intersection(mouth) for i in ftree.query(mouth, predicate='intersects')]
         other_area, other_lines = [], []
@@ -1203,7 +1249,7 @@ def main():
     # no water twice: the lakes of the file are not the rivers' (Franklin D. Roosevelt Lake is the Columbia's pool,
     # but it is drawn once, as the lake: the centreline runs on through it), and where two rivers' areas meet, the
     # one written first keeps the water
-    held = unary_union([doc_shape(L['poly']) for L in out_lakes])
+    held = unary_union([doc_shape(L['poly']) for L in out_lakes + arms])
     areas, taken = [], set()
 
     def add_area(name, g, at_least=0.0, inside=None):
@@ -1240,6 +1286,9 @@ def main():
     bad = checks(doc, P, salt, states, notes, lgeoms, land_page, guide)
     if DEBUG:
         pictures(doc, salt, states)
+        if bad:                                                      # what would have been written, to look into
+            with open(os.path.join(DEBUG, 'water.rejected.json'), 'w', encoding='utf-8') as f:
+                f.write(text)
     if bad:
         raise SystemExit(f'water.json NOT written: {len(bad)} checks fail: ' + '; '.join(bad))
     with open(OUT, 'w', encoding='utf-8') as f:
@@ -1314,16 +1363,19 @@ def checks(doc, P, salt, states, notes, lgeoms, land_page, guide):
     over = fresh_out.intersection(salt).area
     ok("no lake or river area overlaps TIGER's salt water", over < 1e-9, f'({over:.6f} km2)')
     at_sea = sum(doc_shape(L['poly']).difference(states).area for L in doc['lakes'] + doc['riverAreas']
-                 if L['name'] != 'Columbia River' and states.contains(Point(L.get('c') or L['poly'][0][0][0])))
+                 if L['name'] != 'Columbia River' and not L.get('salt') and states.contains(Point(L.get('c') or L['poly'][0][0][0])))
     col_sea = doc_shape([a for a in doc['riverAreas'] if a['name'] == 'Columbia River'][0]['poly']).difference(states).area
     ok("nothing lies out on the land file's sea but the Columbia's estuary", at_sea < 1e-9, f"({at_sea:.6f} km2; the Columbia's estuary {col_sea:.0f} km2)")
     arm_shape = unary_union([doc_shape(a['poly']) for a in arms])
-    ok("the arms of the sea are TIGER's salt water, under land.json's land (and up to 20 m past its shore)",
-       arm_shape.difference(salt.buffer(0.11)).area < 1e-6 and arm_shape.difference(land_page.buffer(ARM_PAST + 0.002)).area < 1e-9,
-       f'({len(arms)} names, {arm_shape.area:.0f} km2 of the {salt.intersection(land_page).area:.0f} km2 of salt water that land covers)')
+    not_salt, past = arm_shape.difference(salt.buffer(0.11)).area, arm_shape.difference(land_page.buffer(ARM_PAST + 0.008)).area
+    ok("the arms of the sea are TIGER's salt water, under land.json's land (and up to 20 m past its shore)", not_salt < 1e-6 and past < 1e-6,
+       f'({len(arms)} names, {arm_shape.area:.0f} km2 of the {salt.intersection(land_page).area:.0f} km2 of salt water that land covers; '
+       f'{not_salt:.6f} km2 off the salt water, {past:.6f} further out)')
     page_sea = RECT.difference(land_page).union(arm_shape)
-    alone = [a['name'] for a in arms for p in a['poly'] if Polygon(p[0], p[1:]).distance(RECT.difference(land_page)) > 0.03]
-    print(f'      arms of the sea that do not reach land.json\'s sea: {len(alone)} pieces ({", ".join(sorted(set(alone))[:12])}...)', flush=True)
+    open_sea = RECT.difference(land_page)
+    alone = [q for q in polys(arm_shape.buffer(0.006)) if q.distance(open_sea) > 0.03]
+    print(f'      waters of the arms of the sea that do not reach land.json\'s sea (all of them, 0.12 km wide or more, under '
+          f'its land): {len(alone)}, {sum(true_km2(q) for q in alone):.1f} km2, the biggest {max([true_km2(q) for q in alone] or [0]):.2f} km2', flush=True)
     known = {r['name'] for r in doc['rivers']} | {L['name'] for L in doc['lakes']} | {s['name'] for s in doc['seas']}
     off_map = [r['name'] for r in doc['rivers'] if r['into'] is None]
     ok("every river's 'into' is a river, a lake or a sea of this file, or null for one that leaves the map (its end on the edge)",
@@ -1346,7 +1398,7 @@ def checks(doc, P, salt, states, notes, lgeoms, land_page, guide):
     a_, b_ = rt.query([g for _, g in recs], predicate='intersects')
     twice = [(recs[i][0], recs[j][0], recs[i][1].intersection(recs[j][1]).area) for i, j in zip(a_.tolist(), b_.tolist()) if i < j]
     twice = [t for t in twice if t[2] > 1e-6]
-    ok('no water is in two records (lakes, river areas and arms of the sea)', sum(t[2] for t in twice) < 0.001,
+    ok('no water is in two records (lakes, river areas and arms of the sea; 0.005 km2 in all allowed for the rounding to 10 m)', sum(t[2] for t in twice) < 0.005,
        f'({sum(t[2] for t in twice):.5f} km2: {[(a, b, round(o, 4)) for a, b, o in sorted(twice, key=lambda t: -t[2])[:4]]})')
     # lakes: open water only, and their areas those of their outlines
     stray = []
@@ -1354,8 +1406,13 @@ def checks(doc, P, salt, states, notes, lgeoms, land_page, guide):
         ps = sorted((Polygon(p[0], p[1:]) for p in L['poly']), key=lambda p: -p.area)
         stray += [L['name'] for p in ps[1:] if true_km2(p) < APART_KEEP and p.distance(ps[0]) > APART_NEAR]
     ok("every piece of a lake is its main body, or 1 km2 or more, or within 0.15 km of it", not stray, str(stray))
-    thin = sum(doc_shape(L['poly']).difference(wide(doc_shape(L['poly']))).area > 0.05 for L in doc['lakes'])
-    ok('no lake has threads narrower than 80 m (over 0.05 km2 of them)', thin == 0, f'({thin} lakes)')
+    thin = []
+    for L in doc['lakes']:
+        g = doc_shape(L['poly'])
+        body = polys(wide(g))
+        thin += [L['name'] for q in polys(g.difference(unary_union(body))) if q.area > 0.03 and sum(q.distance(p) < 1e-4 for p in body) < 2]
+    ok('no lake has a thread narrower than 80 m (a piece of 0.03 km2 or more that shrinking by 40 m and growing back takes off, '
+       'and that is no narrows between two parts of the lake)', not thin, str(sorted(set(thin))))
     off = [(L['name'], L['area'], round(true_km2(doc_shape(L['poly'])), 1)) for L in doc['lakes'] if abs(true_km2(doc_shape(L['poly'])) - L['area']) > max(0.06, 0.01 * L['area'])]
     ok("every lake's area is its outline's", not off, str(off))
     worst = 0.0

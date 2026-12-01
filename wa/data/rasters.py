@@ -4,8 +4,9 @@
 #   coverA.<hash>.png   how much of each cell is tree, crop, built      (red, green, blue; 0..255 = none..all of it)
 #   coverB.<hash>.png   ... shrub, grass, bare
 #   coverC.<hash>.png   ... snow, water, wetland
-# <hash> is the first 10 hex digits of the file's SHA-1: the site caches pictures for a year, so a changed picture
-# must take a new name (the older file is deleted). The guide is only a GUIDE: the page draws its own stylised ranges
+# <hash> is the first 10 hex digits of the file's SHA-256: the site caches pictures for a year, so a changed picture
+# must take a new name (the older file is deleted). The PNGs are written by png_bytes (below; people.py uses it too):
+# plain 8-bit RGB, packed as tightly as zlib can by trying each of PNG's row filters. The guide is only a GUIDE: the page draws its own stylised ranges
 # and asks this picture where the high ground is. It is not a height map to be drawn as it stands.
 #
 # HEIGHTS: the Terrain Tiles open dataset on AWS (https://registry.opendata.aws/terrain-tiles: Mapzen's "terrarium"
@@ -38,6 +39,8 @@ import json
 import os
 import pathlib
 import re
+import struct
+import zlib
 
 import numpy as np
 import rasterio
@@ -292,13 +295,51 @@ def cell_means(m, ox, oy, n=3):
 
 
 # ── the pictures ──
+def png_rows(a, kind):
+    """the rows of an RGB picture (H x W*3 bytes) under one of PNG's five row filters: each byte less a guess at it
+    from the pixel to its left (a), the one above (b) or above-left (c): 0 none, 1 a, 2 b, 3 (a + b) / 2, 4 Paeth"""
+    x = a.astype(np.int16)
+    left, up, corner = np.zeros_like(x), np.zeros_like(x), np.zeros_like(x)
+    left[:, 3:], up[1:], corner[1:, 3:] = x[:, :-3], x[:-1], x[:-1, :-3]
+    if kind == 4:
+        p = left + up - corner
+        pa, pb, pc = np.abs(p - left), np.abs(p - up), np.abs(p - corner)
+        guess = np.where((pa <= pb) & (pa <= pc), left, np.where(pb <= pc, up, corner))
+    else:
+        guess = [np.zeros_like(x), left, up, (left + up) >> 1][kind]
+    return ((x - guess) & 255).astype(np.uint8)
+
+
+def png_bytes(rgb):
+    """H x W x 3 bytes as a PNG file: 8-bit RGB with nothing in it but IHDR, IDAT and IEND, as small as zlib makes it.
+    Every way of filtering is tried (one filter for every row, or each row the filter whose bytes are smallest, as
+    libpng guesses), with zlib's two strategies, and the smallest file is kept: the same pixels whichever it is."""
+    h, w, _ = rgb.shape
+    a = np.ascontiguousarray(rgb).reshape(h, w * 3)
+    rows = [png_rows(a, k) for k in range(5)]
+    least = np.stack([np.abs(r.view(np.int8).astype(np.int32)).sum(1) for r in rows]).argmin(0)
+    best = None
+    for choice in [np.full(h, k) for k in range(5)] + [least]:
+        raw = np.empty((h, w * 3 + 1), np.uint8)
+        raw[:, 0] = choice
+        for k in range(5):
+            raw[choice == k, 1:] = rows[k][choice == k]
+        for strategy in (zlib.Z_DEFAULT_STRATEGY, zlib.Z_FILTERED):
+            z = zlib.compressobj(9, zlib.DEFLATED, 15, 9, strategy)
+            data = z.compress(raw.tobytes()) + z.flush()
+            if best is None or len(data) < len(best):
+                best = data
+    chunk = lambda name, data: struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data))
+    png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', best) + chunk(b'IEND', b'')
+    assert (np.asarray(Image.open(io.BytesIO(png))) == rgb).all(), 'the PNG does not read back as the pixels it was given'
+    return png
+
+
 def picture(name, rgb):
     """write H x W x 3 bytes as <name>.<hash>.png: 8-bit RGB and nothing else in the file; an older picture of that name goes. Returns the file's name."""
     assert rgb.shape == (H, W, 3) and rgb.dtype == np.uint8
-    buf = io.BytesIO()
-    Image.fromarray(rgb).save(buf, 'PNG', optimize=True)                # H x W x 3 bytes: Pillow takes that as RGB
-    data = buf.getvalue()
-    file = f'{name}.{hashlib.sha1(data).hexdigest()[:10]}.png'
+    data = png_bytes(rgb)
+    file = f'{name}.{hashlib.sha256(data).hexdigest()[:10]}.png'
     for old in HERE.iterdir():
         if re.fullmatch(re.escape(name) + r'\.[0-9a-f]{10}\.png', old.name) and old.name != file:
             old.unlink()
@@ -313,15 +354,37 @@ def make():
     m, flat = with_sea_floor(m, ox, oy)
     mended, bad = mend(m, pixels_by_water(counts[..., CLASSES.index('water')] / counts.sum(-1), m.shape, ox, oy))
     print(f'heights: {m.shape[1]} x {m.shape[0]} pixels of tiles; {int(flat.sum())} pixels of flat sea given a floor, {int(bad.sum())} broken pixels mended')
-    packed = np.rint((np.clip(cell_means(mended, ox, oy), -1000.0, 5553.0) + 1000) * 10).astype(np.uint16)   # tenths of a metre above -1,000 m: 0..65,530
+    heights = cell_means(mended, ox, oy)
+    dry = dry_land(counts)
+    print(f'dry land: {int(dry.sum())} cells, of which {int((dry & (heights < LAND_LOW)).sum())} read under {LAND_LOW} m and are held at it')
+    heights = np.where(dry, np.maximum(heights, LAND_LOW), heights)
+    packed = np.rint((np.clip(heights, -1000.0, 5553.0) + 1000) * 10).astype(np.uint16)   # tenths of a metre above -1,000 m: 0..65,530
     guide = np.zeros((H, W, 3), np.uint8)
     guide[..., 0], guide[..., 1] = packed >> 8, packed & 255            # red the high byte, green the low; blue stays 0
     out = {'source': SOURCE, 'made': MADE, 'grid': {'w': W, 'h': H, 'cell': CELL, 'x0': int(X0), 'z0': int(Z0)},
            'guide': {'file': picture('guide', guide), 'encoding': 'metres above sea level = (R * 256 + G) / 10 - 1000',
+                     'note': f'Dry land (a cell whose middle is on land.json\'s land and that WorldCover finds under half water) '
+                             f'reads {LAND_LOW} m or more. On water and along shores the height is a mean over the cell and '
+                             f'its sign means nothing: a lake\'s cells do not give its surface (some of Lake Washington\'s read '
+                             f'as low as -22 m; its surface is at about 3 m), and a narrow arm of the sea can read above 0.',
                      'min': round(float(packed.min()) / 10 - 1000, 1), 'max': round(float(packed.max()) / 10 - 1000, 1)}}
     for k, letter in enumerate('ABC'):
         out['cover' + letter] = {'file': picture('cover' + letter, shares[..., 3 * k:3 * k + 3]), 'channels': CLASSES[3 * k:3 * k + 3]}
     (HERE / 'rasters.json').write_text(json.dumps(out, separators=(',', ':'), ensure_ascii=False), encoding='utf-8')
+
+
+LAND_LOW = 0.1                                                          # metres: the least height of a cell of dry land
+
+
+def dry_land(counts):
+    """the cells of dry land: the middle on land.json's land (Washington and its neighbours as the page draws them;
+    shapes.py makes it) and under half of the cell water by the land cover. The tiles' mean over such a cell can come
+    out below sea level (a delta behind its dikes, a shore pixel that took the sea's depth); such a cell is held at
+    LAND_LOW, so that on land the guide's sign tells land from sea."""
+    land = json.loads((HERE / 'land.json').read_text(encoding='utf-8'))
+    shapes = [shapely.geometry.Polygon(p[0], p[1:]) for ps in [land['wa']] + list(land['neighbours'].values()) for p in ps]
+    on = features.rasterize([(g, 1) for g in shapes], out_shape=(H, W), transform=rasterio.Affine(CELL, 0, X0, 0, CELL, Z0)).astype(bool)
+    return on & (counts[..., CLASSES.index('water')] * 2 < counts.sum(-1))
 
 
 # ── the checks: everything is read back from disk, as the page will read it ──
@@ -331,7 +394,7 @@ def read_back():
     px = {}
     for key in ('guide', 'coverA', 'coverB', 'coverC'):
         data = (HERE / info[key]['file']).read_bytes()
-        assert info[key]['file'] == f'{key}.{hashlib.sha1(data).hexdigest()[:10]}.png', 'a picture is not named by its own hash'
+        assert info[key]['file'] == f'{key}.{hashlib.sha256(data).hexdigest()[:10]}.png', 'a picture is not named by its own SHA-256'
         chunks, at = [], 8                                              # walk the PNG's chunks: 4 bytes of length, 4 of name, the data, 4 of checksum
         while at < len(data):
             chunks.append(data[at + 4:at + 8].decode('ascii'))
@@ -392,6 +455,10 @@ def check():
     want('the Tri-Cities (m)', metres[cell(46.23, -119.15)], 90, 140)
     want('Lake Chelan, the surface in mid-lake (m)', metres[cell(48.03, -120.34)], 325, 345)   # 48.03 N 120.34 W is the lake's middle; its surface is held near 335 m
     want('Snoqualmie Pass (m)', metres[cell(47.4245, -121.4138)], 880, 1000)
+    land = json.loads((HERE / 'land.json').read_text(encoding='utf-8'))
+    on = features.rasterize([(shapely.geometry.Polygon(p[0], p[1:]), 1) for ps in [land['wa']] + list(land['neighbours'].values()) for p in ps],
+                            out_shape=(H, W), transform=rasterio.Affine(CELL, 0, X0, 0, CELL, Z0)).astype(bool)
+    want('dry land (on land.json\'s land, under 0.49 water), its lowest cell (m)', metres[on & (share['water'] < 0.49)].min(), LAND_LOW)
 
     want('tree, the Hoh rain forest', share['tree'][cell(47.86, -123.93)], 0.7)
     want('crop, within 3 km of Quincy', around(share['crop'], 47.23, -119.85, 3), 0.5)

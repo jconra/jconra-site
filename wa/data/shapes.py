@@ -28,6 +28,7 @@
 # open salt water: the ocean, the straits, Puget Sound with Hood Canal and Case and Carr Inlets, Willapa Bay, Grays
 # Harbor, the Columbia's estuary.
 #
+# land.json also carries a note: British Columbia's shore is approximate (see 4).
 # In the files a coordinate is [x, z] in map km, to 10 m. A ring does not say its first point again at its end. A
 # polygon is [outer ring, hole, hole, ...] (no shape has a hole today), and a shape is [polygon, ...], biggest first.
 # An outer ring runs so that the shoelace sum of (x_i * z_next - x_next * z_i) / 2 is positive, a hole so that it is
@@ -443,6 +444,11 @@ land_json = {
     'wa': polygons(wa),
     'waBoundary': ring(legal_shape.exterior),
     'neighbours': {st: polygons(g) for st, g in neighbours.items()},
+    'note': "British Columbia (neighbours.BC) is Natural Earth's 1:10m outline thinned to 0.3 km: its shore is only "
+            "good to a km or so. It leaves out some islands and stretches of shore (Mayne Island among the Gulf "
+            "Islands, parts of Barkley Sound: some 140 km2 in all that the land cover calls dry) and draws its lakes "
+            "as land (Nitinat, Christina and Chilliwack Lakes, Sooke Basin, Osoyoos Lake north of the border). "
+            "Washington's, Oregon's and Idaho's are the Census Bureau's 1:500,000 shoreline.",
 }
 districts_json = {
     'source': CENSUS + ': districts of the 118th Congress.',
