@@ -80,6 +80,13 @@ export function makeUI(app) {
   $('lRoads').onchange = () => { app.lines.setRoads($('lRoads').checked); show(); };
   $('lNames').onchange = () => { app.labels.setOn($('lNames').checked); show(); };
   $('lClouds').onchange = () => { ground.setClouds($('lClouds').checked ? 1 : 0); show(); };
+  $('lCut').onchange = () => {                                         // (the map cut at the state's line, and the address says so: ?cut)
+    app.cut.set($('lCut').checked);
+    const rest = location.search.slice(1).split('&').filter((p) => p && p !== 'cut' && !p.startsWith('cut='));
+    if (app.cut.on) rest.push('cut');
+    try { history.replaceState(null, '', `${location.pathname}${rest.length ? `?${rest.join('&')}` : ''}${location.hash}`); } catch (e) { /* no history */ }
+    show();
+  };
 
   // ── Light ──
   $('hour').oninput = () => { sky.setHour(+$('hour').value, { bake: false }); show(); };
@@ -124,7 +131,7 @@ export function makeUI(app) {
     [...$('styles').children].forEach((b, n) => b.classList.toggle('on', styles[n] === app.style));
     $('lDistricts').checked = !!(ov && ov.on); $('districtsMore').hidden = !(ov && ov.on);
     if (ov) $('lStrengthOut').textContent = `${Math.round(ov.amount * 100)}%`;
-    $('lRoads').checked = app.lines.roads; $('lNames').checked = app.labels.on; $('lClouds').checked = ground.clouds > 0;
+    $('lRoads').checked = app.lines.roads; $('lNames').checked = app.labels.on; $('lClouds').checked = ground.clouds > 0; $('lCut').checked = app.cut.on;
     const h = sky.hour, m = Math.round(h * 60) % 1440;
     $('hour').value = h; $('hourOut').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     $('debug').value = ground.debug || '';

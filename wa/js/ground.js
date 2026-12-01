@@ -95,6 +95,7 @@
 //       water's level and kind: mesh.setField('aWater', land.shore.level, land.shore.kind)); uniforms: its uniforms
 //     setPaint(stylePaint or null): a range style's own colouring swapped in (the shader built again, the last
 //       style's uniforms taken off and its picture let go); null is the default. .paint is the one that is on, or null
+//     setCut(on): nothing drawn beyond Washington's line (the map cut at the state's edge), or the whole rectangle;   .cut
 //     setOverlay(texture or null, amount = 1): a picture over the whole rectangle (row 0 the north edge), mixed
 //       over the land by its alpha x amount. It should NOT be tagged as colour: its bytes are taken as the screen's
 //       own. .overlay is { texture, amount }, or null
@@ -180,6 +181,7 @@ const VERTEX = /* glsl */`
 const HEAD = /* glsl */`
   varying vec3 vWorld; varying vec2 vBody;
   uniform sampler2D uWater, uLandA, uLandB, uPaint, uGrain;
+  uniform float uCut;                                  // 1: the map cut at Washington's line (nothing drawn beyond it); 0: the whole rectangle
   #ifdef OWN_MAP
   uniform sampler2D uOwn;
   #endif
@@ -249,6 +251,7 @@ const MAIN = /* glsl */`
     vec4 A = texture2D(uLandA, uv), B = texture2D(uLandB, uv), W = texture2D(uWater, uv);
     vec3 n = vec3(A.r * 2.0 - 1.0, 0.0, A.g * 2.0 - 1.0); n.y = sqrt(max(0.02, 1.0 - n.x * n.x - n.z * n.z)); n = normalize(n);
     float shade = A.b, mtn = A.a, slope = 1.0 - n.y, tree = B.r, dry = B.b, inside = B.a;
+    if (uCut > 0.5 && inside < 0.5) discard;           // (cut at the state's line: texB's inWA, softened over a km, crosses a half there)
     gCover = B; gShade = shade;
 
     // 1. PAINT: the land's colour; the quilt's field over it where crops grow
@@ -343,6 +346,7 @@ const FIELD_MAIN = /* glsl */`
   void main() {
     vec2 p = vWorld.xz, uv = (p - uMap.xy) * uMap.zw;
     vec4 A = texture2D(uLandA, uv), W = texture2D(uWater, uv), P = texture2D(uPaint, uv * uPaintLand);
+    if (uCut > 0.5 && texture2D(uLandB, uv).a < 0.5) discard;
     vec3 n = vec3(A.r * 2.0 - 1.0, 0.0, A.g * 2.0 - 1.0); n.y = sqrt(max(0.02, 1.0 - n.x * n.x - n.z * n.z));
     vec4 wet = waterLook(p, vWorld, normalize(cameraPosition - vWorld), W, vBody, fourth(P.rgb) * uPaintTop, normalize(n), vec4(A.b, 0.0, A.a, 1.0));
     gl_FragColor = vec4(wet.rgb, 1.0);
@@ -428,7 +432,7 @@ export function makeGround(app) {
   const [lx, lz] = GRAIN.light, snow = ink(PAINT.snow);
   const uniforms = {
     uWater: { value: water.tex }, uLandA: { value: land.texA }, uLandB: { value: land.texB }, uPaint: { value: picture.texture }, uGrain: { value: makeGrain() },
-    uOwn: { value: null }, uOverlay: { value: null }, uOverlayAmount: { value: 1 }, uField: { value: null }, uShow: { value: V2(0, 0) },
+    uCut: { value: 0 }, uOwn: { value: null }, uOverlay: { value: null }, uOverlayAmount: { value: 1 }, uField: { value: null }, uShow: { value: V2(0, 0) },
     uMap: { value: V4(X0, Z0, 1 / (X1 - X0), 1 / (Z1 - Z0)) },
     uPaintLand: { value: V2(...picture.land) }, uPaintQuilt: { value: V4(...picture.quilt) }, uPaintTop: { value: picture.top }, uQuiltKm: { value: QUILT.km },
     uGrainSet: { value: V4(L.grain.tile, 2 * L.grain.least * GRAIN.crowns / L.grain.tile, L.grain.strength, 0) },   // (a crown is 1 / GRAIN.crowns of the picture: at `least` pixels a crown, a size has handed over to the one twice as big)
@@ -454,7 +458,7 @@ export function makeGround(app) {
     defines: tier === 'potato' ? { LITE: '' } : {}, extensions: { derivatives: true },   // (fwidth: WebGL1 has it only when asked)
   });
   material.name = 'ground';
-  const ground = { material, uniforms, setPaint, setOverlay, setDebug, setSun, setClouds, tick, paint: null, overlay: null, debug: null, clouds: L.cloud.on, picture };
+  const ground = { material, uniforms, setPaint, setOverlay, setDebug, setSun, setClouds, setCut, tick, cut: false, paint: null, overlay: null, debug: null, clouds: L.cloud.on, picture };
   // the shader put together again from what is on now: the style's paint, and a field's own shader or the map's
   const build = () => { material.fragmentShader = fragment(style.glsl, surface.glsl, !!ground.debug); material.needsUpdate = true; };
 
@@ -478,6 +482,8 @@ export function makeGround(app) {
     uniforms.uOwn.value = own;
     build();
   }
+
+  function setCut(on) { ground.cut = !!on; uniforms.uCut.value = on ? 1 : 0; }
 
   function setOverlay(texture, amount = 1) {
     ground.overlay = texture ? { texture, amount } : null;

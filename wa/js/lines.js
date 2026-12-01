@@ -21,12 +21,13 @@
 //       scene, follow the window's size and are brought up to date before every frame
 //     lines.setRoads(on), lines.setDistricts(on), lines.setOutline(on): each kind shown or hidden
 //     lines.roads, lines.districts, lines.outline: whether each is shown
+//     lines.setCut(on): the map cut at Washington's line (main.js's cut): the highways beyond it hidden;   lines.cut
 //     lines.group: the THREE.Group holding them all
 import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { resample, smooth } from './fields.js';
+import { resample, smooth, at as fieldAt } from './fields.js';
 import { KIND } from './water.js';
 import { borders } from './overlay.js';
 
@@ -62,7 +63,7 @@ export function makeLines(app) {
   const { data, water, land, mesh, camera, controls, scene } = app;
   const group = new THREE.Group(); group.name = 'lines';
   const sets = [];                                     // every kind: { name, flat (x1, z1, x2, z2 a segment), geo (their one geometry), look (its LINES entry), objects, materials (under, over) }
-  const lines = { group, roads: true, districts: false, outline: true, setRoads, setDistricts, setOutline };
+  const lines = { group, roads: true, districts: false, outline: true, cut: false, setRoads, setDistricts, setOutline, setCut };
 
   // one kind of line from its segments (flat: x1, z1, x2, z2, ... a segment at a time)
   const strips = (name, flat, look) => {
@@ -85,14 +86,18 @@ export function makeLines(app) {
   };
 
   // THE HIGHWAYS (land.roads: each unbroken line, already a point every quarter km)
-  const roadSets = {};
+  // (each kind twice: the stretches inside Washington, and those beyond it, which go when the map is cut at the state's line)
+  const roadSets = {}, roadsBeyond = {}, inWA = (x, z) => fieldAt(land.inWA, land.G, x, z) >= 0.5;
   for (const kind of ['interstate', 'major', 'minor']) {
-    const flat = [];
+    const flat = [], out = [];
     for (const r of land.roads) {
       if ((r.kind === 'interstate' ? 'interstate' : r.rank <= 2 ? 'major' : 'minor') !== kind) continue;
-      for (let k = 1; k < r.pts.length; k++) flat.push(r.pts[k - 1][0], r.pts[k - 1][1], r.pts[k][0], r.pts[k][1]);
+      for (let k = 1; k < r.pts.length; k++) {
+        const [x1, z1] = r.pts[k - 1], [x2, z2] = r.pts[k];
+        (inWA((x1 + x2) / 2, (z1 + z2) / 2) ? flat : out).push(x1, z1, x2, z2);
+      }
     }
-    roadSets[kind] = strips(kind, flat, LINES[kind]);
+    roadSets[kind] = strips(kind, flat, LINES[kind]); roadsBeyond[kind] = strips(kind, out, LINES[kind]);
   }
 
   // WASHINGTON'S OUTLINE: its legal line, each step of it on land (a border with a neighbour) or over water. A short
@@ -136,7 +141,8 @@ export function makeLines(app) {
   };
 
   const show = (set, on) => { if (set) for (const o of set.objects) o.visible = on; };
-  function setRoads(on) { lines.roads = !!on; for (const s of Object.values(roadSets)) show(s, lines.roads); }
+  function setRoads(on) { lines.roads = !!on; for (const s of Object.values(roadSets)) show(s, lines.roads); for (const s of Object.values(roadsBeyond)) show(s, lines.roads && !lines.cut); }
+  function setCut(on) { lines.cut = !!on; setRoads(lines.roads); }   // (the map cut at the state's line: the roads beyond it go with the land)
   function setDistricts(on) { lines.districts = !!on; show(districtSet, lines.districts); }
   function setOutline(on) { lines.outline = !!on; for (const s of outline) show(s, lines.outline); }
   setDistricts(false);
@@ -165,8 +171,10 @@ export function makeLines(app) {
     const kmPx = 2 * camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
     const minor = 1 - smooth(LINES.minorIn[1], LINES.minorIn[0], kmPx);
     const dim = LINES.majorFar[2] + (1 - LINES.majorFar[2]) * smooth(LINES.majorFar[0], LINES.majorFar[1], kmPx);
-    roadSets.major.objects.forEach((o, n) => { o.material.opacity = LINES.major[n ? 'over' : 'under'][2] * dim; });
-    roadSets.minor.objects.forEach((o, n) => { o.material.opacity = LINES.minor[n ? 'over' : 'under'][2] * minor; o.visible = lines.roads && minor > 0.01; });
+    for (const [sets, here] of [[roadSets, lines.roads], [roadsBeyond, lines.roads && !lines.cut]]) {
+      sets.major.objects.forEach((o, n) => { o.material.opacity = LINES.major[n ? 'over' : 'under'][2] * dim; });
+      sets.minor.objects.forEach((o, n) => { o.material.opacity = LINES.minor[n ? 'over' : 'under'][2] * minor; o.visible = here && minor > 0.01; });
+    }
     for (const set of outline) if (set.look.dash) for (const m of set.materials) { m.dashSize = LINES.legal.dash[0] * kmPx; m.gapSize = LINES.legal.dash[1] * kmPx; }
   });
   scene.add(group);

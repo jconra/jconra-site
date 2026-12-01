@@ -21,6 +21,7 @@
 //     app: { data, land, mesh, camera, controls, onFrame, overlay } (main.js; overlay may be null). The layer is
 //       #labels, which the page holds
 //     labels.setOn(on): all names shown or hidden;   labels.on
+//     labels.setCut(on): the map cut at Washington's line: the names beyond it hidden;   labels.cut
 //     labels.setDistricts(on): the districts' numbers among them (they take the overlay's colours);   labels.districts
 //     labels.settle(): the names gone through now and put in place at once, without waiting for the camera to stop
 //       (for the probe, whose pictures are taken with the loop stopped)
@@ -28,7 +29,7 @@
 //     labels.items: every name, most important first ({ kind, text, x, z, rank, upTo, from, shown, ... }: for the probe)
 import * as THREE from 'three';
 import { X0, X1, Z0, Z1 } from './proj.js';
-import { clamp, resample } from './fields.js';
+import { clamp, resample, at as fieldAt } from './fields.js';
 import { KIND } from './water.js';
 
 export const NAMES = {
@@ -80,14 +81,14 @@ export function makeLabels(app) {
   const { data, land, mesh, camera, controls } = app;
   const layer = document.getElementById('labels');
   const items = [];
-  const labels = { on: true, districts: false, setOn, setDistricts, settle, showing, items };
+  const labels = { on: true, districts: false, cut: false, setOn, setDistricts, setCut, settle, showing, items };
 
   // a name: its element, its place, its rank, and from how far off (km a pixel) to how near it shows
   const add = (kind, cls, html, x, z, rank, upTo = Infinity, from = 0, extra = {}) => {
     if (!inside(x, z)) return null;
     const el = document.createElement('div');
     el.className = `lab ${cls}`; el.innerHTML = html;
-    const item = { kind, el, text: el.textContent, x, z, rank, upTo, from, y: 0, ver: -1, shown: false, gone: 0, w: 0, h: 0, ...extra };
+    const item = { kind, el, text: el.textContent, x, z, rank, upTo, from, y: 0, ver: -1, shown: false, gone: 0, w: 0, h: 0, out: fieldAt(land.inWA, land.G, x, z) < 0.5, ...extra };   // (out: beyond Washington's line, so gone when the map is cut there)
     layer.appendChild(el); items.push(item);
     return item;
   };
@@ -227,7 +228,7 @@ export function makeLabels(app) {
     const here = kmPerPx(), atTarget = camera.position.distanceTo(controls.target), taken = labels.on ? furniture() : [], now = performance.now() / 1000;
     for (const it of items) {
       let show = false;
-      if (labels.on && (it.kind !== 'district' || labels.districts) && it.w) {
+      if (labels.on && (it.kind !== 'district' || labels.districts) && !(labels.cut && it.out) && it.w) {
         const s = here * Math.hypot(cam.x - it.x, cam.y - (it.y || 0), cam.z - it.z) / atTarget;
         const at = s <= it.upTo && s >= it.from ? place(it) : null, near = at && at.x > -it.w && at.y > -it.h && at.x < innerWidth + it.w && at.y < innerHeight + it.h;
         if (near && (it.kind === 'district' || !hidden(it.x, it.y, it.z, it.kind === 'peak' ? NAMES.summit : 0.8))) {
@@ -262,6 +263,7 @@ export function makeLabels(app) {
   });
   addEventListener('resize', () => { dirty = true; });
 
+  function setCut(on) { labels.cut = !!on; dirty = true; }   // (the map cut at Washington's line: the names beyond it go)
   function setOn(on) { labels.on = !!on; layer.hidden = !labels.on; dirty = true; if (labels.on) measure(); }
   function setDistricts(on) { labels.districts = !!on; dirty = true; }
   function settle() { choose(); lastPass = performance.now() / 1000; }
