@@ -6,7 +6,7 @@
 //               to 9 pick them too. While the land is made again (about a second) a note says so. The address keeps
 //               the style (?style=id), so a link opens on it
 //   Layers      the congressional districts (with how strongly they are coloured, and a legend of their numbers,
-//               colours and people), the highways, the names, the clouds' shadows
+//               colours and people), the highways, the names, the trees, the clouds' shadows
 //   Light       the time of day. While the slider is dragged the sun moves but the land's shade is not baked again:
 //               that waits for letting go (sky.js)
 //   Views       the named places to look from (main.js's VIEWS that have a name), flown to

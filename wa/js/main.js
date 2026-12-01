@@ -22,8 +22,8 @@
 //       with a `name` are offered in the panel
 //     fly(specOrName, seconds = CAMERA.fly): the same, but the camera glides there
 //     fit(): the camera's picture fitted to the window again, centred in the part the panel leaves free (ui.covers)
-//     overlay, lines, labels: the districts' picture (overlay.js; null without districts), the lines on the ground
-//       (lines.js), the names (labels.js)
+//     overlay, lines, labels, trees: the districts' picture (overlay.js; null without districts), the lines on the ground
+//       (lines.js), the names (labels.js), the forest's little pines (trees.js)
 //     debug(name or null): one of the map's fields shown in colours (ground.js's DEBUG), or the map again
 //     onFrame(fn) -> a function that stops it: fn(dt, seconds) is called before every frame is drawn
 //     render(): one frame drawn now

@@ -64,7 +64,7 @@ export const TREES = {
     dry: 0.5,                                          // on the dry east only this share of them: the ponderosa stand wide apart
     water: 0.35,                                       // (km) none nearer the water than this
     road: 0.5,                                         // (km) nor a highway
-    town: 0.25,                                        // nor where a town covers this share of a cell
+    town: 0.12,                                        // nor where a town covers this share of a cell
     snow: 0.3, bare: 0.45,                             // nor on snow and ice, or bare rock, covering this share
     cliff: 0.4,                                        // nor on ground this steep (0 level, 1 sheer: the ground shows bare earth from 0.4)
     line: 80,                                          // (m) and they stop this far under where the paint's meadow begins (the tree line)
@@ -307,25 +307,11 @@ export function makeTrees(app) {
     if (!group.visible) { trees.count = trees.tris = 0; return; }
     uniforms.uTreeGrow.value.x = shown; uniforms.uTreeGrow.value.y = cutT;
     uniforms.uTreeKeep.value.z = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));   // (CSS px a unit makes 1 km away)
-    camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    // what is in sight, tile by tile and patch by patch, and how far each patch is
-    const eye = camera.position, seen = [];
-    for (const t of tiles) {
-      t.inSight = !(trees.cut && cutT >= 1 && t.beyond) && frustum.intersectsBox(t.box);
-      if (!t.inSight) continue;
-      seen.push(t); t.near = Infinity;
-      for (let p = 0; p < t.np; p++) {
-        pbox.min.fromArray(t.boxes, 6 * p); pbox.max.fromArray(t.boxes, 6 * p + 3);
-        t.dist[p] = frustum.intersectsBox(pbox) ? Math.max(pbox.distanceToPoint(eye), 0.5) : -1;
-        if (t.dist[p] >= 0) t.near = Math.min(t.near, t.dist[p]);
-      }
-    }
-    // the largest keep whose trees fit the budget (halving between a near and a far keep, on a log scale)
-    const total = (K) => { let s = 0; for (const t of seen) for (let p = 0; p < t.np; p++) s += countAt(t, p, K); return s; };
-    let lo = 1, hi = 4000;
-    if (total(hi) <= budget) lo = hi;
-    else for (let it = 0; it < 16; it++) { const mid = Math.sqrt(lo * hi); if (total(mid) <= budget) lo = mid; else hi = mid; }
-    keep = keep && dt ? keep + (lo - keep) * Math.min(1, dt / T.far.ease) : lo;   // (eased, so the forest settles rather than jumps; a frame drawn by itself, as the probe does, not)
+    camera.updateMatrixWorld(); pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    // (a camera that has not moved, on the same land, needs nothing worked out again)
+    const view = [...pv.elements, cutT >= 1, uniforms.uTreeKeep.value.z, placedFor].join();
+    if (view !== last.view) { last.view = view; last.lo = choose(); }
+    keep = keep && dt ? keep + (last.lo - keep) * Math.min(1, dt / T.far.ease) : last.lo;   // (eased, so the forest settles rather than jumps; a frame drawn by itself, as the probe does, not)
     uniforms.uTreeKeep.value.x = keep;
     // each tile's trees written again where what it shows has changed
     let count = 0, tris = 0;
@@ -342,6 +328,29 @@ export function makeTrees(app) {
     }
     trees.count = count; trees.tris = tris; trees.cpu = performance.now() - t0;
   });
+
+  // what is in sight, tile by tile and patch by patch, and how far each patch is; then the largest keep whose trees
+  // fit the budget (halving between a near and a far keep, on a log scale)
+  const last = { view: '', lo: 1 };
+  function choose() {
+    frustum.setFromProjectionMatrix(pv);
+    const eye = camera.position, seen = [];
+    for (const t of tiles) {
+      t.inSight = !(trees.cut && cutT >= 1 && t.beyond) && frustum.intersectsBox(t.box);
+      if (!t.inSight) continue;
+      seen.push(t); t.near = Infinity;
+      for (let p = 0; p < t.np; p++) {
+        pbox.min.fromArray(t.boxes, 6 * p); pbox.max.fromArray(t.boxes, 6 * p + 3);
+        t.dist[p] = frustum.intersectsBox(pbox) ? Math.max(pbox.distanceToPoint(eye), 0.5) : -1;
+        if (t.dist[p] >= 0) t.near = Math.min(t.near, t.dist[p]);
+      }
+    }
+    const total = (K) => { let s = 0; for (const t of seen) for (let p = 0; p < t.np; p++) s += countAt(t, p, K); return s; };
+    let lo = 1, hi = 4000;
+    if (total(hi) <= budget) lo = hi;
+    else for (let it = 0; it < 16; it++) { const mid = Math.sqrt(lo * hi); if (total(mid) <= budget) lo = mid; else hi = mid; }
+    return lo;
+  }
 
   function setOn(on) { trees.on = !!on; }
   function setCut(on) { trees.cut = !!on; }
