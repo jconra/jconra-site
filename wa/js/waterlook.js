@@ -255,7 +255,7 @@ export const WATER_GLSL = /* glsl */`
     lit = mix(lit, uWaterFoam * light, clamp(surf + froth, 0.0, 1.0));
     // outside Washington: paled toward a grey, as the land there is
     float grey = dot(lit, vec3(0.2126, 0.7152, 0.0722));
-    lit = mix(lit, mix(lit, vec3(grey), 0.6) * 1.1 + uWaterBeyond * 0.015, uHaze.w * (1.0 - inside));
+    lit = mix(lit, mix(lit, vec3(grey), 0.6) * 1.1 + uWaterBeyond * 0.015, uHaze.w * (1.0 - inside) * (1.0 - 0.8 * sea));   // (the open sea beyond the state's line keeps most of its blue: it is the sea, not a neighbour's land: 2026-12-01, to Jacob's eye)
     return vec4(lit, a);
   }
 `;
