@@ -17,6 +17,7 @@
   h1 button { font:600 11px ui-monospace,monospace; background:none; border:1px solid #212a34; color:#8494a0; border-radius:3px; padding:3px 7px; cursor:pointer; }
   details.sec { margin:8px 0 0; border-top:1px solid #1a2129; padding-top:4px; }
   details.sec summary { font:600 10.5px/1 ui-monospace,monospace; letter-spacing:.12em; text-transform:uppercase; color:#8494a0; cursor:pointer; list-style:none; padding:7px 0; user-select:none; }
+  details.sec summary::-webkit-details-marker { display:none; }
   details.sec summary::before { content:"\25B8  "; color:#35e07d; }
   details.sec[open] > summary::before { content:"\25BE  "; }
   details.sec[open] > summary { color:#e8f1f5; }
@@ -25,16 +26,65 @@
   .row { display:grid; grid-template-columns:1fr auto; gap:2px 8px; align-items:center; margin:6px 0; }
   .row label { color:#aeb9c2; }
   .row label small { display:block; color:#59656f; font-size:11px; }
-  .row input[type=range] { width:130px; accent-color:#35e07d; } .row input[type=checkbox] { accent-color:#35e07d; }
+  .row output { font:12px ui-monospace,monospace; color:#e8f1f5; font-variant-numeric:tabular-nums; }
+  .row input[type=range] { grid-column:1 / -1; width:100%; accent-color:#35e07d; }
   .row select { grid-column:1 / -1; width:100%; background:#05070a; color:#ccd6de; border:1px solid #212a34; padding:4px; font:12px ui-monospace,monospace; }
+  .check { display:flex; gap:8px; align-items:center; margin:6px 0; color:#aeb9c2; cursor:pointer; }
+  .check input { accent-color:#35e07d; }
   .btns { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
   .btns button { font:600 11px ui-monospace,monospace; letter-spacing:.05em; text-transform:uppercase; background:rgba(53,224,125,.12); color:#35e07d; border:1px solid #2f7d55; border-radius:4px; padding:6px 8px; cursor:pointer; }
   .btns button.on { background:rgba(53,224,125,.3); color:#e8f1f5; }
-  button:focus-visible, select:focus-visible { outline:2px solid #35e07d; outline-offset:1px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #35e07d; outline-offset:1px; }
+  /* the range styles: one button a style, its name over its blurb */
+  .styles { display:flex; flex-direction:column; gap:6px; margin:6px 0; }
+  .styles button { text-align:left; background:rgba(53,224,125,.06); border:1px solid #212a34; border-radius:4px; padding:7px 9px; cursor:pointer; color:#aeb9c2; }
+  .styles button b { display:block; font:600 11px ui-monospace,monospace; letter-spacing:.05em; text-transform:uppercase; color:#35e07d; }
+  .styles button small { display:block; font-size:11.5px; line-height:1.35; color:#7f8d99; margin-top:2px; }
+  .styles button:hover { border-color:#2f7d55; }
+  .styles button.on { background:rgba(53,224,125,.22); border-color:#2f7d55; }
+  .styles button.on b { color:#e8f1f5; } .styles button.on small { color:#aeb9c2; }
+  .working { color:#35e07d; font:600 11px ui-monospace,monospace; letter-spacing:.08em; }
+  /* the districts' legend */
+  #legend { width:100%; border-collapse:collapse; margin:4px 0 8px; font:12px ui-monospace,monospace; color:#ccd6de; font-variant-numeric:tabular-nums; }
+  #legend td { padding:2px 0; } #legend td:last-child { text-align:right; color:#aeb9c2; }
+  #legend tr.total td { border-top:1px solid #1a2129; padding-top:4px; color:#8494a0; font-size:11px; }
+  #legend .chip { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.35); }
+  .credits { list-style:none; margin:6px 0 4px; font-size:11px; line-height:1.4; color:#59656f; }
+  .credits li { margin:0 0 6px; } .credits b { color:#8494a0; font-weight:600; }
   #hud { position:fixed; top:36px; left:16px; z-index:6; pointer-events:none; font:11.5px/1.5 ui-monospace,monospace; color:#e8f1f5; text-shadow:0 1px 4px #000; }
   #hud b { color:#35e07d; font-weight:600; }
   #back { position:fixed; top:14px; left:16px; z-index:6; font:11px ui-monospace,monospace; letter-spacing:.14em; color:#e8f1f5; text-decoration:none; text-transform:uppercase; text-shadow:0 1px 4px #000; }
   #loading { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:6; max-width:80vw; text-align:center; font:12px nasa, monospace; letter-spacing:3px; color:#b9c8d2; pointer-events:none; }
+  /* THE NAMES over the map (labels.js): page text with a dark halo, so it reads over anything */
+  #labels { position:fixed; inset:0; z-index:4; pointer-events:none; overflow:hidden; }
+  .lab { position:absolute; left:0; top:0; transform-origin:0 0; white-space:nowrap; color:#fff; font:600 11.5px/1.2 ui-sans-serif, system-ui, sans-serif;
+         text-shadow:0 0 2px rgba(6,9,12,.95), 0 0 4px rgba(6,9,12,.8), 0 1px 3px rgba(0,0,0,.9);
+         opacity:0; visibility:hidden; transition:opacity .4s, visibility 0s .4s; }
+  .lab.on { opacity:1; visibility:visible; transition:opacity .4s; }
+  .lab i { font-style:normal; }
+  .lab.town { display:flex; align-items:center; gap:4px; }
+  .lab.town.flip, .lab.pass.flip { flex-direction:row-reverse; } .lab.peak.flip { flex-direction:column-reverse; }
+  .lab.town .dot { width:7px; height:7px; flex:none; border-radius:50%; background:#fff; box-shadow:0 0 0 1.5px #10161c, 0 1px 3px rgba(0,0,0,.7); }
+  .lab.town .star { width:8px; flex:none; font-size:11px; line-height:1; text-align:center; color:#ffe27a; }
+  .lab.town.big { font-size:14.5px; font-weight:700; letter-spacing:.02em; } .lab.town.big .dot { width:8px; height:8px; }
+  .lab.town.centre { font-size:13px; font-weight:650; }
+  .lab.town.small { font-size:10.5px; font-weight:550; } .lab.town.small .dot { width:5px; height:5px; margin:0 1px; }
+  .lab.town.beyond { color:#b9c2c9; font-size:10.5px; font-weight:500; } .lab.town.beyond .dot { background:#9aa5ae; width:5px; height:5px; margin:0 1px; }
+  .lab.peak { display:flex; flex-direction:column; align-items:center; line-height:1.1; }
+  .lab.peak b { display:flex; flex-direction:column; align-items:center; font-weight:inherit; }
+  .lab.peak small { font-size:10px; font-weight:500; color:#e4ebef; }
+  .lab.peak i { font-size:8px; line-height:1; margin-top:1px; color:#fff; }
+  .lab.peak.volcano span { font-size:12.5px; font-weight:700; }
+  .lab.pass { display:flex; align-items:baseline; gap:3px; color:#ffe7b5; font-size:11px; }
+  .lab.pass i { width:10px; flex:none; text-align:center; font:700 10px/1 ui-monospace,monospace; letter-spacing:-.12em; color:#ffe7b5; }
+  .lab.pass small { font-size:10px; font-weight:500; color:#e9dcc0; }
+  .lab.water { color:#c9ecff; font-style:italic; font-weight:500; letter-spacing:.04em; text-shadow:0 0 2px rgba(4,22,38,.95), 0 0 5px rgba(4,22,38,.7); }
+  .lab.water.sea { font-size:12px; letter-spacing:.1em; }
+  .lab.water.sea.open { font-size:13.5px; text-transform:uppercase; letter-spacing:.22em; }
+  .lab.water.lake { font-size:11px; } .lab.water.river { font-size:11px; letter-spacing:.08em; }
+  .lab.water.beyond { color:#a9c3d2; }
+  .lab.district { width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--chip); color:#0b1015;
+                  font:400 13px/1 nasa, ui-sans-serif, sans-serif; text-shadow:none; box-shadow:0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.6); }
   @media (max-width:700px) { #panel, #panel.min { width:auto; left:12px; top:auto; bottom:12px; max-height:46vh; } }
 </style>
 </head>
@@ -42,23 +92,42 @@
 <a id="back" href="../">&larr; jconra.com</a>
 <div id="hud"></div>
 <div id="loading">Loading the map</div>
+<div id="labels"></div>
 <div id="panel">
   <h1>Washington <button id="min" type="button">hide</button></h1>
   <div class="body">
     <p class="note">Drag to slide over the map, scroll or pinch to zoom, right-drag or two fingers to turn and tilt.</p>
     <details class="sec" open><summary>Mountains</summary>
-      <p class="note">How mountain country is drawn. Keys 1 to 9 pick a style too.</p>
-      <div class="btns" id="styles"></div>
-      <p class="note" id="blurb"></p>
+      <p class="note" id="stylesNote"></p>
+      <div class="styles" id="styles"></div>
+      <p class="note working" id="working" hidden>working&hellip;</p>
+    </details>
+    <details class="sec" open><summary>Layers</summary>
+      <label class="check" for="lDistricts"><input id="lDistricts" type="checkbox"> Congressional districts</label>
+      <div id="districtsMore" hidden>
+        <div class="row"><label for="lStrength">Strength <small>how strongly the districts are coloured</small></label><output id="lStrengthOut"></output><input id="lStrength" type="range" min="0.15" max="1" step="0.05"></div>
+        <p class="note">The ten districts in use since 2022, and the people counted in each in 2020.</p>
+        <table id="legend"></table>
+      </div>
+      <label class="check" for="lRoads"><input id="lRoads" type="checkbox"> Highways</label>
+      <label class="check" for="lNames"><input id="lNames" type="checkbox"> Names</label>
+      <label class="check" for="lClouds"><input id="lClouds" type="checkbox"> Cloud shadows</label>
     </details>
     <details class="sec" open><summary>Light</summary>
-      <div class="row"><label for="hour">Time of day <small id="hourNow"></small></label><input id="hour" type="range" min="5" max="20.5" step="0.25"></div>
-      <div class="row"><label for="clouds">Cloud shadows<small>soft shadows drifting east over land and water</small></label><input id="clouds" type="checkbox"></div>
+      <div class="row"><label for="hour">Time of day <small>solar time, in the middle of August</small></label><output id="hourOut"></output><input id="hour" type="range" min="5" max="20.5" step="0.05"></div>
     </details>
     <details class="sec" open><summary>Views</summary>
       <div class="btns" id="views"></div>
     </details>
-    <details class="sec" open><summary>Checking</summary>
+    <details class="sec"><summary>Quality</summary>
+      <div class="row"><label for="qTier">Quality <small>for the whole site: the page loads again</small></label><select id="qTier"><option value="auto">automatic</option><option value="potato">potato</option><option value="normal">normal</option><option value="gaming">gaming</option></select></div>
+      <p class="note" id="qWhy"></p>
+    </details>
+    <details class="sec"><summary>About</summary>
+      <p class="note">A 3D map of Washington for telling people's stories: they will stand on it as markers. A work in progress.</p>
+      <ul class="credits" id="credits"></ul>
+    </details>
+    <details class="sec"><summary>Checking</summary>
       <div class="row"><label for="debug">Show<small>one of the map's own fields in colours, in place of the land's</small></label><select id="debug"></select></div>
     </details>
   </div>

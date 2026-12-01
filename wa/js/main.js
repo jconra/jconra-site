@@ -4,8 +4,9 @@
 // (sky.js), and keeps the range styles (ranges/) so that they switch live. Everything else is handed the `app` made
 // here and asks it for what it needs:
 //
-//   app = { renderer, scene, camera, controls, tier, quality, data, water, land, mesh, ground, sky, ui,
-//           styles, style, dressed, views, setStyle(id), view(specOrName), debug(name), onFrame(fn), render() }
+//   app = { renderer, scene, camera, controls, tier, quality, data, water, land, mesh, ground, sky, ui, overlay,
+//           lines, labels, styles, style, dressed, views, setStyle(id), view(specOrName), fly(specOrName), fit(),
+//           debug(name), onFrame(fn), render() }
 //     tier: 'potato' | 'normal' | 'gaming' (TIER_SET says what each means here); quality: /src/quality.js's own
 //       answer ({ tier, why, source })
 //     styles: the range styles (ranges/index.js); style: the one that is on; dressed: what its dress() stood on
@@ -16,8 +17,13 @@
 //       handed to the ground, its dress() swapped in and the last style's let go
 //     view(specOrName): the camera put somewhere. A spec is { at: [x, z] (km), dist (km from the spot looked at),
 //       pitch (degrees down from level: 90 is straight down), turn (degrees clockwise from north that the camera
-//       faces: 0 north, 90 east) }, and may say wide (km that must fit across the window: the camera backs off
-//       until they do). The named ones are VIEWS below, and app.views
+//       faces: 0 north, 90 east) }, and may say wide (km that must fit across the part of the window the panel
+//       leaves free: the camera backs off until they do). The named ones are VIEWS below, and app.views; those
+//       with a `name` are offered in the panel
+//     fly(specOrName, seconds = CAMERA.fly): the same, but the camera glides there
+//     fit(): the camera's picture fitted to the window again, centred in the part the panel leaves free (ui.covers)
+//     overlay, lines, labels: the districts' picture (overlay.js; null without districts), the lines on the ground
+//       (lines.js), the names (labels.js)
 //     debug(name or null): one of the map's fields shown in colours (ground.js's DEBUG), or the map again
 //     onFrame(fn) -> a function that stops it: fn(dt, seconds) is called before every frame is drawn
 //     render(): one frame drawn now
@@ -37,6 +43,9 @@ import { makeGroundMesh } from './mesh.js';
 import { makeGround } from './ground.js';
 import { makeSky } from './sky.js';
 import { makeUI } from './ui.js';
+import { makeOverlay } from './overlay.js';
+import { makeLines } from './lines.js';
+import { makeLabels } from './labels.js';
 import { STYLES } from './ranges/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,15 +70,21 @@ const CAMERA = {
   clear: [0.6, 0.03],                                  // the camera stays this far above the ground under it (map units), or this share of its distance if that is more
   settle: 0.25,                                        // (s) the spot looked at rides up and down with the land under it over about this long
   depth: [50, 0.5, 20, 900],                           // the nearest thing drawn is a 50th of the distance away, within 0.5 to 20 km; the furthest, 900 km beyond the spot looked at (the whole map from any corner)
+  fly: 0.6,                                            // (s) how long the camera takes to glide to a view
 };
 
 // THE VIEWS: places worth looking from, by name
 const VIEWS = {
-  state: { at: [0, 20], dist: 940, pitch: 52, turn: 0, wide: 760 },   // the whole state, from the south
-  sound: { at: [-115, -30], dist: 230, pitch: 80, turn: 0 },
-  cascades: { at: [-45, -10], dist: 330, pitch: 35, turn: 90 },
-  snoqualmie: { at: [-40, -17], dist: 90, pitch: 32, turn: 100 },
-  rainier: { at: [-66.6, 46.4], dist: 120, pitch: 30, turn: 110 },
+  state: { at: [0, 20], dist: 940, pitch: 52, turn: 0, wide: 760, name: 'The whole state' },   // from the south
+  sound: { at: [-115, -30], dist: 230, pitch: 80, turn: 0, name: 'Puget Sound' },
+  cascades: { at: [-45, -10], dist: 330, pitch: 35, turn: 90, name: 'The Cascades from the Sound' },
+  rainier: { at: [-66.6, 46.4], dist: 120, pitch: 30, turn: 110, name: 'Rainier' },
+  snoqualmie: { at: [-40, -17], dist: 90, pitch: 32, turn: 100, name: 'Snoqualmie Pass' },
+  north: { at: [-25, -145], dist: 210, pitch: 40, turn: 20, name: 'The North Cascades' },
+  helens: { at: [-95, 138], dist: 190, pitch: 44, turn: 350, name: 'St Helens and the Gorge' },   // from the south, the Gorge in front
+  olympics: { at: [-200, -62], dist: 200, pitch: 38, turn: 290, name: 'The Olympics' },             // from over the Sound, the ocean beyond
+  basin: { at: [110, 45], dist: 330, pitch: 48, turn: 0, name: 'The Columbia Basin' },
+  palouse: { at: [262, 50], dist: 170, pitch: 42, turn: 0, name: 'The Palouse' },
   gorge: { at: [-75, 180], dist: 150, pitch: 30, turn: 60 },
   chelan: { at: [15, -85], dist: 110, pitch: 40, turn: 320 },
 };
@@ -101,7 +116,7 @@ const controls = new MapControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, zoomToCursor: true, zoomSpeed: 1.5, minDistance: CAMERA.dist[0], maxDistance: CAMERA.dist[1], maxPolarAngle: rad(CAMERA.tilt) });
 
 const app = { renderer, scene, camera, controls, tier: QUAL.tier, quality: QUAL, data: null, water: null, land: null, mesh: null, ground: null, sky: null, ui: null,
-  styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, view, debug, onFrame, render };
+  overlay: null, lines: null, labels: null, styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, view, fly, fit, debug, onFrame, render };
 
 // ── styles, views, fields ─────────────────────────────────────────────────────
 const ms = {};                                                         // how long each part of the making took, and the last change of style (ms)
@@ -129,15 +144,55 @@ async function setStyle(id) {
   return style;
 }
 
-function view(specOrName) {
+// where a view puts the spot looked at and the camera
+function aim(specOrName) {
   const spec = typeof specOrName === 'string' ? VIEWS[specOrName] : specOrName;
   if (!spec) throw new Error(`The map has no view called "${specOrName}".`);
   const [x, z] = spec.at, y = app.land.heightAt(x, z), pitch = rad(clamp(spec.pitch, 90 - CAMERA.tilt, 89.9)), turn = rad(spec.turn || 0);   // (not quite straight down: from there the controls could not tell which way the camera faces)
-  const across = 2 * Math.tan(rad(camera.fov / 2)) * camera.aspect, dist = clamp(Math.max(spec.dist, (spec.wide || 0) / across), ...CAMERA.dist);   // (across: the width seen at a distance of 1)
-  controls.enableDamping = false; controls.update(); controls.enableDamping = true;   // (whatever glide the last drag left is spent where it was, or it would carry the new view along)
-  controls.target.set(x, y, z);
-  camera.position.set(x - Math.sin(turn) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, z + Math.cos(turn) * Math.cos(pitch) * dist);
+  const free = app.ui ? innerWidth - app.ui.covers().right : innerWidth;
+  const across = 2 * Math.tan(rad(camera.fov / 2)) * free / innerHeight, dist = clamp(Math.max(spec.dist, (spec.wide || 0) / across), ...CAMERA.dist);   // (across: the width seen at a distance of 1)
+  return { target: new THREE.Vector3(x, y, z), position: new THREE.Vector3(x - Math.sin(turn) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, z + Math.cos(turn) * Math.cos(pitch) * dist) };
+}
+// (whatever glide the last drag left is spent where it was, or it would carry the new view along)
+const still = () => { controls.enableDamping = false; controls.update(); controls.enableDamping = true; };
+
+function view(specOrName) {
+  const { target, position } = aim(specOrName);
+  flight.t = 1; still();
+  controls.target.copy(target); camera.position.copy(position);
   controls.update();
+}
+
+// THE GLIDE: the spot looked at moves straight there, and the camera swings round it, the distance changing by the
+// same share each moment (so a long zoom does not rush its last part), eased at both ends. Taking hold of the
+// controls stops it where it is
+const flight = { t: 1, s: CAMERA.fly, from: null, to: null };
+function fly(specOrName, seconds = CAMERA.fly) {
+  const { target, position } = aim(specOrName), arm = (t, p) => new THREE.Spherical().setFromVector3(p.clone().sub(t));
+  still();
+  Object.assign(flight, { t: seconds > 0 ? 0 : 1, s: seconds, from: { target: controls.target.clone(), arm: arm(controls.target, camera.position) }, to: { target, arm: arm(target, position) } });
+  if (seconds <= 0) view(specOrName);
+}
+controls.addEventListener('start', () => { flight.t = 1; });
+const glide = (dt) => {
+  if (flight.t >= 1) return;
+  flight.t = Math.min(1, flight.t + dt / flight.s);
+  const t = flight.t, e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, { from, to } = flight;
+  let turn = to.arm.theta - from.arm.theta;
+  turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI));                   // (the short way round)
+  const arm = new THREE.Spherical(from.arm.radius * Math.pow(to.arm.radius / from.arm.radius, e), from.arm.phi + (to.arm.phi - from.arm.phi) * e, from.arm.theta + turn * e);
+  controls.target.lerpVectors(from.target, to.target, e);
+  camera.position.setFromSpherical(arm).add(controls.target);
+  controls.update();
+};
+
+// the picture fitted to the window, its middle in the part the panel leaves free (the frustum is slid, not narrowed:
+// what is seen keeps its size, and the spot looked at stays in the middle of the free part)
+function fit() {
+  const { right = 0, bottom = 0 } = app.ui ? app.ui.covers() : {};
+  camera.aspect = innerWidth / innerHeight;
+  if (right || bottom) camera.setViewOffset(innerWidth, innerHeight, right / 2, bottom / 2, innerWidth, innerHeight); else camera.clearViewOffset();
+  camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
 }
 
 function debug(name) { app.ground.setDebug(name || null); app.ui.show(); }
@@ -183,7 +238,7 @@ function frame() {
 // drawing goes on while the page is in sight and nobody has stopped it (the clock is read as it starts: time stood still is no frame's)
 const run = () => { clock.getDelta(); renderer.setAnimationLoop(looping && !document.hidden ? frame : null); };
 document.addEventListener('visibilitychange', run);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', fit);
 
 // ── THE PROBE (?probe): the page handed to a test rig, the site's way ─────────
 //   __wa.ready: true once the first whole frame is drawn;   __wa.app, __wa.THREE
@@ -218,12 +273,14 @@ try {
   app.mesh = await timed('mesh', () => makeGroundMesh(G, { stride: TS.stride, shore: app.land.shore }));
   app.mesh.setField('aWater', app.land.shore.level, app.land.shore.kind);   // (the ground's shader tells whose water a pixel is by its point's nearest water)
   await say('Painting the land');
-  app.sky = makeSky(app); app.ground = await timed('ground', () => makeGround(app)); app.ui = makeUI(app);
+  app.sky = makeSky(app); app.ground = await timed('ground', () => makeGround(app));
+  onFrame(glide);                                                       // (the camera's glide first: the lines and the names follow where it has put the camera)
+  app.overlay = makeOverlay(app); app.lines = makeLines(app); app.labels = makeLabels(app); app.ui = makeUI(app);
   app.mesh.setMaterial(app.ground.material); scene.add(app.mesh.group);
   const asked = STYLES.find((s) => s.info.id === Q.get('style'));
   if (Q.has('style') && !asked) console.warn(`The map has no range style called "${Q.get('style')}"; it opens on "${STYLES[0].info.id}".`);
   await setStyle((asked || STYLES[0]).info.id);
-  view('state');
+  fit(); view('state');
   await say('Drawing the map');
   await timed('frame', () => render());
   ms.total = Math.round(performance.now() - t0);
