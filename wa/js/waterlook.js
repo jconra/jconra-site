@@ -75,8 +75,8 @@ export const WATER_LOOK = {
   wind: [1, 0.85],                                     // the way the wind blows (east, south): the way the ground's wind bands roll (wind.js's first wave, rolling forward in ground.js)
   gusts: { calm: 0.45, windy: 1.5, paws: 0.45 },       // how far the waves stand up where the wind is calm, and in a strong gust; and how much more and less in the cat's paws, patches a km or two across
   run: { turn: 6, speed: 0.05, narrow: 0.5, most: 2.2 },   // a river's two turns, each this long (s); its waves carried at this speed (km a second), as many times faster as the river is narrower than `narrow` km a bank (at most `most`)
-  sky: { down: 0.1, power: 4, bright: 1.3, gusts: 0.45, cloud: 0.4 },   // the sky's share looking straight down, and how fast it grows toward a glancing view (the power of 1 - cos); how bright the sky in the water is, against white paper under the sky's light; how much more (and less) of it a gust (and a calm) shows; how much of it a cloud overhead takes
-  story: { glitter: 0.06, tight: 90, sheen: 0.006, lift: 0.7 },   // A STORYBOOK SHINE, true to no sun (2026-12-01, Jacob: 'a fun storytelling style', not the sun's true place): a light set just above wherever the view bounces off the water, so from any side the ripples that tilt toward it glitter (how strongly, how tightly) and the water has a soft sheen, close up only (from far off the glints average to a silvery grey); `lift` tips that light up from the bounce, so flat water sits just off the shine and only the waves catch it
+  sky: { down: 0.04, power: 4, bright: 1.3, gusts: 0.45, cloud: 0.4 },   // the sky's share looking straight down, and how fast it grows toward a glancing view (the power of 1 - cos); how bright the sky in the water is, against white paper under the sky's light; how much more (and less) of it a gust (and a calm) shows; how much of it a cloud overhead takes
+  story: { glitter: 0.09, tight: 500, glow: 0.016, size: 2.6, up: 0.22 },   // A STORYBOOK SUN SPOT, true to no sun (2026-12-01, Jacob: one bright spot, not white water all over): a light set each frame so its mirror image falls on the water a little up the screen from the middle (`up`: a share of the screen's height); round it a soft glow (how strong; `size`: its radius as an angle, degrees) and in it and just round it the ripples glitter (how strong, how tight). Everywhere else no shine at all
   glint: { rough: 0.035, strength: 0.3, sheen: 0.05, sheenPower: 24, wide: 0.5 },   // the sun's mirror image: the roughness of the smallest ripples (never drawn), how strong the glitter is; the broad sheen's strength and tightness; how far waves too small to see widen the glitter
   sparkle: { from: 0.55, strength: 1.6, tight: 40, near: [0.025, 0.06] },   // points of sun where two scatters of seeds meet over this much; how bright; how tightly round the sun's mirror image they gather; seen only where a pixel is under `near` km (fading out between)
   surf: { reach: 0.45, apart: 0.13, speed: 0.012, share: 0.7, wash: 0.35, fetch: 1.6 },   // foam lines: within `reach` of a shore, `apart` between them, running in at `speed` km a second; at most this much foam; the wash of foam at the water's very edge; only where the water is still open `fetch` km out from the shore
@@ -111,7 +111,8 @@ export const WATER_GLSL = /* glsl */`
   uniform vec4 uWetSand;                               // wide, dark, share, the wash's share
   uniform vec4 uWaveVar;                               // the waves' slopes' spread (per tip squared), the two sizes, how far the cat's paws stand the waves up and lay them down
   uniform vec2 uWaterSun;                              // the sun in a hill's shadow, the sun a cloud takes
-  uniform vec4 uStory;                                 // the storybook shine: glitter, tightness, sheen, lift
+  uniform vec4 uStory;                                 // the storybook sun spot: glitter, tightness, glow, size (degrees)
+  uniform vec3 uSpotDir;                               // the way to the spot's light (set each frame from the camera: spotFrom)
   uniform float uSurfFetch, uGlintWide, uSparkleTight, uOceanFull, uWaveShade;   // (km) how far out the water must be open for surf; how far unseen waves widen the glitter; the sparkle's tightness; (m) the ocean's full depth; the waves' shading
 
   // the sky as the water mirrors it, along the ray r: the zenith overhead, the horizon's colour low, warm toward the sun
@@ -251,10 +252,12 @@ export const WATER_GLSL = /* glsl */`
     #else
     float sparkle = 0.0;
     #endif
-    // the storybook shine: a light just above where the view bounces off the water, wherever the camera is, so the
-    // ripples glitter from every side (the sun's own glitter above still shows where the view does face the sun)
-    vec3 bounce = reflect(-toEye, vec3(0.0, 1.0, 0.0)), hs = normalize(normalize(bounce + vec3(0.0, uStory.w, 0.0)) + toEye);
-    float ns = max(dot(n, hs), 0.0), story = (uStory.x * pow(ns, uStory.y) + uStory.z * pow(ns, 6.0)) * (1.0 - smoothstep(0.04, 0.16, px));   // (only close up: from far off the ripples' glints average out to a silvery grey)
+    // the storybook sun spot: one light whose mirror image lies a little up the screen, wherever the camera is: a
+    // soft glow round that spot, and in it the ripples' glitter (flat water there would be one round highlight)
+    vec3 hs = normalize(uSpotDir + toEye);
+    float near = dot(reflect(-toEye, vec3(0.0, 1.0, 0.0)), uSpotDir);   // (how near this spot's mirror direction is to the light: 1 at the spot's middle)
+    float glow = smoothstep(cos(radians(uStory.w)), 1.0, near);   // (soft all the way out: brightest in the middle, nothing at the edge)
+    float story = (uStory.x * pow(max(dot(n, hs), 0.0), uStory.y) + uStory.z) * glow * glow * glow;
     lit += uSunLight * 3.14159 * (glitter + sheen + sparkle + story) * sunUp * (1.0 - surf) * (1.0 - froth);
 
     // foam and white water, lit as the land is
@@ -323,7 +326,7 @@ export function makeWaterLook() {
     uWaveSize: { value: V4(...L.waves.size, ...L.waves.drift) }, uWaveTip: { value: V4(...L.waves.tip, L.gusts.calm, L.gusts.windy) },
     uWaveWay: { value: V4(wx / wl, wz / wl, (wx * Math.cos(turned) - wz * Math.sin(turned)) / wl, (wx * Math.sin(turned) + wz * Math.cos(turned)) / wl) },
     uRunSet: { value: V4(L.run.turn, L.run.speed, L.run.narrow, L.run.most) }, uSurfSet: { value: V4(L.surf.reach, L.surf.apart, L.surf.speed, L.surf.share) },
-    uStory: { value: V4(L.story.glitter, L.story.tight, L.story.sheen, L.story.lift) },
+    uStory: { value: V4(L.story.glitter, L.story.tight, L.story.glow, L.story.size) }, uSpotDir: { value: new THREE.Vector3(0, 1, 0) },
     uGlint: { value: V4(L.glint.rough, L.glint.strength, L.glint.sheen, L.glint.sheenPower) }, uSparkle: { value: V4(L.sparkle.from, L.sparkle.strength, ...L.sparkle.near) },
     uSkyShare: { value: V4(L.sky.down, L.sky.power, L.sky.gusts, L.sky.cloud) }, uFroth: { value: V4(L.froth.from, L.froth.full, L.froth.share, L.glacial.river) },
     uWetSand: { value: V4(L.wetSand.wide, L.wetSand.dark, L.wetSand.share, L.surf.wash) },
@@ -337,5 +340,13 @@ export function makeWaterLook() {
     uniforms.uSkyZenith.value.copy(day.zenith || horizon).multiplyScalar(k);
     uniforms.uSkyToward.value.copy(day.toward || horizon).multiplyScalar(k);
   };
-  return { glsl: WATER_GLSL, uniforms, setSun };
+  // the sun spot's light, once a frame: the ray through a point a little up the screen from the middle, met with the
+  // sea's level (the spot then lies on the water there), turned about the level as a mirror turns it
+  const ray = new THREE.Raycaster(), at = new THREE.Vector2(0, 2 * L.story.up), level = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+  function spotFrom(camera) {
+    ray.setFromCamera(at, camera);
+    const d = ray.ray.intersectPlane(level, hit) ? hit.sub(camera.position) : ray.ray.direction.clone().setY(-Math.abs(ray.ray.direction.y) - 0.05);
+    uniforms.uSpotDir.value.set(d.x, -d.y, d.z).normalize();
+  }
+  return { glsl: WATER_GLSL, uniforms, setSun, spotFrom };
 }
