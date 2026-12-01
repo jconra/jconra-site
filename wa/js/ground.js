@@ -311,9 +311,7 @@ const MAIN = /* glsl */`
     vec3 lit = col * light;
 
     // 7. WATER
-    vec4 wet = waterLook(p, vWorld, normalize(cameraPosition - vWorld), W, vBody, col, shade, cloud);
-    float grey = dot(wet.rgb, vec3(0.2126, 0.7152, 0.0722));
-    wet.rgb = mix(wet.rgb, grey * vec3(0.5, 0.66, 0.84), uHaze.w * (1.0 - max(inside, P.a)));   // (outside Washington: most of its colour gone and darker, a cold slate blue. Over water the paint's alpha is the state's own water, widely softened)
+    vec4 wet = waterLook(p, vWorld, normalize(cameraPosition - vWorld), W, vBody, col, n, vec4(shade, cloud, mtn, max(inside, P.a)));   // (how far inside Washington: over water the paint's alpha is the state's own water, widely softened)
     lit = mix(lit, wet.rgb, wet.a);
 
     // 8. HAZE: ground seen far off along a shallow line of sight pales toward the sky (looking down on the map, none)
@@ -345,7 +343,7 @@ const FIELD_MAIN = /* glsl */`
     vec2 p = vWorld.xz, uv = (p - uMap.xy) * uMap.zw;
     vec4 A = texture2D(uLandA, uv), W = texture2D(uWater, uv), P = texture2D(uPaint, uv * uPaintLand);
     vec3 n = vec3(A.r * 2.0 - 1.0, 0.0, A.g * 2.0 - 1.0); n.y = sqrt(max(0.02, 1.0 - n.x * n.x - n.z * n.z));
-    vec4 wet = waterLook(p, vWorld, normalize(cameraPosition - vWorld), W, vBody, fourth(P.rgb) * uPaintTop, A.b, 0.0);
+    vec4 wet = waterLook(p, vWorld, normalize(cameraPosition - vWorld), W, vBody, fourth(P.rgb) * uPaintTop, normalize(n), vec4(A.b, 0.0, A.a, 1.0));
     gl_FragColor = vec4(wet.rgb, 1.0);
     #include <tonemapping_fragment>
     vec3 field = toLinear(texture2D(uField, uv).rgb);
