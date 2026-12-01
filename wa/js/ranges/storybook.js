@@ -62,7 +62,7 @@ export const STORY = {
     size: [7.0, 12.0],                                 // (km) the radius of a peak's foot: a low one, a tall one (seven map units over its swell). Wide, so each mountain fills the ground a cluster of small ones did, at about the same height (was 4, 7)
     vary: 0.35,                                        // how much the height and the size are let wander, peak to peak (a share)
     buttresses: [4, 7],                                // the fewest and the most buttresses a peak has
-    spread: [0.55, 0.7],                               // the foot reaches this share of the radius between buttresses, and this much more along one
+    spread: [0.88, 0.3],                               // the foot reaches this share of the radius between buttresses, and this much more along one (2026-12-01, to Jacob's eye: was 0.55, 0.7, which cut deep valleys between the buttresses and made stars; now nearer a cone)
     lean: 0.25,                                        // how far off the middle of its foot a top may stand (shorter and steeper on that side)
     tip: [0.2, 0.14],                                  // how rounded the top is, in gentle and in jagged country (a share of the radius; 2026-12-01: was 0.42, 0.3, which with broad feet read flat-topped)
     flare: [1.45, 1.65],                               // how much the flanks hollow toward the foot, gentle and jagged (over 1 the flanks curve in and the top stands steep, as a volcano's; under 1 they bulge into a dome: 2026-12-01, to Jacob's eye, steeper: was 0.85, 1)
@@ -75,7 +75,7 @@ export const STORY = {
     major: [0.3, 1.15, 1.1, 1.1],                      // a share of the peaks are big ones, this much wider, taller and further from the next; the rest a little smaller (1.05 over the same): a rhythm of big and small
   },
   crest: { boost: 0.14, reach: 14 },                   // a peak within `reach` km of a crest line stands up to `boost` taller
-  snow: { from: 1450, full: 2700, cap: [-0.25, 0.5], spare: 250 },   // (m) a peak whose top is at `from` has its snow line `cap[0]` of its height ABOVE the top (so rock only, no snow), and `spare` m more; one at `full` is white over the top cap[1] of it
+  snow: { from: 2050, full: 3000, cap: [-0.25, 0.5], spare: 250 },   // (2026-12-01, to Jacob's eye: was 1450, 2700, and the snow came too low: the smaller peaks are green now) (m) a peak whose top is at `from` has its snow line `cap[0]` of its height ABOVE the top (so rock only, no snow), and `spare` m more; one at `full` is white over the top cap[1] of it
   gorge: { rise: 1.6, reach: 12 },                     // the Columbia Gorge (a feature in the landmarks): the swell raised this much (map units) along it, out to `reach` km, for the river to cut its gorge through
   ridges: { step: 3, along: 3.8, north: [0.4, 1.4, 3], south: [0.55, 2, 7], lift: 1.35, more: 0.5, zone: 3.5, spurs: ['Wenatchee Mountains'] },   // the fold belt: a loaf every `step` km, `along` km long each way; across: a share of the landmark's width, at least and at most (km), north and south; the real crest's height over the swell times `lift`, and `more` (map units); no other peak within `zone` km of one
   bank: { slope: 0.9, reach: 3 },                      // near water the ground is at least the water's level and `slope` more a km (but never above the plain land): in full to half of `reach` km, not at all past it
