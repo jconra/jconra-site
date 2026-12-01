@@ -49,7 +49,7 @@
 //     guide, so that it is drawn deep under the ground there)
 import * as THREE from 'three';
 import { G, X0, Z0, gridTimes, lift, unlift, toLonLat } from './proj.js';
-import { clamp, lerp, smooth, coverPolygons, stampPolygons, resample, nearLines, signedDistance, at } from './fields.js';
+import { clamp, lerp, smooth, far, coverPolygons, stampPolygons, resample, nearLines, signedDistance, at } from './fields.js';
 
 export const KIND = { land: 0, sea: 1, lake: 2, river: 3 };
 export const WATER = {
@@ -86,6 +86,7 @@ export function buildWater(data, { factor = 2 } = {}) {
   const F = gridTimes(factor), { w, h, cell } = F, n = w * h, guide = data.rasters.guide, ms = {}, odd = [];
   const t0 = performance.now(); let t = t0;
   const lap = (name) => { const now = performance.now(); ms[name] = Math.round(now - t); t = now; };
+  const SEA = KIND.sea, LAKE = KIND.lake, RIVER = KIND.river;
   const texel = (x, z) => clamp(Math.floor((z - Z0) / cell), 0, h - 1) * w + clamp(Math.floor((x - X0) / cell), 0, w - 1);
   const guideAt = (k) => guide[Math.floor(Math.floor(k / w) / factor) * G.w + Math.floor((k % w) / factor)];   // the guide cell a texel lies in
 
@@ -122,7 +123,7 @@ export function buildWater(data, { factor = 2 } = {}) {
     if (cover[k] < widest + cell) drawn = clamp(0.5 + (pHalf[Math.floor(along[k])] - cover[k]) / cell, 0, 1);   // (a texel half a texel inside the drawn line's edge is wholly under it)
     c = c > 1 ? 1 : c; if (drawn > c) c = drawn;
     cover[k] = c;
-    if (c >= 0.5) { const rv = ar > drawn ? ar : drawn; kind[k] = s >= 0.5 || (s > lk && s > rv) ? KIND.sea : lk >= rv ? KIND.lake : KIND.river; }
+    if (c >= 0.5) { const rv = ar > drawn ? ar : drawn; kind[k] = s >= 0.5 || (s > lk && s > rv) ? SEA : lk >= rv ? LAKE : RIVER; }
   }
   // a texel with a little water in it and no water texel beside it (a pond, a thread of a side channel) is dry land:
   // left in, it would pull the shore distance down to nothing round itself
@@ -138,11 +139,11 @@ export function buildWater(data, { factor = 2 } = {}) {
     if (pieceOf[k]) return pieceOf[k];
     const i = k % w, j = (k - i) / w;
     for (let r = 1; r <= 2; r++) for (let y = Math.max(0, j - r); y <= Math.min(h - 1, j + r); y++) for (let x = Math.max(0, i - r); x <= Math.min(w - 1, i + r); x++) if (pieceOf[y * w + x]) return pieceOf[y * w + x];
-    const x = X0 + (i + 0.5) * cell, z = Z0 + (j + 0.5) * cell; let best = 0, far = Infinity;
-    pieces.forEach((p, m) => { const d = Math.hypot(p.c[0] - x, p.c[1] - z); if (d < far) { far = d; best = m + 1; } });
+    const x = X0 + (i + 0.5) * cell, z = Z0 + (j + 0.5) * cell; let best = 0, least = Infinity;
+    pieces.forEach((p, m) => { const d = far(p.c[0] - x, p.c[1] - z); if (d < least) { least = d; best = m + 1; } });
     return best;
   };
-  for (let k = 0; k < n; k++) if (kind[k] === KIND.lake && !pieceOf[k]) pieceOf[k] = pieceAt(k);
+  for (let k = 0; k < n; k++) if (kind[k] === LAKE && !pieceOf[k]) pieceOf[k] = pieceAt(k);
   lap('kinds');
 
   // ── 2. shores ──
@@ -176,12 +177,12 @@ export function buildWater(data, { factor = 2 } = {}) {
 
   // which river each runs into: the one of that name whose line passes nearest its end
   const seas = new Set((data.water.seas || []).map((s) => s.name)), ends = (i) => rivers[i].pts[rivers[i].pts.length - 1];
-  const nearestOn = (j, q) => { let best = -1, far = Infinity; rivers[j].pts.forEach((p, m) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < far) { far = d; best = m; } }); return [best, far]; };
+  const nearestOn = (j, q) => { let best = -1, least = Infinity; rivers[j].pts.forEach((p, m) => { const d = far(p[0] - q[0], p[1] - q[1]); if (d < least) { least = d; best = m; } }); return [best, least]; };
   rivers.forEach((r, i) => {
     if (!r.into) return;
-    let far = Infinity;
-    rivers.forEach((o, j) => { if (j === i || o.name !== r.into) return; const [m, d] = nearestOn(j, ends(i)); if (d < far) { far = d; r.parent = j; r.joins = m; } });
-    if (r.parent >= 0 && far > WATER.join) { odd.push({ what: 'parent', text: `${r.name} ends ${far.toFixed(1)} km from ${r.into}, which it is said to run into` }); r.parent = r.joins = -1; }
+    let gap = Infinity;
+    rivers.forEach((o, j) => { if (j === i || o.name !== r.into) return; const [m, d] = nearestOn(j, ends(i)); if (d < gap) { gap = d; r.parent = j; r.joins = m; } });
+    if (r.parent >= 0 && gap > WATER.join) { odd.push({ what: 'parent', text: `${r.name} ends ${gap.toFixed(1)} km from ${r.into}, which it is said to run into` }); r.parent = r.joins = -1; }
   });
 
   // one river's levels, from its source down. where: for each point 0 the river itself, else the lake water it is in (its place in `waters` + 1)
@@ -224,7 +225,7 @@ export function buildWater(data, { factor = 2 } = {}) {
       }
     }
     for (let p = 0; p < M; p++) {
-      const g = r.first + p, a = Math.max(0, p - 2), b = Math.min(M - 1, p + 2), dx = pts[b][0] - pts[a][0], dz = pts[b][1] - pts[a][1], len = Math.hypot(dx, dz);
+      const g = r.first + p, a = Math.max(0, p - 2), b = Math.min(M - 1, p + 2), dx = pts[b][0] - pts[a][0], dz = pts[b][1] - pts[a][1], len = far(dx, dz);
       const run = p >= end || where[p] || !len ? 0 : WATER.flow[r.rank] / len;   // (still in a lake and out at sea)
       pLevel[g] = lvl[p]; pFlow[2 * g] = dx * run; pFlow[2 * g + 1] = dz * run;
     }
@@ -240,24 +241,24 @@ export function buildWater(data, { factor = 2 } = {}) {
   // every texel's level: its own water's, or on land its nearest water's
   const level = new Float32Array(n), depth = new Float32Array(n), flow = new Float32Array(2 * n), lakeOf = pieceOf;
   for (let k = 0; k < n; k++) {
-    if (kind[k] === KIND.lake) level[k] = waters[pieces[pieceOf[k] - 1].water].level;
-    else if (kind[k] === KIND.river) {
+    if (kind[k] === LAKE) level[k] = waters[pieces[pieceOf[k] - 1].water].level;
+    else if (kind[k] === RIVER) {
       const a = along[k], p = Math.floor(a), f = a - p;
-      if (a < 0 || (f === 0 && Math.hypot(px[p] - (X0 + (k % w + 0.5) * cell), pz[p] - (Z0 + (Math.floor(k / w) + 0.5) * cell)) > WATER.far)) level[k] = lift(Math.max(0, guideAt(k)));
+      if (a < 0 || (f === 0 && far(px[p] - (X0 + (k % w + 0.5) * cell), pz[p] - (Z0 + (Math.floor(k / w) + 0.5) * cell)) > WATER.far)) level[k] = lift(Math.max(0, guideAt(k)));
       else { level[k] = f > 0 ? lerp(pLevel[p], pLevel[p + 1], f) : pLevel[p]; const q = f > 0.5 ? p + 1 : p; flow[2 * k] = pFlow[2 * q]; flow[2 * k + 1] = pFlow[2 * q + 1]; }
     }
   }
-  for (let k = 0; k < n; k++) { if (!kind[k] && near[k] >= 0) level[k] = level[near[k]]; lakeOf[k] = kind[k] === KIND.lake ? pieces[pieceOf[k] - 1].lake + 1 : 0; }   // (from here on the pieces' own numbers are the lakes')
   lap('levels');
 
-  // ── 4. depth, and the picture ──
+  // ── 4. depth, and the picture ── (and, in the same pass, the land texels' levels, and the pieces' numbers turned into their lakes')
   const px4 = new Uint8Array(4 * n).fill(128), byte = (v) => Math.round(clamp(v, 0, 1) * 255), span = 2 * WATER.sdfSpan;   // (128: no flow)
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
     px4[4 * k] = byte(0.5 + sdf[k] / span); px4[4 * k + 1] = 0;
-    if (!kind[k]) continue;
+    lakeOf[k] = kind[k] === LAKE ? pieces[pieceOf[k] - 1].lake + 1 : 0;
+    if (!kind[k]) { if (near[k] >= 0) level[k] = level[near[k]]; continue; }
     const d = -sdf[k];                                                 // km out from the shore
-    if (kind[k] === KIND.sea) depth[k] = clamp(-at(guide, G, X0 + (i + 0.5) * cell, Z0 + (j + 0.5) * cell), Math.min(WATER.sea.shallows, WATER.sea.shelf * d), WATER.sea.steep * d);
-    else if (kind[k] === KIND.lake) depth[k] = Math.min(WATER.lake.deep, WATER.lake.slope * d);
+    if (kind[k] === SEA) depth[k] = clamp(-at(guide, G, X0 + (i + 0.5) * cell, Z0 + (j + 0.5) * cell), Math.min(WATER.sea.shallows, WATER.sea.shelf * d), WATER.sea.steep * d);
+    else if (kind[k] === LAKE) depth[k] = Math.min(WATER.lake.deep, WATER.lake.slope * d);
     else { depth[k] = Math.min(WATER.river.deep, WATER.river.slope * d); px4[4 * k + 2] = byte(0.5 + 0.5 * flow[2 * k]); px4[4 * k + 3] = byte(0.5 + 0.5 * flow[2 * k + 1]); }
     px4[4 * k + 1] = byte(Math.sqrt(depth[k] / WATER.depthFull));
   }
@@ -266,16 +267,20 @@ export function buildWater(data, { factor = 2 } = {}) {
   lap('picture');
   ms.total = Math.round(performance.now() - t0);
 
-  // of the four texels round a place, the one deepest in the water (or nearest it)
-  const answering = (x, z) => {
+  for (const r of rivers) delete r.first;
+  return { F, kind, sdf, level, depth, flow, near, lakeOf, lakes, rivers, tex, ...askers(F, kind, sdf, level), ms, odd };
+}
+
+// THE QUESTIONS asked of the finished water at any place. (Made out here, not inside buildWater, so that they hold
+// on to the three fields they read and to nothing else of what the build worked with.)
+function askers(F, kind, sdf, level) {
+  const { w, h, cell } = F;
+  const answering = (x, z) => {                                        // of the four texels round a place, the one deepest in the water (or nearest it)
     const fi = clamp((x - X0) / cell - 0.5, 0, w - 1), fj = clamp((z - Z0) / cell - 0.5, 0, h - 1), i = Math.min(w - 2, Math.floor(fi)), j = Math.min(h - 2, Math.floor(fj)), u = fi - i, v = fj - j;
     let best = -1;
     for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const k = (j + b) * w + i + a; if ((a ? u : 1 - u) * (b ? v : 1 - v) > 1e-6 && (best < 0 || sdf[k] < sdf[best])) best = k; }
     return best;
   };
   const sdfAt = (x, z) => at(sdf, F, x, z);
-  const kindAt = (x, z) => (sdfAt(x, z) < 0 ? kind[answering(x, z)] : KIND.land);
-  const levelAt = (x, z) => level[answering(x, z)];
-  for (const r of rivers) delete r.first;
-  return { F, kind, sdf, level, depth, flow, near, lakeOf, lakes, rivers, tex, sdfAt, kindAt, levelAt, answering, ms, odd };
+  return { answering, sdfAt, kindAt: (x, z) => (sdfAt(x, z) < 0 ? kind[answering(x, z)] : KIND.land), levelAt: (x, z) => level[answering(x, z)] };
 }

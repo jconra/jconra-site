@@ -1,17 +1,35 @@
 # THE FRESH WATER AND THE NAMES OF THE SALT WATER: makes water.json (lakes, wide rivers as areas, river centrelines,
 # and label points for the sea). Everything is in the map's own km (proj.py): [x, z] pairs, two decimals.
 #
+# The file: { source, made,
+#   lakes:      [{ name, kind: 'lake' | 'reservoir', area: true km2 (of the outline before it is simplified),
+#                  c: [x, z] (a point for a label, well inside), out: true (only if not in Washington), poly }],
+#               biggest first. A lake the border or the map's edge cuts is given as far as that, and so is its area.
+#   riverAreas: [{ name, poly }] the true shapes of the rivers where they are wide, the Columbia's first; then
+#               [{ name, salt: true, poly }] the arms of the sea that land.json counts as land (see below)
+#   rivers:     [{ name, rank: 1 | 2 | 3, into: a river or a lake of this file or one of its seas, len: true km,
+#                  line: [[x, z], ...] }] by rank, then name. A line runs from the river's head, or from where it
+#               comes onto the map, to its mouth; a tributary's last point is a corner of its parent's line.
+#   seas:       [{ name, c: [x, z] }] }
+# poly is [polygon, ...]; a polygon is [outer ring, hole, ...]; a ring is [[x, z], ...] and does not say its first
+# point again at the end. An outer ring turns so that its shoelace sum of (x_i * z_next - x_next * z_i) / 2 is
+# positive, a hole so that it is negative.
+#
 # Where it comes from:
 #   - US Census TIGER/Line 2023 "area water", one file per county (www2.census.gov/geo/tiger/TIGER2023/AREAWATER):
 #     every lake, reservoir, bay and wide river as an outline, split at county lines and often named differently on
 #     the two sides (one bank's county says 'Columbia Riv', the other 'Franklin D Roosevelt Lk'), or not named at all.
 #   - TIGER/Line 2023 "linear water" (.../LINEARWATER): the single-line streams. A county draws a river EITHER as a
 #     line OR as an area, stretch by stretch, so a centreline has to be threaded through both.
-#   - Natural Earth 10m rivers, lakes and land (naturalearth.s3.amazonaws.com/10m_physical, public domain), only for
-#     British Columbia, where the Census has nothing: generalised lines, good to a km or two.
+#   - Natural Earth 10m rivers, lakes and land, version 5 (naturalearth.s3.amazonaws.com/10m_physical, public
+#     domain), only for British Columbia, where the Census has nothing: generalised lines, good to a km or two.
 #   - Census cartographic boundaries 2023, states at 1:500,000 (.../GENZ2023/shp/cb_2023_us_state_500k.zip): the
-#     land, for the check pictures and for testing the sea's label points. NOT used to tell salt from fresh: it
-#     counts the narrow inlets of south Puget Sound (Budd, Eld, Totten ...) as land and the Columbia's estuary as sea.
+#     land as land.json has it (shapes.py), "clipped to the shoreline". The page's sea is whatever that land does
+#     not cover. But the Census's shoreline is not where salt water stops: it shuts every inlet where it narrows to
+#     a nautical mile, so Budd, Eld and Totten Inlets, Oakland Bay, Dyes Inlet, Drayton Harbor and more are "land"
+#     there, and it leaves the Columbia's estuary below Skamokawa out as sea. So salt and fresh are told apart here
+#     by TIGER's own classes and names, and the land is used for one thing: the salt water it covers is written out
+#     too (see 5), or the page would show Olympia at the head of a valley.
 #
 # How:
 #   1. PIECES. Read every county's outlines, lay them flat, and sort each into salt (bays, sounds, the ocean),
@@ -23,19 +41,24 @@
 #   4. CENTRELINES. For each river a cheapest path is found on a fine grid (20 m; 40 m for the two great rivers)
 #      laid over the river's own lines and areas, from its head to its mouth. In open water the path is drawn to
 #      the middle (cells far from shore are cheap); lakes on the way are part of the path; where the river's own
-#      name gives out, the path may go by any other mapped water at a higher price, or jump a short gap (a dam).
-#      A tributary ends exactly on a point of its parent's line.
-#   5. RIVER AREAS are the river bodies, kept only where the river is wide (about 80 m or more).
+#      name gives out, the path may go by any other mapped water at a higher price, or jump a short gap (a dam, a
+#      break in the drawing). The path is then smoothed and simplified, and a tributary's last point is made a
+#      corner of its parent's line.
+#   5. RIVER AREAS are the river bodies, with the small lakes their lines run through, kept only where the water is
+#      wide (about 80 m or more) and cut off at the land's shoreline (the Columbia alone runs on to its bar). After
+#      them in the same list, marked salt: true, come the ARMS OF THE SEA that the land file counts as land (120 m
+#      wide or more), each under TIGER's name for it: they are water, and nothing else would draw them.
 #   6. SEAS are label points written here by hand and checked to lie on TIGER's salt water of that name.
+#   7. CHECKS are run on the file just written and printed; 8. PICTURES of it go to WA_DEBUG.
+# Outlines and lines are simplified to 0.1 km; narrow water more gently (see tidy), or its banks would cross.
 #
 # Run:  cd wa/data && PYTHONDONTWRITEBYTECODE=1 python3 water.py      (WA_CACHE says where downloads are kept;
-#       WA_DEBUG, if set, is a folder that gets check pictures of the layers). About four minutes.
+#       WA_DEBUG, if set, is a folder that gets check pictures of the layers). Two to three minutes.
 import collections
 import json
 import math
 import os
 import re
-import sys
 import time
 
 import numpy as np
@@ -46,17 +69,17 @@ from rasterio import features
 from scipy import ndimage, sparse
 from scipy.sparse import csgraph
 from scipy.spatial import cKDTree
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box, shape
+from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import polylabel, unary_union
 from shapely.strtree import STRtree
 
 from fetch import fetch, unzip
-from proj import BBOX, CELL, H, LAT0, W, X0, X1, Z0, Z1, r2, to_lonlat, to_map
+from proj import BBOX, LAT0, X0, X1, Z0, Z1, r2, to_lonlat, to_map
 
 MADE = '2026-11-30'
 SOURCE = ('Lakes, river areas and river lines: US Census Bureau, TIGER/Line Shapefiles 2023 (area and linear water). '
-          'Rivers and lakes in British Columbia: Natural Earth 10m physical vectors (public domain).')
+          'Rivers and lakes in British Columbia: Natural Earth 10m physical vectors, version 5 (public domain).')
 TIGER = 'https://www2.census.gov/geo/tiger/TIGER2023/'
 NE = 'https://naturalearth.s3.amazonaws.com/10m_physical/'
 STATES = 'https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip'
@@ -152,7 +175,7 @@ WORDS = {'Lk': 'Lake', 'Lks': 'Lakes', 'Riv': 'River', 'Crk': 'Creek', 'Cnl': 'C
          'St': 'Saint', 'Is': 'Island', 'N': 'North', 'S': 'South', 'E': 'East', 'W': 'West', 'Br': 'Branch',
          'Holw': 'Hollow', 'Cyn': 'Canyon', 'Snd': 'Sound', 'Spg': 'Spring', 'Spgs': 'Springs'}
 # names better known another way than TIGER has them (and two it misspells)
-NICE = {'Franklin D Roosevelt Lk': 'Franklin D. Roosevelt Lake', 'Ozette Lk': 'Lake Ozette', 'Lake-Crescent': 'Lake Crescent',
+NICE = {'Totem Inlt': 'Totten Inlet', 'Franklin D Roosevelt Lk': 'Franklin D. Roosevelt Lake', 'Ozette Lk': 'Lake Ozette', 'Lake-Crescent': 'Lake Crescent',
         "Coeur D'Alene Lake": "Lake Coeur d'Alene", 'Quinault Lk': 'Lake Quinault', 'Mc Kay Reservoir': 'McKay Reservoir',
         'Billy Clap Lk': 'Billy Clapp Lake', 'Howard Hanson Reservoir': 'Howard A. Hanson Reservoir'}
 
@@ -401,7 +424,7 @@ def bodies(P):
     return lakes, salt_shape
 
 
-# ───────────────────────────── 3. LAKES ─────────────────────────────
+# ───────────────────────────── 3. LAKES, AND OUTLINES AS THE FILE KEEPS THEM ─────────────────────────────
 # lakes the county files leave without a name, named here from the USGS names: (latitude, longitude of a point on
 # the lake, name, is it a reservoir). An unnamed body not listed is left out (most are stretches of braided river).
 NAMED_HERE = [(47.224, -122.178, 'Lake Tapps', True), (47.700, -121.662, 'South Fork Tolt Reservoir', True),
@@ -414,12 +437,14 @@ NATURAL = {'Lk Kapowsin'}                              # and one it classes a re
 RESERVOIRS = {'Franklin D Roosevelt Lk', 'Baker Lk', 'Lk Shannon', 'Rimrock Lk', 'Mayfield Lk', 'Bumping Lk',
               'Kachess Lk', 'Cle Elum Lk', 'Wynoochee Lk', 'Billy Clap Lk', 'Skookumchuck Lk', 'Sullivan Lk'}
 MIN_LAKE, MIN_LAKE_OUT = 1.5, 5.0                      # km2: the smallest lake kept in Washington, and elsewhere
+MIN_ARM = 0.15                                         # km2: the smallest arm of the sea kept, of those the land file covers
+UNNAMED_SALT = {'53027': 'Grays Hbr', '53049': 'Willapa Bay'}   # what an unnamed piece of salt water is part of, by county (else Puget Sound)
 
 
-def tidy(g, salt_near, part=0.05, hole=0.05):
+def tidy(g, salt_near, part=0.05, hole=0.05, inside=None):
     """an outline as the file keeps it: simplified to TOL (narrow water more gently: by a quarter of its mean width,
-    down to 30 m, or opposite banks would cross), no islands or bits under `hole`/`part` km2, nothing on salt water,
-    corners on the 10 m grid"""
+    down to 30 m, or opposite banks would cross), no islands or bits under `hole`/`part` km2, nothing on salt water
+    (`salt_near`) nor outside `inside`, corners on the 10 m grid"""
     kept = []
     for p in polys(g):
         if p.area >= part:
@@ -428,6 +453,8 @@ def tidy(g, salt_near, part=0.05, hole=0.05):
     g = unary_union(kept)
     if salt_near is not None and not salt_near.is_empty:
         g = g.difference(salt_near)
+    if inside is not None:
+        g = g.intersection(inside)
     g = shapely.set_precision(g, 0.01)
     return [orient(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= hole]), 1.0) for p in polys(g) if p.area >= part]
 
@@ -449,6 +476,47 @@ def label_point(ps):
     except Exception:
         q = big.representative_point()
     return [r2(q.x), r2(q.y)]
+
+
+# ───────────────────────────── 5. THE ARMS OF THE SEA (the river areas themselves are put together in main) ─────────────────────────────
+def sea_arms(salt, salty, salty_name, stree, shore):
+    """the arms of the sea under the land file's land (`shore`), 120 m wide or more, each under TIGER's name for it
+    ('Salish Sea' is TIGER's second name for the whole inland sea, laid over the others: not that one). One stretch
+    of water often goes by several names (Budd, Eld and Totten Inlets, Oakland Bay and the passages between are all
+    one water): it is cut along TIGER's own lines, a scrap under 0.05 km2 going to the neighbour it shares most shore
+    with, and the cuts are simplified together, so that neighbours keep the very same line between them."""
+    arms = salt.intersection(shore)
+    arms = arms.buffer(-0.06).buffer(0.06).intersection(arms)
+    named = collections.defaultdict(list)
+    for part in polys(arms):
+        if part.area < MIN_ARM:
+            continue
+        cut = collections.defaultdict(list)
+        for i in stree.query(part, predicate='intersects'):
+            if salty_name[i] != 'Salish Sea':
+                cut[salty_name[i]] += [q for q in polys(salty[i].intersection(part)) if q.area > 1e-5]
+        bits = [[nm, unary_union(qs)] for nm, qs in cut.items() if qs]
+        rest = part.difference(unary_union([b[1] for b in bits])) if bits else part     # water with no name but 'Salish Sea'
+        if rest.area > 1e-4:
+            bits.append(['Puget Sound', unary_union(polys(rest))])
+        bits.sort(key=lambda b: -b[1].area)
+        for b in [b for b in bits[1:] if b[1].area < 0.05]:
+            host = max((o for o in bits if o[1].area >= 0.05), key=lambda o: o[1].boundary.intersection(b[1].boundary).length, default=bits[0])
+            host[1] = host[1].union(b[1])
+            bits.remove(b)
+        if len(bits) > 1:
+            shapes = shapely.coverage_simplify([b[1] for b in bits], TOL)        # (a corner goes if it cuts off under TOL km squared)
+        else:
+            shapes = [unary_union(tidy(part, None, part=0.1))]
+        for (nm, _), g in zip(bits, shapes):
+            named[full_name(nm)].append(g)
+    out = []
+    for key, gs in named.items():
+        g = shapely.set_precision(unary_union(gs).intersection(shore), 0.01)
+        ps = [orient(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= 0.05]), 1.0) for p in polys(g) if p.area >= 0.03]
+        if ps:
+            out.append(dict(name=key, salt=True, poly=poly_json(ps)))
+    return out
 
 
 # ───────────────────────────── 4. CENTRELINES ─────────────────────────────
@@ -728,8 +796,10 @@ def main():
     ftree = STRtree([p['g'] for p in fresh])
     ltree = STRtree([L['g'] for L in lakes])
     salty = [p['g'] for p in P if p['body'][0] == 'salt']
+    salty_name = [p['name'] or UNNAMED_SALT.get(p['c'], 'Puget Sound') for p in P if p['body'][0] == 'salt']
     stree = STRtree(salty)
     states = read_states()
+    shore = states.buffer(-0.01)                                     # the land file's land, 10 m in from its edge
 
     def salt_by(g, d=0.3):
         """the salt water within d km of a shape"""
@@ -761,6 +831,7 @@ def main():
             rec['out'] = True
         rec['poly'] = poly_json(ps)
         out_lakes.append(rec)
+        L['kept'] = True
     us = states.buffer(2.0)
     for r, g in read_ne('ne_10m_lakes') + read_ne('ne_10m_lakes_north_america'):   # the big lakes of British Columbia: Natural Earth's
         g = g.intersection(RECT)
@@ -845,8 +916,9 @@ def main():
         if ONLY and DEBUG:
             np.save(os.path.join(DEBUG, 'path_' + rv['name'].replace(' ', '_') + '.npy'), np.column_stack((info['xy'], info['codes'])))
         ln = LineString(xy)
-        for i in ltree.query(ln, predicate='intersects'):            # unnamed water the line runs through is the river's
-            if not lakes[i]['tiger'] and ln.intersection(lakes[i]['g']).length >= 0.5:
+        for i in ltree.query(ln, predicate='intersects'):            # water the line runs through that is no lake of the
+            L = lakes[i]                                             # file (unnamed, or under 1.5 km2) is the river's own
+            if not L.get('kept') and L['tiger'] not in DRAINED and ln.intersection(L['g']).length >= 0.5:
                 used_bodies[rv['name']].add(i)
         cd = info['codes']
         jl = sum(d for _, _, d in info['jumps'])
@@ -879,13 +951,18 @@ def main():
             if par not in final:
                 continue
             c, pc = final[nm], final[par]
-            pl = LineString(pc)
+            pl, cl = LineString(pc), LineString(c)
+            s = pl.project(Point(raw[nm][-1]))                       # where on the parent the path ended
+            hits = [(cl.project(Point(g.coords[0])), g.coords[0]) for g in getattr(cl.intersection(pl), 'geoms', [cl.intersection(pl)]) if not g.is_empty]
+            hits = [h for h in hits if cl.length - h[0] < 2.0]
+            if hits and rv.get('end') != 'head':                     # simplifying made it cross the parent a little early: end it there
+                c = np.array([v for v in c if cl.project(Point(v)) < min(hits)[0] - 0.03])
+                s = pl.project(Point(min(hits)[1]))
             while len(c) > 2 and pl.distance(Point(c[-1])) < 0.05:   # drop the last corners if they already lie on the parent
                 c = c[:-1]
             if rv.get('end') == 'head':
                 q = pc[0]
             else:
-                s = pl.project(Point(raw[nm][-1]))
                 q = np.round(np.array(pl.interpolate(s).coords[0]), 2)
                 d = np.hypot(*(pc - q).T)
                 if d.min() < 0.03:
@@ -912,7 +989,7 @@ def main():
             parts.append(roosevelt)                                  # the lake is the river's too: no gap in the Columbia
         taken |= set(rv['names'])
         g = wide(unary_union(parts).intersection(RECT))
-        ps = tidy(g, no_salt(g), part=0.1) if not g.is_empty else []
+        ps = tidy(g, no_salt(g), part=0.1, inside=None if rv['name'] == 'Columbia River' else shore) if not g.is_empty else []
         if ps:
             areas.append(dict(name=rv['name'], poly=poly_json(ps)))
     others = collections.defaultdict(list)
@@ -922,10 +999,11 @@ def main():
     for key, gs in sorted(others.items()):
         g = wide(unary_union(gs).intersection(RECT))
         if true_km2(g) >= 3.0:
-            ps = tidy(g, no_salt(g), part=0.1)
+            ps = tidy(g, no_salt(g), part=0.1, inside=shore)
             if true_km2(unary_union(ps)) >= 3.0:
                 areas.append(dict(name=full_name(key), poly=poly_json(ps)))
-    areas.sort(key=lambda a: -sum(Polygon(p[0]).area for p in a['poly']))
+    areas += sea_arms(salt, salty, salty_name, stree, shore)
+    areas.sort(key=lambda a: (bool(a.get('salt')), -sum(Polygon(p[0]).area for p in a['poly'])))
 
     # ── seas ──
     seas = [dict(name=nm, c=[r2(v) for v in pt(la, lo)]) for nm, (la, lo), _ in SEAS]
@@ -934,8 +1012,8 @@ def main():
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(doc, f, separators=(',', ':'), ensure_ascii=False)
     npts = sum(len(r) for L in out_lakes + areas for p in L['poly'] for r in p) + sum(len(r['line']) for r in out_rivers)
-    say(f'wrote {OUT}: {os.path.getsize(OUT) / 1024:.0f} KB, {len(out_lakes)} lakes, {len(areas)} river areas, {len(out_rivers)} rivers, '
-        f'{len(seas)} seas, {npts} points')
+    say(f'wrote {OUT}: {os.path.getsize(OUT) / 1024:.0f} KB, {len(out_lakes)} lakes, {sum(not a.get("salt") for a in areas)} river areas and '
+        f'{sum(bool(a.get("salt")) for a in areas)} arms of the sea, {len(out_rivers)} rivers, {len(seas)} seas, {npts} points')
     checks(doc, P, salt, states, notes, lgeoms)
     if DEBUG:
         pictures(doc, salt, states)
@@ -951,6 +1029,28 @@ def shoelace(r):
 
 def doc_shape(polys_):
     return unary_union([Polygon(p[0], p[1:]) for p in polys_])
+
+
+def inner_length(g, res=0.1):
+    """how long a lake is along its middle (km): the longest of the shortest ways through it, on a 100 m grid"""
+    x0, z0, x1, z1 = g.bounds
+    nx, nz = int((x1 - x0) / res) + 2, int((z1 - z0) / res) + 2
+    m = features.rasterize([(g, 1)], out_shape=(nz, nx), transform=Affine(res, 0, x0, 0, res, z0), all_touched=True, dtype='uint8')
+    rows, cols = np.nonzero(m)
+    lin = rows.astype(np.int64) * nx + cols
+    ii, jj, ww = [], [], []
+    for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        ok = (cols + dc >= 0) & (cols + dc < nx) & (rows + dr < nz)
+        q = lin[ok] + dr * nx + dc
+        pos = np.minimum(np.searchsorted(lin, q), len(lin) - 1)
+        hit = lin[pos] == q
+        ii.append(np.nonzero(ok)[0][hit])
+        jj.append(pos[hit])
+        ww.append(np.full(int(hit.sum()), res * math.hypot(dr, dc)))
+    G = sparse.coo_matrix((np.concatenate(ww), (np.concatenate(ii), np.concatenate(jj))), shape=(len(lin), len(lin))).tocsr()
+    d = csgraph.dijkstra(G, directed=False, indices=0)
+    d = csgraph.dijkstra(G, directed=False, indices=int(np.argmax(np.where(np.isfinite(d), d, -1))))
+    return float(d[np.isfinite(d)].max())
 
 
 def checks(doc, P, salt, states, notes, lgeoms):
@@ -977,9 +1077,20 @@ def checks(doc, P, salt, states, notes, lgeoms):
     lines = {r['name']: np.array(r['line']) for r in doc['rivers']}
     ok('centrelines: simple (none crosses itself), on the map',
        all(LineString(c).is_simple and (c[:, 0] >= X0).all() and (c[:, 0] <= X1).all() and (c[:, 1] >= Z0).all() and (c[:, 1] <= Z1).all() for c in lines.values()))
-    fresh_out = unary_union([doc_shape(L['poly']) for L in doc['lakes'] + doc['riverAreas']])
+    # salt water two ways. By TIGER's own classes: no lake and no river area may touch it (the arms of the sea, marked
+    # salt, are it). By the land file, whose sea is whatever its land does not cover: nothing here may lie out on
+    # that sea but the Columbia, which keeps its estuary as far as the bar.
+    arms = [a for a in doc['riverAreas'] if a.get('salt')]
+    fresh_out = unary_union([doc_shape(L['poly']) for L in doc['lakes'] + doc['riverAreas'] if not L.get('salt')])
     over = fresh_out.intersection(salt).area
-    ok('no lake or river area overlaps salt water', over < 1e-9, f'({over:.6f} km2)')
+    ok("no lake or river area overlaps TIGER's salt water", over < 1e-9, f'({over:.6f} km2)')
+    at_sea = sum(doc_shape(L['poly']).difference(states).area for L in doc['lakes'] + doc['riverAreas']
+                 if L['name'] != 'Columbia River' and states.contains(Point(L.get('c') or L['poly'][0][0][0])))
+    col_sea = doc_shape([a for a in doc['riverAreas'] if a['name'] == 'Columbia River'][0]['poly']).difference(states).area
+    ok("nothing lies out on the land file's sea but the Columbia's estuary", at_sea < 1e-9, f"({at_sea:.6f} km2; the Columbia's estuary {col_sea:.0f} km2)")
+    arm_shape = unary_union([doc_shape(a['poly']) for a in arms])
+    ok("the arms of the sea are TIGER's salt water, under the land file's land", arm_shape.difference(salt.buffer(0.11)).area < 1e-6 and arm_shape.difference(states).area < 1e-9,
+       f'({len(arms)} names, {arm_shape.area:.0f} km2 of the {salt.intersection(states).area:.0f} km2 of salt water that land covers)')
     known = {r['name'] for r in doc['rivers']} | {L['name'] for L in doc['lakes']} | {s['name'] for s in doc['seas']}
     ok("every river's 'into' is a river, a lake or a sea of this file", all(r['into'] in known for r in doc['rivers']),
        str(sorted({r['into'] for r in doc['rivers']} - known)))
@@ -995,9 +1106,12 @@ def checks(doc, P, salt, states, notes, lgeoms):
                        ('Potholes Reservoir', 80, 120), ('Moses Lake', 24, 30), ('Ross Lake', 40, 50), ('Lake Ozette', 27, 32), ('Lake Crescent', 19, 22),
                        ('Riffe Lake', 40, 52), ('Lake Sammamish', 18, 21), ('Lake Whatcom', 19, 21)):
         ok(f'{nm} {lo}-{hi} km2', lo <= area.get(nm, 0) <= hi, f'({area.get(nm)})')
+    if not 80 <= area.get('Potholes Reservoir', 0) <= 120:
+        print('        (TIGER draws Potholes at a low pool with its dune islands: 61 km2, 66 with the islands filled in;'
+              ' Natural Earth has 62. The 113 km2 of the books is the full pool.)', flush=True)
     ch = doc_shape([L for L in doc['lakes'] if L['name'] == 'Lake Chelan'][0]['poly'])
-    far = max(math.hypot(a[0] - b[0], a[1] - b[1]) for a in ch.convex_hull.exterior.coords for b in ch.convex_hull.exterior.coords)
-    ok('Lake Chelan about 80 km long', 70 <= far <= 85, f'({far:.1f} km end to end)')
+    far = inner_length(ch)
+    ok('Lake Chelan about 80 km long', 75 <= far <= 87, f'({far:.1f} km along its middle)')
     # rivers
     def near(name, lat, lon, lim):
         d = LineString(lines[name]).distance(Point(*pt(lat, lon)))
@@ -1074,7 +1188,12 @@ def checks(doc, P, salt, states, notes, lgeoms):
         on = sorted({p['name'] for p in P if p['body'][0] == 'salt' and p['g'].contains(q)})
         if tig is not None:
             good = good and any(t in on for t in tig)
-        ok(f'{nm} label on salt water', good, f'(TIGER: {on}; {land_us.distance(q):.1f} km off the land)')
+        where = f'{land_us.distance(q):.1f} km off the land'
+        if states.contains(q):                                       # under the land file's land: then it must be on an arm written here
+            arm = [a['name'] for a in arms if doc_shape(a['poly']).contains(q)]
+            good = good and bool(arm)
+            where += f"; inside the land file's land, on the arm of the sea {arm}"
+        ok(f'{nm} label on salt water', good, f'(TIGER: {on}; {where})')
     npts = sum(len(r) for L in doc['lakes'] + doc['riverAreas'] for p in L['poly'] for r in p) + sum(len(r['line']) for r in doc['rivers'])
     ok('about 30,000 points at most', npts <= 33000, f'({npts})')
     say('all checks pass' if not bad else f'{len(bad)} CHECKS FAIL: ' + '; '.join(bad))
@@ -1087,7 +1206,8 @@ def pictures(doc, salt, states):
     land = states.difference(salt)
     land_ne = read_canada(states)
     lk = [(L['name'], doc_shape(L['poly'])) for L in doc['lakes']]
-    ra = [doc_shape(a['poly']) for a in doc['riverAreas']]
+    ra = [doc_shape(a['poly']) for a in doc['riverAreas'] if not a.get('salt')]
+    arms = [doc_shape(a['poly']) for a in doc['riverAreas'] if a.get('salt')]
     for fn, (x0, z0, x1, z1), s in (('water_all.png', (X0, Z0, X1, Z1), 2), ('water_basin.png', (50, -100, 200, 60), 6),
                                     ('water_sound.png', (-160, -160, 0, 40), 6)):
         im = Image.new('RGB', (int((x1 - x0) * s), int((z1 - z0) * s)), (28, 48, 84))
@@ -1102,6 +1222,8 @@ def pictures(doc, salt, states):
 
         fill(land_ne, (120, 120, 112), (28, 48, 84))
         fill(land, (140, 140, 132), (28, 48, 84))
+        for g in arms:
+            fill(g, (30, 150, 140), (140, 140, 132))
         for g in ra:
             fill(g, (70, 150, 235), (140, 140, 132))
         for nm, g in lk:

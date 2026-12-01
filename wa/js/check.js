@@ -6,6 +6,7 @@
 //
 // The checks of the land's heights against real places (Rainier, the passes, the Gorge) are made for the plain style,
 // which leaves the land as the guide has it; under any other style they are left out, and the answer says so.
+import { RGBAFormat, UnsignedByteType, LinearFilter, ClampToEdgeWrapping } from 'three';
 import { G, toMap, lift, unlift, xOf, zOf } from './proj.js';
 import { at } from './fields.js';
 import { KIND } from './water.js';
@@ -135,25 +136,30 @@ export function runChecks(app) {
         `within 0.15; a top of ${lo} to ${hi} within 5 km of the pass`);
     }
     { // the Gorge: along the Columbia's own line between the points nearest Bonneville and The Dalles
-      const from = spot(...GORGE.from), to = spot(...GORGE.to); let river = null, a = 0, b = 0, far = Infinity;
-      for (const r of water.rivers) { let pa = 0, pb = 0; r.pts.forEach((p, m) => { if (km(p, from) < km(r.pts[pa], from)) pa = m; if (km(p, to) < km(r.pts[pb], to)) pb = m; }); const d = km(r.pts[pa], from) + km(r.pts[pb], to); if (d < far) { far = d; river = r; a = Math.min(pa, pb); b = Math.max(pa, pb); } }
+      const from = spot(...GORGE.from), to = spot(...GORGE.to); let river = null, a = 0, b = 0, gap = Infinity;
+      for (const r of water.rivers) { let pa = 0, pb = 0; r.pts.forEach((p, m) => { if (km(p, from) < km(r.pts[pa], from)) pa = m; if (km(p, to) < km(r.pts[pb], to)) pb = m; }); const d = km(r.pts[pa], from) + km(r.pts[pb], to); if (d < gap) { gap = d; river = r; a = Math.min(pa, pb); b = Math.max(pa, pb); } }
       let north = 0, south = 0, north2 = 0, south2 = 0, count = 0, highest = 0;
       for (let p = a; river && p <= b; p += 4) {                           // (every km)
         const [x, z] = river.pts[p], yn = land.heightAt(x, z - GORGE.aside), ys = land.heightAt(x, z + GORGE.aside); count++;
         if (yn > GORGE.high) north++; if (ys > GORGE.high) south++; if (yn > GORGE.first) north2++; if (ys > GORGE.first) south2++;
         highest = Math.max(highest, river.level[p]);
       }
-      say('the Gorge is cut through the Cascades', river && far < 10 && north > count / 2 && south > count / 2 && highest < lift(GORGE.low),
+      say('the Gorge is cut through the Cascades', river && gap < 10 && north > count / 2 && south > count / 2 && highest < lift(GORGE.low),
         river ? `${river.name}, ${count} km: the river at ${fix(highest, 3)} at most; ground over ${GORGE.high} at ${north} points ${GORGE.aside} km north and ${south} south (over ${GORGE.first}: ${north2} and ${south2})` : 'no river there',
         `the river under ${fix(lift(GORGE.low), 3)}; ground over ${GORGE.high} at more than half the points on each side`); }
   }
 
   // ── the pictures, and the time it all took ──
-  { const size = (t) => `${t.image.width} x ${t.image.height}`, bytes = (t) => t.image.data.length === 4 * t.image.width * t.image.height;
-    const good = size(water.tex) === `${F.w} x ${F.h}` && size(land.texA) === `${G.w} x ${G.h}` && size(land.texB) === `${G.w} x ${G.h}` && [water.tex, land.texA, land.texB].every(bytes);
-    say('the pictures are the sizes the shader expects', good, `water ${size(water.tex)}, land ${size(land.texA)} and ${size(land.texB)}`, `water ${F.w} x ${F.h}, land ${G.w} x ${G.h} twice; four bytes a texel`); }
-  { const st = land.ms.style, built = water.ms.total + land.ms.total;
-    say('the build is quick', built <= 4000 && (!st || st.total <= 1500), `water ${water.ms.total} ms, land ${land.ms.total} ms${st ? `, the style ${st.total} ms` : ''}`, 'water and land together near a second or two; a style well under a second'); }
+  { // (the sizes the shader counts on, and the only kind of picture the weakest machines take at these sizes: bytes,
+    // read between texels, clamped at the edges, no smaller copies)
+    const size = (t) => `${t.image.width} x ${t.image.height}`, plain = (t) => t.image.data.length === 4 * t.image.width * t.image.height && t.format === RGBAFormat && t.type === UnsignedByteType
+      && t.magFilter === LinearFilter && t.minFilter === LinearFilter && !t.generateMipmaps && t.wrapS === ClampToEdgeWrapping && t.wrapT === ClampToEdgeWrapping;
+    const good = size(water.tex) === `${F.w} x ${F.h}` && size(land.texA) === `${G.w} x ${G.h}` && size(land.texB) === `${G.w} x ${G.h}` && [water.tex, land.texA, land.texB].every(plain);
+    say('the pictures are as the shader expects', good, `water ${size(water.tex)}, land ${size(land.texA)} and ${size(land.texB)}${[water.tex, land.texA, land.texB].every(plain) ? '; all plain bytes, clamped, no smaller copies' : '; NOT all plain bytes, clamped, without smaller copies'}`, `water ${F.w} x ${F.h}, land ${G.w} x ${G.h} twice; four bytes a texel`); }
+  { // (told, not judged: a slow machine is not a mistake in the map)
+    const most = (ms) => Object.entries(ms).filter(([k, v]) => k !== 'total' && typeof v === 'number').sort((a, b) => b[1] - a[1])[0], st = land.ms.style;
+    const told = (name, ms) => `${name} ${ms.total} ms (most of it ${most(ms)[0]}, ${most(ms)[1]})`;
+    say('how long the build took', true, `${told('the water', water.ms)}, ${told('the land', land.ms)}${st ? `, ${told('the style', st)}` : ''}`, 'water and land together a second or two; a style well under a second'); }
   return out;
 }
 

@@ -5,11 +5,13 @@
 // says km; shapes are in map km as the data files give them: a ring is [[x, z], ...] without its first point
 // repeated, a polygon is [outer, hole, ...], a line is [[x, z], ...].
 //
-//   clamp(v, lo, hi), lerp(a, b, t), smooth(lo, hi, v)   (smooth: 0 at lo, 1 at hi, eased at both ends)
+//   clamp(v, lo, hi), lerp(a, b, t), smooth(lo, hi, v), far(dx, dz)   (smooth: 0 at lo, 1 at hi, eased at both ends;
+//     far: the length of a step dx east and dz south)
 //   blur(src, w, h, r, passes = 2) -> Float32Array: every cell the mean of the cells within r of it (r may be a
 //     fraction), each way, `passes` times over: two passes are close to a Gaussian blur about r cells wide
-//   minFilter(src, w, h, r), maxFilter(src, w, h, r) -> Float32Array: the lowest, the highest value within r cells
-//     (a square 2r + 1 cells across)
+//   minFilter(src, w, h, r, round = 0), maxFilter(src, w, h, r, round = 0) -> Float32Array: the lowest, the highest
+//     value within r cells (a square 2r + 1 cells across), and then `round` cells further along the rows and columns
+//     only, which cuts the square's corners off: r 3 with round 2 is close to a circle of 5 cells
 //   distance(mask, w, h) -> { d, near }: for every cell how far the nearest cell with mask != 0 is, centre to
 //     centre (Float32Array, 0 on the marked cells themselves), and which cell that is (Int32Array of indices).
 //     With nothing marked d is Infinity and near -1. (mask: a Uint8Array for choice; another kind works, slower)
@@ -26,13 +28,13 @@
 //   stampPolygons(out, grid, polys, id) -> how many cells: writes id into every cell of `out` whose CENTRE is
 //     inside the polygons, so a cell is one polygon's or another's and never a blend of two ids
 //   resample(line, step) -> [[x, z], ...]: the line again in equal steps of about `step` km, both ends kept
-//   nearLines(grid, x, z, line, reach, coarse = 1) -> { d, at }: for every cell, how far (km) its centre is from the nearest of
-//     a set of lines and where along them that is. The lines are given as their points one after another (x, z:
-//     Float32Array, km; line: each point's line number, so the last point of one line is not joined to the first of
-//     the next), with a point at least every cell. at: the place as a point number with a fraction (12.25 is a
-//     quarter of the way from point 12 to point 13). Exact within `reach` km of a line; further off it is measured
-//     to the nearest point, not to the line between two, and that point is the nearest only to within a cell (or
-//     `coarse` cells: the far part is then worked out on a grid that much coarser, which is quicker)
+//   nearLines(grid, x, z, line, reach, coarse = 1) -> { d, at }: for every cell, how far (km) its centre is from the
+//     nearest of a set of lines and where along them that is. The lines are given as their points one after another
+//     (x, z: Float32Array, km; line: each point's line number, so the last point of one line is not joined to the
+//     first of the next), with a point at least every cell. at: the place as a point number with a fraction (12.25
+//     is a quarter of the way from point 12 to point 13). Exact within `reach` km of a line; further off it is
+//     measured to the nearest point, not to the line between two, and that point is the nearest only to within a
+//     cell (or `coarse` cells: the far part is then worked out on a grid that much coarser, which is quicker)
 //   coverLines(grid, lines, width) -> Float32Array: the share (0..1) of every cell under lines drawn `width` km thick
 //     with round ends (judged by how far the cell's centre is inside the line's edge: right to about a twentieth)
 //   at(field, grid, x, z) -> the field read at a place (km), blended from the four cells round it
@@ -45,6 +47,7 @@ import { X0, Z0 } from './proj.js';
 export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (lo, hi, v) => { const t = clamp((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
+export const far = (dx, dz) => Math.sqrt(dx * dx + dz * dz);          // (not Math.hypot: a square root comes out the same in every browser, to the last bit)
 
 // ── blur ──────────────────────────────────────────────────────────────────────
 // one box blur along the rows (or, with `down`, along the columns) by a running sum: each cell the mean of the
@@ -87,10 +90,24 @@ function runs(line, n, r, a, b) {
   for (let x = n - 1; x >= 0; x--) b[x] = x % span === span - 1 || x === n - 1 || line[x] > b[x + 1] ? line[x] : b[x + 1];
 }
 
-export function maxFilter(src, w, h, r) {
+export function maxFilter(src, w, h, r, round = 0) {
   r = Math.max(0, Math.round(r));
-  const out = new Float32Array(src), k = 2 * r, span = k + 1;
-  if (r === 0) return out;
+  let out = new Float32Array(src);
+  if (r > 0) square(out, w, h, r);
+  for (let step = 0, next = round > 0 ? new Float32Array(w * h) : null; step < round; step++) {    // one cell further, along the rows and columns
+    for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
+      let v = out[k];
+      if (i > 0 && out[k - 1] > v) v = out[k - 1]; if (i < w - 1 && out[k + 1] > v) v = out[k + 1];
+      if (j > 0 && out[k - w] > v) v = out[k - w]; if (j < h - 1 && out[k + w] > v) v = out[k + w];
+      next[k] = v;
+    }
+    const was = out; out = next; next = was;
+  }
+  return out;
+}
+// the highest within r cells each way, in place: along the rows, then down the columns
+function square(out, w, h, r) {
+  const k = 2 * r, span = k + 1;
   const line = new Float32Array(w + k).fill(-Infinity), a = new Float32Array(w + k), b = new Float32Array(w + k);
   for (let j = 0; j < h; j++) {                                        // along the rows
     const o = j * w;
@@ -111,14 +128,13 @@ export function maxFilter(src, w, h, r) {
     for (let i = 0; i < w; i++) { const v = out[from + i], was = B[o + w + i]; B[o + i] = fresh || v > was ? v : was; }
   }
   for (let y = r - 1; y >= 0; y--) if (y % span !== span - 1) for (let i = 0, o = y * w; i < w; i++) B[o + i] = B[o + w + i];
-  for (let j = 0; j < h; j++) for (let i = 0, o = j * w, far = (j + k) * w; i < w; i++) out[o + i] = B[o + i] > A[far + i] ? B[o + i] : A[far + i];
-  return out;
+  for (let j = 0; j < h; j++) for (let i = 0, o = j * w, end = (j + k) * w; i < w; i++) out[o + i] = B[o + i] > A[end + i] ? B[o + i] : A[end + i];
 }
 // (the lowest is the highest of everything turned upside down)
-export function minFilter(src, w, h, r) {
+export function minFilter(src, w, h, r, round = 0) {
   const flip = new Float32Array(src.length);
   for (let k = 0; k < flip.length; k++) flip[k] = -src[k];
-  const out = maxFilter(flip, w, h, r);
+  const out = maxFilter(flip, w, h, r, round);
   for (let k = 0; k < out.length; k++) out[k] = -out[k];
   return out;
 }
@@ -211,20 +227,22 @@ export function cones(field, w, h, slope) {
 // their area that lies east of it, as a change to a tally kept one row at a time, and a running sum along the row
 // then gives every cell east of the edge the whole of it. An edge going south adds and one going north takes away,
 // so between a ring's two sides the sum is 1 and outside it 0. Rings are turned the same way round first: an outer
-// ring adds, a hole takes away. (The tally has two spare cells a row for edges that lie along the east edge.)
+// ring adds, a hole takes away. (What an edge would hand to cells past the east edge is dropped: nothing reads it.)
 const SNAP = 0.004;                                                    // cover this near 0 or 1 is rounding left over from the sums: made exact
-function addEdge(tally, W, w, h, x0, y0, x1, y1, sign) {
+function addEdge(tally, w, h, x0, y0, x1, y1, sign) {
   if (y0 === y1) return;
   if (y0 > y1) { let t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; sign = -sign; }
   const slope = (x1 - x0) / (y1 - y0);
   let x = x0;
   if (y0 < 0) { x -= y0 * slope; y0 = 0; }
   for (let y = Math.floor(y0), end = Math.min(h, y1); y < end; y++) {
-    const dy = Math.min(y + 1, y1) - Math.max(y, y0), next = x + slope * dy, d = dy * sign, o = y * W;
+    const dy = Math.min(y + 1, y1) - Math.max(y, y0), next = x + slope * dy, d = dy * sign, o = y * w;
     const xa = clamp(Math.min(x, next), 0, w), xb = clamp(Math.max(x, next), 0, w), ia = Math.floor(xa), ib = Math.ceil(xb);
+    x = next;
+    if (ia >= w) continue;
     if (ib <= ia + 1) {                                                // the edge stays inside one cell in this row
       const mid = 0.5 * (xa + xb) - ia;
-      tally[o + ia] += d - d * mid; tally[o + ia + 1] += d * mid;
+      tally[o + ia] += d - d * mid; if (ia + 1 < w) tally[o + ia + 1] += d * mid;
     } else {                                                           // it crosses several: the first and last get triangles, those between a slice each
       const s = 1 / (xb - xa), fa = xa - ia, first = 0.5 * s * (1 - fa) * (1 - fa), fb = xb - ib + 1, last = 0.5 * s * fb * fb;
       tally[o + ia] += d * first;
@@ -235,24 +253,23 @@ function addEdge(tally, W, w, h, x0, y0, x1, y1, sign) {
         for (let i = ia + 2; i < ib - 1; i++) tally[o + i] += d * s;
         tally[o + ib - 1] += d * (1 - second - (ib - ia - 3) * s - last);
       }
-      tally[o + ib] += d * last;
+      if (ib < w) tally[o + ib] += d * last;
     }
-    x = next;
   }
 }
 
 export function coverPolygons(grid, polys) {
-  const { w, h, cell } = grid, W = w + 2, tally = new Float32Array(W * h), out = new Float32Array(w * h);
+  const { w, h, cell } = grid, out = new Float32Array(w * h);         // the tally first, then (summed along each row) the cover itself
   for (const poly of polys) for (let r = 0; r < poly.length; r++) {
     const ring = poly[r], n = ring.length;
     let area = 0;
     for (let a = 0, b = n - 1; a < n; b = a++) area += ring[b][0] * ring[a][1] - ring[a][0] * ring[b][1];
     const sign = (area < 0) === (r === 0) ? 1 : -1;                    // (a ring that goes round the other way would count backwards)
-    for (let a = 0, b = n - 1; a < n; b = a++) addEdge(tally, W, w, h, (ring[b][0] - X0) / cell, (ring[b][1] - Z0) / cell, (ring[a][0] - X0) / cell, (ring[a][1] - Z0) / cell, sign);
+    for (let a = 0, b = n - 1; a < n; b = a++) addEdge(out, w, h, (ring[b][0] - X0) / cell, (ring[b][1] - Z0) / cell, (ring[a][0] - X0) / cell, (ring[a][1] - Z0) / cell, sign);
   }
-  for (let j = 0; j < h; j++) {
+  for (let j = 0, k = 0; j < h; j++) {
     let sum = 0;
-    for (let i = 0, o = j * w, t = j * W; i < w; i++) { sum += tally[t + i]; out[o + i] = sum < SNAP ? 0 : sum > 1 - SNAP ? 1 : sum; }
+    for (let i = 0; i < w; i++, k++) { sum += out[k]; out[k] = sum < SNAP ? 0 : sum > 1 - SNAP ? 1 : sum; }
   }
   return out;
 }
@@ -290,7 +307,7 @@ export function stampPolygons(out, grid, polys, id) {
 
 // ── lines onto a grid ─────────────────────────────────────────────────────────
 export function resample(line, step) {
-  const last = line.length - 1, piece = (k) => Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]);
+  const last = line.length - 1, piece = (k) => far(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]);
   if (last < 1) return line.map((p) => [p[0], p[1]]);
   let len = 0;
   for (let k = 1; k <= last; k++) len += piece(k);

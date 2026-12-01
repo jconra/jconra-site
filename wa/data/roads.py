@@ -1,44 +1,47 @@
 # THE MAIN HIGHWAYS, each as clean single lines: makes roads.json beside this file.
 #
 # 44 roads of Washington: the three great interstates (rank 1: I-5, I-90, I-82), the other interstates, the US
-# highways and the North Cascades Highway (rank 2), and the state routes that tie the towns together (rank 3),
-# with two more that only pass near: I-84 down the Oregon side of the Gorge and US-95 up the Idaho side of the line.
-# Everything is in the map's own km (proj.py): [x, z] pairs, two decimals.
+# highways and the North Cascades Highway (rank 2), and the state routes that tie the towns together (rank 3); and two
+# roads that only pass near, for the margins of the map: I-84 down the Oregon side of the Gorge (rank 1) and US-95 up
+# the Idaho side of the line (rank 2). Everything is in the map's own km (proj.py): [x, z] pairs, two decimals.
 #
 # A road is drawn ONCE:
 #   - one line where the source draws a divided highway as two carriageways (we keep one of the two, a few metres
-#     off the true middle, and never both);
+#     off the true middle and at most 0.4 km off it where the carriageways part company in the mountains; never both);
 #   - where two roads run together (US-12 on I-5, US-97 on I-82 and I-90, US-2 with US-395 through Spokane ...) only
 #     the higher road has the stretch and the other road's line breaks there. Higher means: the lower rank number,
 #     then interstate over US over state, then the lower road number. A shared stretch under half a km in the
-#     middle of a road (a jog of a block or two through a town) is left alone: it is a crossing, not a break;
+#     middle of a road (a jog of a block through a town) is left to both: it is a crossing, not a break;
 #   - a ferry crossing is not road: SR-20, SR-21, SR-104 and SR-525 each stop at the landing and start again.
 # A line that ends at another road ends exactly on a point of that road's line.
 #
 # In roads.json a road is { ref, kind ('interstate' | 'us' | 'state'), rank (1 | 2 | 3), name (three roads only),
-# len (km of its own lines inside Washington: what another road carries is not counted), lines (inside Washington:
-# as few pieces as can be, each a run of points in order along the road) and, for a road that carries on outside
-# the state, beyond (the same route on to the edge of the map's rectangle, each piece starting at its Washington
-# end) }. Even-numbered roads run west to east and odd ones south to north, lines and the points in them.
-# No two neighbouring points are more than 4 km apart. The roads come sorted by rank, then by ref (I, SR, US; by number).
+# len (true km on the ground of its own lines inside Washington, measured along TIGER's points before the lines were
+# thinned: what another road carries is not counted), lines (inside Washington: as few pieces as can be, each a run
+# of points in order along the road) and, for a road that carries on outside the state, beyond (the same route on to
+# the edge of the map's rectangle: each piece starts at its Washington end, and the piece nearest Washington comes
+# first) }. Even-numbered roads run west to east and odd ones south to north, both the lines and the points in them.
+# No two neighbouring points are more than 4 km apart. The roads come sorted by rank, then by ref (I before SR before
+# US, then by number).
 #
 # Sources, both public domain:
 #   U.S. Census Bureau, TIGER/Line 2023, primary and secondary roads of Washington: true to within metres, and all
 #     that is used inside the state.
 #     https://www2.census.gov/geo/tiger/TIGER2023/PRISECROADS/tl_2023_53_prisecroads.zip
-#   Natural Earth, 1:10m roads, the North America supplement, version 4.1.0 (2018): one line a road already, a few
-#     tens of metres off TIGER where the two can be compared. Used only for "beyond" (Oregon, Idaho, B.C.).
+#   Natural Earth, 1:10m roads, the North America supplement, version 4.1.0 (2018): one line a road already, and
+#     within a few tens of metres of TIGER nearly everywhere the two can be compared (it is older: where a road has
+#     been rebuilt it has the old one). Used only for "beyond" (Oregon, Idaho, B.C.).
 #     https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_roads_north_america.zip
-#   (U.S. Census Bureau, cartographic boundary file 2023, states, 1:500,000, only to check that no road leaves
-#     Washington's land except on a bridge and to draw the check pictures.
+#   (U.S. Census Bureau, cartographic boundary file 2023, states, 1:500,000: only to check that no road leaves
+#     Washington's land except on a bridge, and to draw the check pictures.
 #     https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip)
 #
 # What TIGER gives, and what has to be done about it. The file is 3,004 named chains of points. A stretch of road is
 # there once for EACH name it goes by ('I- 90', 'US Hwy 97', 'State Rte 2' for US-2, 'Sunset Hwy'), with the very
 # same points every time; a divided highway is there as two chains, one a carriageway; a chain ends where its road
 # changes name, and often a few metres short of the next (the little links at junctions are classed lower and left
-# out); and here and there a stretch is missing under its number altogether (SR-14 for 61 km between White Salmon
-# and Maryhill is only 'Lewis and Clark Hwy'; SR-26 comes and goes west of Colfax; the Hood Canal Bridge is only
+# out); and here and there a stretch is not under its number at all (SR-14 for 61 km between White Salmon and
+# Maryhill is only 'Lewis and Clark Hwy', SR-26 comes and goes west of Colfax, the Hood Canal Bridge is only
 # 'Hood Canal Floating Brg').
 #
 # How:
@@ -47,19 +50,23 @@
 #   2  a road's NETWORK is every segment named with its number, then mended: a loose end within 0.4 km of another
 #      piece of the same road is joined to it straight (a JUMP), and a loose end with a way through TIGER's other
 #      roads to another piece, hardly longer than the crow flies, gets that way (a BRIDGE: this is how SR-14 gets
-#      the Lewis and Clark Highway). Scraps under 3 km joined to nothing are mislabelled and dropped
+#      the Lewis and Clark Highway). Scraps under 3 km joined to nothing are mislabelled and dropped. Three things
+#      are told to it by hand (EXTRA, MEND and LAST below)
 #   3  SHARED stretches go: a road loses every segment that a higher road's network also has (both carriageways)
 #   4  each connected piece left becomes ONE LINE: its two far ends are found (measuring as if strands within 0.6 km
-#      of each other were one road, so that the two carriageways count as one), and the line is the shortest way
-#      between them along the segments. The other carriageway, stubs and spurs are simply not on it. A piece that
-#      runs beside a line already kept (a second carriageway joined to nothing) is dropped
+#      of each other were one road, so that two carriageways count as one however TIGER joins them), and the line is
+#      the shortest way between them along the segments. The other carriageway, stubs and spurs are simply not on
+#      it. A piece that runs beside a line already kept (a second carriageway joined to nothing) is dropped
 #   5  each line is thinned (0.15 km), rounded to the 10 m the file keeps, and given a point at least every 4 km
 #   6  BEYOND is Natural Earth's line for the same number, cut to the rectangle and started on our Washington end
-#   7  line ends within 0.4 km of another road are tied onto it; then everything is checked (the last part), and
-#      the script stops rather than write a wrong file
+#   7  a line's end within 0.5 km of another road is TIED onto it: carried straight across if it stops short; cut
+#      back if it had crossed the other road already or ran on beside it (the long merging lanes of a junction)
+#   8  everything is checked (the last part), and the script stops rather than write a wrong file
 #
-# Left out because TIGER has no clean line for them: nothing on the list. Not on the list and not here: spurs,
-# business loops and alternates (SR-20 Spur to Anacortes, US-97 Alt, SR-105's leg to Westport).
+# Left out because it could not be made cleanly: none of the roads asked for. US-101 beyond has a 4 km hole south of
+# its junction with US-26 in Oregon, where Natural Earth has no line. Not asked for and not here: spurs, business
+# loops and alternates (SR-20 Spur to Anacortes, US-97 Alt, SR-105's leg to Westport), and the last 6 km into Neah
+# Bay past the end of SR-112, which TIGER has not got as a main road.
 #
 # Run:  cd wa/data && PYTHONDONTWRITEBYTECODE=1 python3 roads.py      (needs numpy, scipy, shapely 2 and pyshp;
 #       WA_CACHE says where downloads are kept; WA_DEBUG, if set, is a folder that gets check pictures)
@@ -77,9 +84,10 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, MultiLineString, Point, box, shape
+from shapely.ops import substring
 
 from fetch import fetch, unzip
-from proj import X0, X1, Z0, Z1, r2, to_lonlat, to_map
+from proj import LAT0, X0, X1, Z0, Z1, r2, to_lonlat, to_map
 
 TIGER = 'https://www2.census.gov/geo/tiger/TIGER2023/PRISECROADS/tl_2023_53_prisecroads.zip'
 EARTH = 'https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_roads_north_america.zip'
@@ -103,7 +111,7 @@ SHORT = 1.0       # km: a line shorter than this is a leftover at a junction and
 SNAP = 0.5        # km: a line's end this near another road's line is tied onto it
 APART, ALONG = 0.2, 2.0   # km: no two lines may run within APART of each other for more than ALONG
 
-# ref: (rank, well-known name). The kind is the ref's first letters.
+# ref: (rank, well-known name). The kind is in the ref's letters.
 ROADS = {'I-5': (1, None), 'I-82': (1, None), 'I-84': (1, None), 'I-90': (1, None),
          'I-182': (2, None), 'I-205': (2, None), 'I-405': (2, None), 'SR-20': (2, 'North Cascades Highway'),
          'US-2': (2, None), 'US-12': (2, None), 'US-95': (2, None), 'US-97': (2, None), 'US-101': (2, None),
@@ -131,13 +139,14 @@ def by_ref(ref):                                        # the file's order: rank
 INSIDE = sorted((r for r in ROADS if r not in OUTSIDE), key=order)
 REF = {number(r): r for r in INSIDE}                    # Washington numbers each road once: 'State Rte 2' IS US-2
 
-# TIGER chains that are part of a road but never carry its number: ref -> {LINEARID: the name TIGER gives it}
+# TOLD BY HAND, three things that TIGER's names cannot tell:
+# chains that are part of a road but never carry its number: ref -> {TIGER's LINEARID: the name it has there}
 EXTRA = {'SR-25': {'1106088117275': 'Little Sheep Creek Rd'},       # its last 11.8 km, Northport to the border
          'US-2': {'110542836956': 'State Rte 41'}}                  # 0.7 km down the state line itself in Newport
-# stretches TIGER leaves out altogether, joined straight: ref -> [(lat, lon of one loose end, lat, lon of the other)]
+# a stretch TIGER leaves out altogether, joined straight: ref -> [(lat, lon of one loose end, lat, lon of the other)]
 MEND = {'US-395': [(46.2713, -119.0891, 46.2777, -119.0909)]}       # 0.7 km in Pasco, north of I-182
 # an end that has to be said: in Newport US-2 goes north, a block east and back south down the state line, all within
-# 0.4 km, and the search for a line's far ends (step 4) takes that for the two sides of one road
+# 0.4 km, and the search for a line's far ends (step 4) would take that for the two sides of one road
 LAST = {'US-2': (48.1778, -117.0396)}
 
 # BEYOND: Natural Earth's records ("uident") that carry each road on outside Washington, chain by chain. A stretch
@@ -175,11 +184,13 @@ ENDS = [('I-5', 'the Columbia at Vancouver', 45.618, -122.675), ('I-5', 'the bor
         ('US-2', 'I-5 at Everett', 47.98, -122.187), ('US-2', 'the Idaho line at Newport', 48.18, -117.04),
         ('US-97', 'the border at Oroville', 49.0, -119.46), ('SR-14', 'I-5 at Vancouver', 45.623, -122.672),
         ('SR-14', 'I-82 at Plymouth', 45.9455, -119.335)]
-# the bridges over salt water and the Columbia's mouth, where a road may be more than 0.3 km from land: (ref, name,
-# lat, lon of its middle, km either side that it reaches)
+# the bridges over salt water and the Columbia's mouth, the only places a road may be more than 0.3 km off the
+# land: (ref, name, lat, lon of its middle, km either side that it reaches)
 BRIDGES = [('SR-16', 'the Tacoma Narrows Bridge', 47.2690, -122.5517, 1.0),
            ('SR-104', 'the Hood Canal Bridge', 47.8600, -122.6250, 1.4),
            ('US-101', 'the Astoria-Megler Bridge', 46.2390, -123.8720, 0.8)]
+
+notes = collections.defaultdict(list)                   # road -> what was done to it that is worth saying
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -196,21 +207,24 @@ def seg(a, b):
     return (a, b) if a < b else (b, a)
 
 
-vertex, named, tiger_ids = {}, collections.defaultdict(set), {}     # (lon, lat) -> number; road -> its segments
-every = set()                                                       # every segment of every primary or secondary road
+vertex = {}                                             # (lon, lat) -> the vertex's number
+names_of = collections.defaultdict(set)                 # segment -> the names it goes by
+named = collections.defaultdict(set)                    # road -> its segments
+found = {}
 for sr in shapefile.Reader(str(unzip(fetch(TIGER)) / 'tl_2023_53_prisecroads.shp')).iterShapeRecords():
     name, lid = sr.record['FULLNAME'], sr.record['LINEARID']
-    tiger_ids[lid] = name
     chain = [vertex.setdefault(tuple(p), len(vertex)) for p in sr.shape.points]
     segs = {seg(a, b) for a, b in zip(chain, chain[1:]) if a != b}
-    every |= segs
+    for s in segs:
+        names_of[s].add(name)
     for ref in set(refs_of(name)) | {r for r, ids in EXTRA.items() if lid in ids}:
         named[ref] |= segs
+    found[lid] = name
 for ref, ids in EXTRA.items():
-    assert all(tiger_ids.get(i) == nm for i, nm in ids.items()), f'{ref}: an extra chain is not what it was'
-LL = np.array(list(vertex))                                         # the vertices in degrees, and laid flat (km)
+    assert all(found.get(i) == nm for i, nm in ids.items()), f'{ref}: an extra chain is not what it was'
+LL = np.array(list(vertex))                             # the vertices in degrees, and laid flat (km)
 XZ = np.column_stack(to_map(LL[:, 0], LL[:, 1]))
-every = np.array(sorted(every))
+every = np.array(sorted(names_of))                      # every segment of every primary or secondary road
 every_km = np.hypot(*(XZ[every[:, 0]] - XZ[every[:, 1]]).T)
 index_of = {tuple(s): i for i, s in enumerate(every.tolist())}
 assert every_km.max() < 5, 'a TIGER segment is over 5 km: the check on jumps between neighbours would mean nothing'
@@ -225,7 +239,8 @@ def where(v):
 
 
 def pieces(segs):
-    """a set of segments as its connected pieces (lists of segments), and how many segments meet at each vertex"""
+    """a set of segments as its connected pieces (lists of segments); which piece each vertex is in; and how many
+    segments meet at each vertex"""
     nb = collections.defaultdict(list)
     for a, b in segs:
         nb[a].append(b)
@@ -280,17 +295,19 @@ def network(ref):
         a, b = (min(loose, key=lambda v: math.dist(XZ[v], to_map(lon, lat))) for lat, lon in ((la, lo), (lb, lob)))
         assert math.dist(XZ[a], to_map(lo, la)) < 0.05 and math.dist(XZ[b], to_map(lob, lb)) < 0.05 and of[a] != of[b]
         net[seg(a, b)] = km((a, b))
-        notes.append(f'{ref}: mended {km((a, b)):.2f} km that TIGER leaves out, at {where(a)}')
+        notes[ref].append(f'mended {km((a, b)):.2f} km that TIGER leaves out at {where(a)}')
     verts = np.array(sorted(of))
     piece = np.array([of[v] for v in verts])
     tree = cKDTree(XZ[verts])
+    jumps = []
     for d in loose:                                     # JUMPS: straight to the nearest vertex of another piece
         near = [int(verts[i]) for i in tree.query_ball_point(XZ[d], JUMP) if piece[i] != of[d]]
         if near:
             t = min(near, key=lambda v: km((d, v)))
             net[seg(d, t)] = km((d, t))
-            if km((d, t)) > 0.05:
-                notes.append(f'{ref}: jumped {km((d, t)):.2f} km at {where(d)}')
+            jumps.append(km((d, t)))
+    if jumps and max(jumps) > 0.05:
+        notes[ref].append(f'{len(jumps)} jumps, the longest {max(jumps):.2f} km')
     _, of, _ = pieces(net)                              # BRIDGES: only between pieces the jumps have not joined
     piece = np.array([of[v] for v in verts])
     rest = np.ones(len(every), bool)                    # the way goes along TIGER's OTHER roads (and the welds)
@@ -299,6 +316,7 @@ def network(ref):
     b = np.r_[every[rest, 1], [w[1] for w in welds]]
     w = np.r_[every_km[rest], [w[2] for w in welds]]
     others = csr_matrix((np.r_[w, w], (np.r_[a, b], np.r_[b, a])), shape=(len(XZ), len(XZ)))
+    bridges, under = [], collections.Counter()
     for d in loose:
         way, back = dijkstra(others, indices=d, limit=BRIDGE, return_predecessors=True)
         crow = np.hypot(*(XZ[verts] - XZ[d]).T)
@@ -311,29 +329,23 @@ def network(ref):
             path.append(int(back[path[-1]]))
         new = [seg(u, v) for u, v in zip(path, path[1:]) if seg(u, v) not in net]
         if new:
-            under = collections.Counter()
+            bridges.append(sum(km(s) for s in new))
             for s in new:
-                for nm in seg_names.get(s, ['(a weld)']):
+                for nm in names_of.get(s, ['(a short link)']):
                     under[nm] += km(s)
-            notes.append(f'{ref}: bridged {way[t]:.2f} km (crow {math.dist(XZ[d], XZ[t]):.2f}) from {where(d)} along '
-                         + ', '.join(f'{nm} {l:.1f}' for nm, l in under.most_common(3)))
         net.update({s: km(s) for s in new})
+    if bridges:
+        notes[ref].append(f'{len(bridges)} bridges, {sum(bridges):.1f} km in all, the longest {max(bridges):.1f}, '
+                          'along ' + ', '.join(nm for nm, _ in under.most_common(3)))
     whole, _, _ = pieces(net)
     for p in whole:
         if sum(net[s] for s in p) < STRAY:
-            notes.append(f'{ref}: dropped a scrap of {sum(net[s] for s in p):.2f} km at {where(p[0][0])}')
+            notes[ref].append(f'a scrap of {sum(net[s] for s in p):.2f} km dropped at {where(p[0][0])}')
             for s in p:
                 del net[s]
     return net
 
 
-seg_names = collections.defaultdict(set)                # only for the notes: the names a segment goes by
-for sr in shapefile.Reader(str(unzip(fetch(TIGER)) / 'tl_2023_53_prisecroads.shp')).iterShapeRecords():
-    chain = [vertex[tuple(p)] for p in sr.shape.points]
-    for a, b in zip(chain, chain[1:]):
-        if a != b:
-            seg_names[seg(a, b)].add(sr.record['FULLNAME'])
-notes = []
 nets = {ref: network(ref) for ref in INSIDE}
 
 
@@ -353,15 +365,14 @@ def one_line(segs, net, last=None):
     # the two carriageways of a divided road are then one road, however they are (or are not) joined in TIGER
     pairs = cKDTree(XZ[verts]).query_pairs(SIDE, output_type='ndarray')
     link = np.hypot(*(XZ[verts][pairs[:, 0]] - XZ[verts][pairs[:, 1]]).T)
-    far = np.maximum(a, b) * n + np.minimum(a, b)       # the real segments too long to be among the pairs
-    add = ~np.isin(far, pairs[:, 1] * n + pairs[:, 0])
-    ta, tb, tw = np.r_[pairs[:, 0], a[add]], np.r_[pairs[:, 1], b[add]], np.r_[link, w[add]]
+    long_ = ~np.isin(np.maximum(a, b) * n + np.minimum(a, b), pairs[:, 1] * n + pairs[:, 0])   # segments over SIDE
+    ta, tb, tw = np.r_[pairs[:, 0], a[long_]], np.r_[pairs[:, 1], b[long_]], np.r_[link, w[long_]]
     thick = csr_matrix((np.r_[tw, tw], (np.r_[ta, tb], np.r_[tb, ta])), shape=(n, n))
     one = int(np.argmax(dijkstra(thick, indices=0)))    # as far as can be from anywhere is one end ...
-    if last is not None and math.dist(XZ[verts][np.argmin(np.hypot(*(XZ[verts] - last).T))], last) < 0.05:
+    if last is not None and np.hypot(*(XZ[verts] - last).T).min() < 0.05:
         one = int(np.argmin(np.hypot(*(XZ[verts] - last).T)))       # (... unless it has been said)
     two = int(np.argmax(dijkstra(thick, indices=one)))  # ... and as far as can be from that is the other
-    way, back = dijkstra(real, indices=one, return_predecessors=True)
+    _, back = dijkstra(real, indices=one, return_predecessors=True)
     path = [two]
     while path[-1] != one:
         path.append(int(back[path[-1]]))
@@ -377,24 +388,26 @@ for ref in INSIDE:
     for run in pieces(shared)[0]:                       # a short shared stretch the road goes on from at both ends
         if sum(net[s] for s in run) < CROSSING and len({v for s in run for v in s} & touched) >= 2:
             own |= set(run)
-            notes.append(f'{ref}: keeps {sum(net[s] for s in run):.2f} km shared at {where(run[0][0])} (a crossing)')
+            notes[ref].append(f'keeps {sum(net[s] for s in run):.2f} km it shares at {where(run[0][0])} (a crossing)')
     valid |= set(net)
     raw[ref], kept = [], []
     for p in sorted(pieces(own)[0], key=lambda p: -sum(net[s] for s in p)):
         path = one_line(p, net, np.array(to_map(*LAST[ref][::-1])) if ref in LAST else None)
         line = LineString(XZ[path])
         if line.length < SHORT:
+            if line.length >= 0.3:
+                notes[ref].append(f'a leftover of {line.length:.2f} km dropped at {where(path[0])}')
             continue
         beside = line.intersection(shapely.union_all(kept).buffer(SIDE)).length if kept else 0.0
         if beside > 0.6 * line.length:                  # the other carriageway, joined to nothing
-            notes.append(f'{ref}: dropped {line.length:.1f} km at {where(path[0])}, the other side of a kept line')
+            notes[ref].append(f'{line.length:.1f} km dropped at {where(path[0])}, the other side of a kept line')
             continue
         assert beside < ALONG, f'{ref}: a piece runs {beside:.1f} km beside another of its own'
-        stray = shapely.union_all([LineString(XZ[list(s)]) for s in p]).difference(line.buffer(1.0))
-        for g in shapely.get_parts(shapely.line_merge(stray)):   # a branch well away from the line: say so
+        aside = shapely.union_all([LineString(XZ[list(s)]) for s in p]).difference(line.buffer(1.0))
+        for g in shapely.get_parts(shapely.line_merge(aside)):      # a branch well away from the line: say so
             if g.length > 2:
-                notes.append(f'{ref}: left a branch of {g.length:.1f} km at '
-                             + '%.4f,%.4f' % to_lonlat(*g.coords[0])[::-1])
+                notes[ref].append(f'a branch of {g.length:.1f} km left at '
+                                  + '%.4f,%.4f' % to_lonlat(*g.coords[0])[::-1])
         assert max(km(s) for s in zip(path, path[1:])) < 5, f'{ref}: a jump over 5 km in a line'
         raw[ref].append(path)
         kept.append(line)
@@ -429,10 +442,11 @@ def length(pts):
     return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
 
 
-lines = {ref: [] for ref in ROADS}
+lines, true = {ref: [] for ref in ROADS}, {ref: [] for ref in ROADS}    # true: each line's TIGER points, unthinned
 for ref in INSIDE:
-    lines[ref] = [forwards(ref, tidy(XZ[path])) for path in raw[ref]]
-    lines[ref].sort(key=(lambda l: l[0][0]) if number(ref) % 2 == 0 else (lambda l: -l[0][1]))
+    made = sorted(((forwards(ref, tidy(XZ[path])), LineString(XZ[path])) for path in raw[ref]),
+                  key=(lambda m: m[0][0][0]) if number(ref) % 2 == 0 else (lambda m: -m[0][0][1]))
+    lines[ref], true[ref] = [m[0] for m in made], [m[1] for m in made]
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -454,9 +468,11 @@ for k, rec in enumerate(reader.iterRecords()):
                                  if j - i > 1]
 assert set(earth) == set(want), 'Natural Earth has lost a record'
 frame = box(X0, Z0, X1, Z1)
-state = {sr.record['STUSPS']: shapely.transform(shape(sr.shape.__geo_interface__), lambda c: np.column_stack(
-    to_map(c[:, 0], c[:, 1]))) for sr in shapefile.Reader(str(unzip(fetch(STATES)) / 'cb_2023_us_state_500k.shp')
-                                                          ).iterShapeRecords() if sr.record['STUSPS'] in ('WA', 'OR', 'ID')}
+state = {}                                              # Washington, Oregon and Idaho, laid flat
+for sr in shapefile.Reader(str(unzip(fetch(STATES)) / 'cb_2023_us_state_500k.shp')).iterShapeRecords():
+    if sr.record['STUSPS'] in ('WA', 'OR', 'ID'):
+        state[sr.record['STUSPS']] = shapely.transform(shape(sr.shape.__geo_interface__),
+                                                       lambda c: np.column_stack(to_map(c[:, 0], c[:, 1])))
 land = state['WA']
 
 
@@ -480,6 +496,7 @@ def stitch(parts):
 beyond = {ref: [] for ref in ROADS}
 for ref, chains in BEYOND.items():
     home = [p for l in lines[ref] for p in (l[0], l[-1])]           # the ends of our own lines in Washington
+    made = []
     for chain in chains:
         for g in shapely.get_parts(stitch([g for u in chain for g in earth[u]]).intersection(frame)):
             if g.length < 0.2:                          # a crumb where the road only touches the frame
@@ -490,9 +507,8 @@ for ref, chains in BEYOND.items():
                 pts, near = pts[::-1], near[::-1]
             if home and near[0] < 0.3:                  # ... exactly on the end of our own line
                 pts[0] = min(home, key=lambda h: math.dist(h, pts[0]))
-            out = tidy(pts)
-            beyond[ref].append([(min(max(x, X0), X1), min(max(z, Z0), Z1)) for x, z in out])
-    beyond[ref].sort(key=lambda l: -length(l))
+            made.append((near[0], [(min(max(x, X0), X1), min(max(z, Z0), Z1)) for x, z in tidy(pts)]))
+    beyond[ref] = [l for _, l in sorted(made, key=lambda m: (round(m[0], 1), -length(m[1])))]   # nearest home first
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -503,11 +519,11 @@ def everything(but=None):
 
 
 def put_on(target, q):
-    """the point of `target` (a list of points) nearest q, as a point OF it (put in if none was within 20 m)"""
+    """the point of `target` (a list of points) nearest q, as a point OF it (put in if none was within 30 m)"""
     g = LineString(target)
     p = g.interpolate(g.project(Point(q)))
     near = min(target, key=lambda v: math.dist(v, (p.x, p.y)))
-    if math.dist(near, (p.x, p.y)) <= 0.02:
+    if math.dist(near, (p.x, p.y)) <= 0.03:
         return near
     p = (r2(p.x), r2(p.y))
     k = min(range(len(target) - 1), key=lambda i: LineString(target[i:i + 2]).distance(Point(p)))
@@ -524,9 +540,9 @@ def tie(ref, l, end):
     if d > SNAP:
         return False
     other = LineString(t)
-    for b in (t[0], t[-1]):                             # the other road ENDS here, on this one's side: it is the
+    for b in (t[0], t[-1]):                             # the other road ENDS here, at the side of this one: it is
         if math.dist(b, run[-1]) > 0.03 and math.dist(b, run[-1]) - d < 1e-6 and \
-                LineString(run).distance(Point(b)) < math.dist(b, run[-1]) - 0.02:       # other that will be tied
+                LineString(run).distance(Point(b)) < math.dist(b, run[-1]) - 0.02:       # the other that gets tied
             return False
     k = len(run) - 1                                    # the TAIL: back from the end for as long as the line keeps
     while k > 1 and other.distance(Point(run[k - 1])) <= 1.5 * SNAP and length(run[k - 1:]) < 3:    # near the other
@@ -548,8 +564,8 @@ def tie(ref, l, end):
     if len(keep) < 2 or keep == run:
         return False
     if length(run) - length(keep) > 0.3:
-        notes.append(f'{ref}: {length(run) - length(keep):.2f} km beside another road cut off its end at '
-                     + '%.4f,%.4f' % to_lonlat(*run[-1])[::-1])
+        notes[ref].append(f'{length(run) - length(keep):.2f} km beside another road cut off its end at '
+                          + '%.4f,%.4f' % to_lonlat(*run[-1])[::-1])
     l[:] = keep[::-1] if end == 0 else keep
     return True
 
@@ -560,13 +576,31 @@ tied = sum(tie(ref, l, end) for ref in sorted(ROADS, key=order) for l in lines[r
 # ---------------------------------------------------------------------------------------------------------------
 # the file
 # ---------------------------------------------------------------------------------------------------------------
-roads = []
+def ground(points):
+    """true length (km on the ground) of a run of (x, z): the map is true to scale only at its middle latitude, and
+    draws each step's east-west part cos(47.27) / cos(latitude) times too long (3% too long at the 49th parallel,
+    3% too short at the Columbia)"""
+    xz = np.asarray(points, float)
+    lat = np.radians(to_lonlat(0, (xz[1:, 1] + xz[:-1, 1]) / 2)[1])
+    return float(np.hypot(np.diff(xz[:, 0]) * np.cos(lat) / math.cos(math.radians(LAT0)), np.diff(xz[:, 1])).sum())
+
+
+def true_km(pts, source):
+    """how long a line really is: along its unthinned TIGER points between its two ends (and out to an end tied on)"""
+    a, b = sorted(source.project(Point(p)) for p in (pts[0], pts[-1]))
+    along = substring(source, a, b)
+    ends = [(p, source.interpolate(source.project(Point(p))).coords[0]) for p in (pts[0], pts[-1])]
+    return ground(along.coords) + sum(ground(e) for e in ends)
+
+
+roads, kms = [], {}                                     # kms: the true length of every line, Washington's and beyond
 for ref in sorted(ROADS, key=by_ref):
     rank, name = ROADS[ref]
     road = {'ref': ref, 'kind': KIND[ref.split('-')[0]], 'rank': rank}
     if name:
         road['name'] = name
-    road['len'] = round(sum(length(l) for l in lines[ref]), 1)
+    kms[ref] = [true_km(l, t) for l, t in zip(lines[ref], true[ref])], [ground(l) for l in beyond[ref]]
+    road['len'] = round(sum(kms[ref][0]), 1)
     road['lines'] = [[list(p) for p in l] for l in lines[ref]]
     if beyond[ref]:
         road['beyond'] = [[list(p) for p in l] for l in beyond[ref]]
@@ -574,7 +608,7 @@ for ref in sorted(ROADS, key=by_ref):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# checks: the script stops here rather than write a wrong file
+# 8  checks: the script stops here rather than write a wrong file
 # ---------------------------------------------------------------------------------------------------------------
 def here(lat, lon):
     return Point(to_map(lon, lat))
@@ -582,15 +616,22 @@ def here(lat, lon):
 
 shapes = {ref: MultiLineString(lines[ref]) for ref in INSIDE}
 report = []
+assert [r['ref'] for r in roads] == sorted(ROADS, key=by_ref) and len(roads) == 46
 for road in roads:                                      # the form of every line
-    assert road['lines'] or road['ref'] in OUTSIDE, f"{road['ref']} has no line"
+    ref = road['ref']
+    assert bool(road['lines']) != (ref in OUTSIDE), f'{ref}: lines where none should be, or none where some should'
+    assert 0.95 * sum(length(l) for l in road['lines']) <= road['len'] <= 1.1 * sum(length(l) for l in road['lines'])
     for l in road['lines'] + road.get('beyond', []):
-        assert len(l) >= 2 and all(a != b for a, b in zip(l, l[1:])), f"{road['ref']}: a point said twice"
-        assert all(v == r2(v) for p in l for v in p), f"{road['ref']}: a coordinate is not rounded"
-        assert all(X0 <= x <= X1 and Z0 <= z <= Z1 for x, z in l), f"{road['ref']}: a point is off the map"
-        assert LineString(l).is_simple, f"{road['ref']}: a line crosses itself"
-steps = max(math.dist(a, b) for r in roads for l in r['lines'] + r.get('beyond', []) for a, b in zip(l, l[1:]))
-assert steps <= STEP + 0.02, 'two neighbouring points are too far apart'
+        assert len(l) >= 2 and all(a != b for a, b in zip(l, l[1:])), f'{ref}: a point said twice'
+        assert all(v == r2(v) for p in l for v in p), f'{ref}: a coordinate is not rounded'
+        assert all(X0 <= x <= X1 and Z0 <= z <= Z1 for x, z in l), f'{ref}: a point is off the map'
+        assert LineString(l).is_simple, f'{ref}: a line crosses itself'
+    for l in road.get('beyond', []):                    # a piece of beyond that starts by one of our ends starts ON it
+        d = min((math.dist(l[0], p) for o in road['lines'] for p in (o[0], o[-1])), default=9)
+        assert d == 0 or d > 0.3, f'{ref}: beyond starts {d:.2f} km off the end of its line'
+steps = [math.dist(a, b) for r in roads for l in r['lines'] + r.get('beyond', []) for a, b in zip(l, l[1:])]
+assert max(steps) <= STEP + 0.02 and min(steps) >= 0.02, 'two neighbouring points too far apart, or all but the same'
+steps = max(steps)
 for ref, place, lat, lon in PASSES:
     d = shapes[ref].distance(here(lat, lon))
     assert d <= 1.5, f'{ref} is {d:.2f} km from {place}'
@@ -599,62 +640,67 @@ for ref, place, lat, lon in ENDS:
     d = min(math.dist(p, to_map(lon, lat)) for l in lines[ref] for p in (l[0], l[-1]))
     assert d <= 1.0, f'{ref} ends {d:.2f} km from {place}'
     report.append(f'{ref} ends at {place} {d:.2f}')
-assert len(lines['I-5']) == 1 and 430 <= length(lines['I-5'][0]) <= 460
-assert len(lines['I-90']) == 1 and 460 <= length(lines['I-90'][0]) <= 490
+assert len(lines['I-5']) == 1 and 430 <= kms['I-5'][0][0] <= 460
+assert len(lines['I-90']) == 1 and 460 <= kms['I-90'][0][0] <= 490
 assert len(lines['I-82']) == 1 and len(lines['US-101']) == 1
 river = max(state['OR'].distance(Point(p)) for l in lines['SR-14'] for p in l)
 assert river < 6, 'SR-14 leaves the Columbia'
 
 # no line more than 0.3 km outside Washington's land, except on the bridges over salt water
-prepared = shapely.prepare(land)
-off = []
+off, elsewhere = [], 0.0
 for ref in INSIDE:
     for l in lines[ref]:
         g = LineString(l)
-        for s in np.arange(0, g.length + 0.1, 0.1):     # a point every 100 m along the line
-            p = g.interpolate(min(s, g.length))
+        for p in shapely.get_parts(shapely.line_interpolate_point(g, np.arange(0, g.length, 0.1))):    # every 100 m
             d = land.distance(p)
-            if d > 0.3:
-                on = [b for b in BRIDGES if b[0] == ref and p.distance(here(b[2], b[3])) <= b[4]]
-                assert on, f'{ref} is {d:.2f} km off the land at ' + '%.4f,%.4f' % to_lonlat(p.x, p.y)[::-1]
+            on = [b for b in BRIDGES if b[0] == ref and p.distance(here(b[2], b[3])) <= b[4]]
+            assert d <= 0.3 or on, f'{ref} is {d:.2f} km off the land at ' + '%.4f,%.4f' % to_lonlat(p.x, p.y)[::-1]
+            if on:
                 off.append((on[0][1], d))
+            else:
+                elsewhere = max(elsewhere, d)
 off = {b: max(d for n, d in off if n == b) for b in {n for n, _ in off}}
 
 # no two lines within APART of each other for more than ALONG (a stretch drawn twice, or a second carriageway)
-flat = [(ref, k, LineString(l)) for ref in ROADS for k, l in enumerate(lines[ref] + beyond[ref])]
-tree = shapely.STRtree([g for _, _, g in flat])
+flat = [(ref, LineString(l)) for ref in ROADS for l in lines[ref] + beyond[ref]]
+tree = shapely.STRtree([g for _, g in flat])
 worst = (0.0, '')
-for i, (ref, k, g) in enumerate(flat):
+for i, (ref, g) in enumerate(flat):
     for j in tree.query(g, predicate='dwithin', distance=APART):
         if j > i:
-            both = g.intersection(flat[j][2].buffer(APART))
+            both = g.intersection(flat[j][1].buffer(APART))
             run = max((p.length for p in shapely.get_parts(shapely.line_merge(both))), default=0.0)
             worst = max(worst, (run, f'{ref} and {flat[j][0]}'))
     pts = shapely.get_coordinates(g.segmentize(0.2))    # ... nor a line with itself, more than 3 km further along
     far = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
     pairs = cKDTree(pts).query_pairs(APART, output_type='ndarray')
-    back = pairs[np.abs(far[pairs[:, 0]] - far[pairs[:, 1]]) > 3.0]
-    assert len(back) < 10, f'{ref}: a line runs back beside itself at {pts[back[0][0]]}'
+    assert (np.abs(far[pairs[:, 0]] - far[pairs[:, 1]]) > 3).sum() < 10, f'{ref}: a line runs back beside itself'
 assert worst[0] <= ALONG, f'{worst[1]} run together for {worst[0]:.2f} km'
+
+# how many line ends rest on a point of another road's line
+points_of = {ref: {p for l in lines[ref] + beyond[ref] for p in l} for ref in ROADS}
+resting = sum(any(l[e] in points_of[o] for o in ROADS if o != ref)
+              for ref in ROADS for l in lines[ref] + beyond[ref] for e in (0, -1))
 
 text = json.dumps({'source': SOURCE, 'made': MADE, 'roads': roads}, separators=(',', ':'), ensure_ascii=False)
 (HERE / 'roads.json').write_text(text, encoding='utf-8')
 
 points = sum(len(l) for r in roads for l in r['lines'] + r.get('beyond', []))
-for n in notes:
-    print('  ' + n)
+for ref in sorted(notes, key=order):
+    print(f'  {ref}: ' + '; '.join(notes[ref]))
 print(f'roads.json {len(text.encode()) / 1024:.0f} KB: {len(roads)} roads, '
       f"{sum(len(r['lines']) for r in roads)} lines in Washington ({sum(r['len'] for r in roads):.0f} km), "
-      f"{sum(len(r.get('beyond', [])) for r in roads)} beyond "
-      f"({sum(length(l) for r in roads for l in r.get('beyond', [])):.0f} km), {points} points; {tied} ends tied")
-for r in roads:
+      f"{sum(len(r.get('beyond', [])) for r in roads)} beyond ({sum(sum(k[1]) for k in kms.values()):.0f} km), "
+      f"{points} points ({sum(len(l) for r in roads for l in r['lines'])} in Washington); {tied} ends tied, "
+      f'{resting} of the {2 * len(flat)} line ends rest on a point of another road')
+for r in roads:                                         # (true km on the ground, every one)
     print(f"  {r['ref']:7} rank {r['rank']}  {r['len']:6.1f} km in {len(r['lines'])} "
-          f"({', '.join('%.1f' % length(l) for l in r['lines'])})"
-          + (f"  beyond {', '.join('%.1f' % length(l) for l in r['beyond'])}" if 'beyond' in r else ''))
+          f"({', '.join('%.1f' % k for k in kms[r['ref']][0])})"
+          + (f"  beyond {', '.join('%.1f' % k for k in kms[r['ref']][1])}" if 'beyond' in r else ''))
 print('checks: within 1.5 km of ' + '; '.join(report))
-print(f'  longest step {steps:.2f} km; SR-14 at most {river:.2f} km from Oregon; off the land only on '
-      + ', '.join(f'{b} ({d:.2f} km)' for b, d in sorted(off.items()))
-      + f'; longest run of two lines within {APART} km: {worst[0]:.2f} km ({worst[1]})')
+print(f'  longest step {steps:.2f} km; SR-14 at most {river:.2f} km from Oregon; more than 0.3 km off the land only on '
+      + ', '.join(f'{b} ({d:.2f} km)' for b, d in sorted(off.items())) + f' (elsewhere at most {elsewhere:.2f} km)'
+      + f'; longest run of two lines within {APART} km of each other: {worst[0]:.2f} km ({worst[1]})')
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -665,6 +711,7 @@ if os.environ.get('WA_DEBUG'):
     INK = {1: (200, 30, 30), 2: (225, 120, 0), 3: (30, 90, 200)}
 
     def picture(name, x0, x1, z0, z1, scale, dots=False):
+        """roads by rank over Washington's land (grey), beyond in dark grey; `scale` is pixels a km"""
         im = Image.new('RGB', (round((x1 - x0) * scale), round((z1 - z0) * scale)), (190, 215, 235))
         dr = ImageDraw.Draw(im)
 
@@ -672,7 +719,8 @@ if os.environ.get('WA_DEBUG'):
             return (p[0] - x0) * scale, (p[1] - z0) * scale
         for st, g in state.items():
             for poly in shapely.get_parts(g):
-                dr.polygon([px(p) for p in poly.exterior.coords], fill=(205, 205, 205) if st == 'WA' else (228, 228, 222))
+                dr.polygon([px(p) for p in poly.exterior.coords],
+                           fill=(205, 205, 205) if st == 'WA' else (228, 228, 222))
         for r in sorted(roads, key=lambda r: -r['rank']):
             wide = {1: 4, 2: 2, 3: 1}[r['rank']] * (2 if scale > 4 else 1)
             for l in r.get('beyond', []):
@@ -685,13 +733,10 @@ if os.environ.get('WA_DEBUG'):
                     dr.ellipse((x - 2, y - 2, x + 2, y + 2), outline=(0, 0, 0))
         for r in sorted(roads, key=lambda r: -r['rank']):
             for l in r['lines'] + r.get('beyond', []):
-                if length(l) * scale < 60:
-                    continue
-                g = LineString(l)
-                x, y = px(g.interpolate(0.5, normalized=True).coords[0])
-                if 0 <= x < im.width and 0 <= y < im.height:
-                    box_ = dr.textbbox((x, y), r['ref'])
-                    dr.rectangle((box_[0] - 1, box_[1] - 1, box_[2] + 1, box_[3] + 1), fill=(255, 255, 255))
+                x, y = px(LineString(l).interpolate(0.5, normalized=True).coords[0])
+                if length(l) * scale >= 60 and 0 <= x < im.width and 0 <= y < im.height:
+                    edge = dr.textbbox((x, y), r['ref'])
+                    dr.rectangle((edge[0] - 1, edge[1] - 1, edge[2] + 1, edge[3] + 1), fill=(255, 255, 255))
                     dr.text((x, y), r['ref'], fill=INK[r['rank']])
         im.save(pathlib.Path(os.environ['WA_DEBUG']) / name)
 
@@ -706,7 +751,6 @@ if os.environ.get('WA_DEBUG'):
                                         ('bellingham', 48.82, -122.35, 16, 30), ('whidbey', 48.25, -122.65, 28, 18),
                                         ('lewiston', 46.43, -117.02, 9, 50), ('umatilla', 45.93, -119.3, 14, 36),
                                         ('newport', 48.18, -117.04, 3, 160), ('everett', 47.95, -122.2, 12, 40),
-                                        ('tacoma', 47.24, -122.45, 12, 40), ('wilbur', 47.76, -118.7, 6, 80),
-                                        ('seattle', 47.6, -122.3, 8, 60), ('maryhill', 45.7, -120.81, 4, 120)):
+                                        ('tacoma', 47.24, -122.45, 12, 40), ('seattle', 47.6, -122.3, 8, 60)):
         x, z = to_map(lon, lat)
         picture(f'roads_{name}.png', x - half, x + half, z - half, z + half, scale, dots=True)
