@@ -3,22 +3,22 @@
 // tree is the site's own 'stars' low-poly pine (/src/objects/lowTrees/stars.js, the one Jacob chose in the Foliage
 // Lab), drawn in bulk: every tree is one instance, with its own size, turn and colour.
 //
-// WHERE THEY STAND. Every cell of a grid PLACE.pitch km apart may hold one tree, nudged off its grid point. It is
+// WHERE THEY STAND. Every cell of a grid TREES.pitch km apart may hold one tree, nudged off its grid point. It is
 // kept with a chance that follows the land cover's forest share (all of it where the forest is thick, fewer toward
 // its edge), fewer on the dry east, where the pines stand wide apart. None on water or its bank, on a highway, in a
-// town, on a cliff, on snow or ice, or above the tree line: under the storybook style that is where its paint turns
-// to meadow, rock and snow (its own picture says where each peak's bands begin, read here as its shader reads it),
-// under the others the default paint's snow line less its meadow. Each stands on the ground as it is drawn
-// (mesh.heightAt), and they are all placed again when the land changes (a new style).
+// town, on a farmed field (the paint's quilt), on a cliff, on snow or ice, or above the tree line: under the
+// storybook style that is where its paint turns to meadow, rock and snow (its own picture says where each peak's
+// bands begin, read here as its shader reads it), under the others the default paint's snow line less its meadow.
+// Each stands on the ground as it is drawn (mesh.heightAt), and they are all placed again when the land changes.
 //
-// WHAT IT COSTS, WHATEVER THE CAMERA DOES. The trees are kept in square tiles (TREES.tile: tens of km), each tile two
-// InstancedMeshes (the leaves and the trunks) made the first time it has trees to show. Every tree has a rank
-// (0..1, by a seed: dropping the highest ranks thins a wood at random, in natural clumps and gaps; an ordered
-// pattern was tried and left the thinned woods standing in rows). Near the camera every
-// tree shows; further off only those whose rank is under (keep / distance) ^ fall, and those a little bigger, so the
-// far forest is fewer, broader trees, and further still the ground's own painted forest carries it alone. Each frame
-// `keep` is worked out so that the trees in the tiles in sight add up to the tier's BUDGET of triangles; a tile
-// draws only the trees under its rank at its nearest point (they are sorted by rank), and tiles out of sight none.
+// WHAT IT COSTS, WHATEVER THE CAMERA DOES. Every tree has a rank, 0..1 by a seed (so dropping the highest ranks
+// thins a wood at random, in clumps and gaps, never in rows). Near the camera every tree shows; further off only
+// those whose rank is under (keep / distance) ^ fall, and those a little bigger, so the far forest is fewer, broader
+// trees, and further still (a tree under TREES.far.px on screen) the ground's own painted forest carries it alone.
+// The trees are kept in big square tiles, one draw each for the leaves and one for the trunks, and each tile's trees
+// in small patches, sorted by rank. Each time the camera moves, the patches in sight are found, and `keep` is worked
+// out so that the trees they need at their nearest points add up to the tier's budget of triangles; each tile then
+// holds just those trees, written into its meshes again only when what it needs has changed.
 //
 // NOTHING POPS. A tree's size comes from its distance in the vertex shader, so as the camera moves a tree crossing
 // its rank's line grows up out of the ground (rising from below it as it scales from nothing), and one leaving
@@ -33,18 +33,19 @@
 // They sway a little in the shared wind (/src/objects/wind.js, at the map's km scale: ground.js sets it).
 //
 //   makeTrees(app) -> trees
-//     app: { renderer, scene, camera, tier, data, land, mesh, onFrame, style, cut } (main.js)
+//     app: { renderer, scene, camera, tier, data, land, mesh, ground, onFrame, style } (main.js)
 //   trees.group: the THREE.Group of every tile's meshes (in the scene);   trees.uniforms: the shader's own (GROW_GLSL)
 //   trees.on: whether the trees are switched on;   trees.setOn(on): switched on or off (they grow or sink away)
 //   trees.setCut(on): the trees beyond Washington's line go (the map cut at the state's line: cut.js) or come back
 //   trees.count, trees.tris: how many trees, and triangles, the last frame drew;   trees.placed: how many there are
-//   trees.ms: how long the last placing took (ms); trees.cpu: how long the last frame's choosing took (ms);   TREES: every number of the look and the cost
+//   trees.ms: how long the last placing took (ms);   trees.cpu: how long the last frame's choosing took (ms)
+//   TREES: every number of the look and the cost
 import * as THREE from 'three';
 import { makeLowPine, lowPineTris, PINE_DEFAULTS } from '../../src/objects/lowTrees/stars.js';
 import { swayMaterial } from '../../src/objects/wind.js';
 import { G, X0, X1, Z0, Z1, unlift } from './proj.js';
 import { clamp, lerp, smooth, noise } from './fields.js';
-import { crestAt } from './paint.js';
+import { crestAt, QUILT } from './paint.js';
 import { RANGE_PAINT } from './ground.js';
 
 // every number that shapes the trees
@@ -71,19 +72,19 @@ export const TREES = {
   },
   size: {
     height: [0.65, 1.35],                              // (map units) the shortest and the tallest tree
-    west: [1.05, 1.05],                                // on the wet west: taller and slimmer (height, width) ...
-    east: [0.92, 1.4],                                  // ... on the dry east shorter and broader, as ponderosa
+    west: [1.05, 1.05],                                // on the wet west: taller (height, width) ...
+    east: [0.92, 1.4],                                 // ... on the dry east shorter and broader, as ponderosa
     sink: 0.04,                                        // (a share of the height) stood this far into the ground, so none floats on a slope
   },
   colour: {
-    west: '#24763f', east: '#8aa64a',                  // the colour of a tree's sunlit tips: dark blue-green firs west, warm olive pines east (the pine's own colours are tinted so its tips are this; its insides stay darker)
+    west: '#24763f', east: '#a8b955',                  // the colour of a tree's sunlit tips: dark blue-green firs west, warm olive pines east (the pine's own colours are tinted so its tips are this; its insides stay darker)
     young: '#b4d35c',                                  // lighter young growth, and the odd yellow-green tree
     bright: 1.15,                                      // all of them this much lighter
     plain: 0.62,                                       // and this much darker again on a tree without the sprig picture (the lowest tier, WebGL1), which darkens the leaves about so much
     under: '#0a1a0e',                                  // the light every leaf has of its own, so the undersides are dark green, not black (the lab's olive glow, made darker and greener: on a map it is never tinted, and turned the trees brown)
     variety: 1,                                        // how strong all the variety below is (0: every tree the same; Jacob's word: tint them lighter and darker)
     stand: { size: 5, light: 0.32, young: 0.5, from: 0.6 },   // stands `size` km across lighter or darker by up to `light`; where a second noise passes `from`, patches of young growth (at most `young` of the way to it)
-    tree: { light: 0.28, young: 0.07 },                 // each tree lighter or darker by up to `light`, and this share of them yellow-green
+    tree: { light: 0.28, young: 0.07 },                // each tree lighter or darker by up to `light`, and this share of them yellow-green
     shadow: 0.55,                                      // what a tree in a hill's shadow keeps of its light
     beyond: 0.55,                                      // outside Washington a tree's colour is greyed this much, as the land there is
   },
@@ -92,7 +93,7 @@ export const TREES = {
   far: {
     fall: 3,                                           // how fast the trees thin with distance past `keep` (2: about the same number on every part of the screen; 3: the budget spent more on the near forest, which then reads full)
     band: 0.25,                                        // a tree grows over this share of its rank's line: the larger, the slower it comes in
-    big: [1.8, 0.3],                                    // thinned trees are bigger, up to this much, by (1 / the share kept) to this power
+    big: [1.8, 0.3],                                   // thinned trees are bigger, up to this much, by (1 / the share kept) to this power
     px: 4,                                             // (CSS px) a tree shorter than this on screen is not drawn (it grows in from here to 1.6 times it)
     ease: 0.35,                                        // (s) how quickly the share kept follows the camera
     trunk: 70,                                         // (km) trunks are drawn only for tiles nearer than this (from further off they are under a pixel)
@@ -185,6 +186,11 @@ export function makeTrees(app) {
   const crest = crestAt(data), C = T.colour, P = T.place, tip = new THREE.Color(PINE_DEFAULTS.tip);
   const tint = (hex) => { const c = new THREE.Color(hex); return c.setRGB(c.r / tip.r, c.g / tip.g, c.b / tip.b); };   // (the multiplier that turns the pine's own tips into this colour, in three's working colours)
   const west = tint(C.west), east = tint(C.east), young = tint(C.young), col = new THREE.Color();
+  // whether the paint's quilt has a farmed field here (its alpha: paint.js; a km a texel)
+  const field = (() => {
+    const pic = app.ground.picture, px = pic.texture.image.data, [W, H] = pic.size, top = Math.round(pic.quilt[1] * H), km = QUILT.km;
+    return (x, z) => { const i = Math.floor((x - X0) / km), j = Math.floor((z - Z0) / km); return i >= 0 && j >= 0 && i < W && top + j < H && px[((top + j) * W + i) * 4 + 3] > 0; };
+  })();
   function place() {
     const t0 = performance.now(), cover = land.cover, line = lineAt(), lists = Array.from({ length: nx * nz }, () => []);
     const n = Math.floor((X1 - X0) / pitch), m = Math.floor((Z1 - Z0) / pitch), V = C.variety;
@@ -196,7 +202,7 @@ export function makeTrees(app) {
         const i = clamp(Math.round((x - X0) / G.cell - 0.5), 0, G.w - 1), j = clamp(Math.round((z - Z0) / G.cell - 0.5), 0, G.h - 1), k = j * G.w + i;
         const wet = 1 - smooth(-10, 30, x - ridge), chance = smooth(P.forest[0], P.forest[1], cover.tree[k]) * lerp(P.dry, 1, wet);
         if (hash(ci, cj, 3) >= chance) continue;
-        if (land.shore.d[k] < P.water || land.road.d[k] < P.road || cover.built[k] > P.town || cover.snow[k] > P.snow || cover.bare[k] > P.bare) continue;
+        if (land.shore.d[k] < P.water || land.road.d[k] < P.road || cover.built[k] > P.town || field(x, z) || cover.snow[k] > P.snow || cover.bare[k] > P.bare) continue;
         if (1 - land.normal[3 * k + 1] > P.cliff) continue;
         const y = mesh.heightAt(x, z);
         if (land.mtn[k] > 0.02 && unlift(y) > line(x, z, wet) - P.line) continue;
