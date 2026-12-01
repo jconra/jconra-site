@@ -34,7 +34,7 @@ export const CARD = {
   mark: 14,                                            // (px) a peak or a pass is under the pointer within this of its mark on the screen
   lift: 0.25,                                          // (map units) its mark is taken to stand this far over the ground (labels.js says the same of a peak's name)
   reach: [90, 1.2],                                    // a place's ground reaches sqrt(its people) / the first, in km, round its middle, and at least the second
-  grab: 10,                                            // (px) and at least this far on the screen, so that a town far off can still be pointed at
+  grab: [10, 2],                                       // (px) and at least this far on the screen, so that a town far off can still be pointed at; the second while the districts are on, so that from far off a district is what a pointer finds
   pad: 3,                                              // (px) a name is under the pointer within this of its box
   river: 4,                                            // (km) the nearest river line is looked for this far round the spot
   openSea: 0.4,                                        // the ocean and the great straits and sound are taken to be nearer by this share (they reach further than a bay's middle)
@@ -169,7 +169,7 @@ export function makeHover(app) {
       if (s) return { what: 'sea', it: s };
     }
     if (kind === KIND.land || kind === KIND.river) {
-      const grab = CARD.grab * kmPerPxAt(g.dist);
+      const grab = CARD.grab[app.overlay && app.overlay.on ? 1 : 0] * kmPerPxAt(g.dist);
       let p = null, ps = 1;
       for (const q of near(g.x, g.z, Math.max(reachMost, grab), 0)) {
         if (q.out && app.cut && app.cut.on) continue;
@@ -193,7 +193,7 @@ export function makeHover(app) {
       case 'place': {
         if (it.region) return [it.name, `Over the border, in ${REGION[it.region] || it.region}`, p(`${it.approx ? 'About ' : ''}<em>${fmt(it.pop)}</em> people`)];
         const cds = it.cds ? Object.entries(it.cds).sort((a, b) => b[1] - a[1]) : null;
-        const cd = cds && cds.length > 1 ? `District ${cds[0][0]}, and ${cds.slice(1).map(([n, s]) => `${n} for ${Math.round(s * 100)}% of its people`).join(', ')}` : `District ${it.cd}`;
+        const cd = cds && cds.length > 1 ? `districts ${and(cds.map(([n, s]) => `${n} (${Math.round(s * 100)}%)`))}` : `district ${it.cd}`;
         return [it.name, `${KIND_WORD[it.kind] || 'Place'}${it.county ? ` in ${it.county} County` : ''}`,
           p(`<em>${fmt(it.pop)}</em> people in ${year}`) + (it.est ? p(`<em>${fmt(it.est)}</em> estimated in ${estYear}`) : '') + (it.cd ? p(`Congressional ${cd}`, 'more') : '')];
       }
