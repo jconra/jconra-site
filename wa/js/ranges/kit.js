@@ -45,13 +45,14 @@ export const info = { id: 'kit', name: 'Model kit', blurb: 'Separate little moun
 
 // every number that shapes the look
 export const KIT = {
-  upland: { floor: 3, keep: 0.3, even: 0.5, mtn: [0.04, 0.45], fold: [0.55, 1.15], walls: [3, 9], water: 2.5 },   // the valley floor is the lowest ground within `floor` km (then smoothed as much); `keep` of the relief above it is kept, smoothed `even` km; wholly upland from the second mtn, not at all under the first; along a fold ridge wholly upland within the first share of its half-width, not at all past the second; a gorge or canyon keeps its real walls within the first `walls` km, upland only from the second; within `water` km of a river or lake the ground is held up to the water's level (or the page's rims would leave a dyke along it)
+  upland: { floor: 3, keep: 0.3, mtn: [0.04, 0.45], fold: [0.55, 1.15], walls: [3, 9], water: 2.5 },   // the valley floor is the lowest ground within `floor` km (then smoothed as much); `keep` of the relief above it is kept; wholly upland from the second mtn, not at all under the first; along a fold ridge wholly upland within the first share of its half-width, not at all past the second; a gorge or canyon keeps its real walls within the first `walls` km, upland only from the second; within `water` km of a river or lake the ground is held up to the water's level (or the page's rims would leave a dyke along it)
   step: 2,                                             // (km) one candidate in each square this size, on its highest ground
   least: 0.24,                                         // (mtn) no piece where mountain country is under this,
   thin: [0.24, 0.56],                                   // and from the first to the second only some of the candidates are taken (by chance), so the pieces thin out at the edge of the mountains
   reach: 2,                                            // (km) a piece's top is the highest true ground within this of it
   tall: 1.04,                                          // a piece's top against the true top lifted (1: as tall as the plain style's mountain)
   lowest: 0.45,                                        // (map units) no piece is less tall than this
+  bare: -60,                                           // (km) south of this, in the dry east, a low top is bare hills and fold ridges, left to the fold belt's own pieces: no wooded knolls
   hill: 1450,                                          // (m) a candidate whose true top is under this is a wooded hill (or a mesa), not a mountain,
   hills: 0.5,                                          // (mtn) and there is none where mountain country is under this
   beyond: 0.6,                                         // outside Washington this share fewer pieces (the land there is only the setting)
@@ -65,6 +66,7 @@ export const KIT = {
   clear: { road: [0.95, 1.1], water: [0.72, 0.35], edge: 1.5 },   // a piece's middle stays (this share of its reach + this many km) from a highway, and from water; and `edge` km inside the map
   humble: [0.55, 2.4],                                 // pieces near a volcano are made as small as the first share at its foot, back to their own size by the second (shares of its reach)
   shrink: [1, 0.8, 0.62, 0.48],                        // a piece that does not fit is tried again at these sizes before it is left out
+  walls: { off: 4.2, tall: 1.25, wide: [1.4, 3] },      // the gorges' walls: ridge pieces this far (km) each side of the river's line, this much taller than the true tops there, their half-width (km) at least and at most
   fold: { tall: 1.1, wide: [1.4, 3.4], width: 0.32, step: 0.78, reach: 1.5 },   // the fold belt's ridges: their height against the true crest's lifted; half-width (km) from the ridge's own (`width` of its mean half-width); laid along the crest at `step` of a piece's length; the true crest is the highest ground within `reach` km
   named: { boost: 1.12, least: 2, water: 0.6 },        // the named peaks (show 1 or 2 in the landmarks): this much taller, at least this tall, and let this much closer to water
   snow: { wet: 1480, dry: 1900, jitter: 140 },
@@ -79,10 +81,10 @@ export const KIT = {
   heroTall: 1,                                         // a volcano's top against its true height lifted (each may say its own `tall`)
   heroes: {                                            // the volcanoes (by their names in landmarks.json). R: the base's reach (km); long: how much longer north-south; p: how concave the flanks (1 a straight cone); flat: where the top is cut off flat (1: a point); lobes: how many ribs and glaciers round it, and how deep; snow: its snow line (m), and how much lower the glaciers reach; clear: how close the other pieces come (share of R)
     'Mount Rainier': { R: 16, tall: 0.93, p: 1.8, flat: 0.64, lobes: [11, 0.045], snow: [1900, 650], clear: 0.8, bumps: [[95, 0.36, 0.1, 0.09], [300, 0.5, 0.08, 0.03]] },   // bumps: [bearing (degrees from north), how far out (share of R), how wide, how tall (share of the height)]: Little Tahoma on the east flank, and a shoulder on the north-west
-    'Mount Adams': { R: 13, long: 1.25, p: 1.5, flat: 0.66, lobes: [8, 0.05], snow: [2150, 450], clear: 0.82, bumps: [[185, 0.2, 0.12, 0.04]] },   // the false summit to the south
+    'Mount Adams': { R: 13, long: 1.25, p: 1.5, flat: 0.66, lobes: [12, 0.04], snow: [2150, 450], clear: 0.82, bumps: [[185, 0.2, 0.12, 0.04]] },   // the false summit to the south
     'Mount Baker': { R: 8.5, p: 1.55, flat: 0.98, lobes: [9, 0.05], snow: [1700, 550], clear: 0.82 },
     'Glacier Peak': { R: 6.2, p: 1.7, flat: 0.96, lobes: [7, 0.09], snow: [1850, 400], clear: 0.78 },
-    'Mount St. Helens': { R: 8.5, p: 1.35, flat: 1, lobes: [9, 0.05], snow: [2400, 120], clear: 0.82, crater: { u: 0.32, floor: 0.45, open: 0, wide: 80, fall: 1.5, ash: 0.9 } },   // crater: its rim's reach (share of R), its floor (share of the height), the bearing it is open to and how wide (degrees), how steeply the slope out of it falls (1 straight), how grey the blast zone
+    'Mount St. Helens': { R: 8.5, p: 1.35, flat: 1, lobes: [9, 0.05], snow: [2400, 120], clear: 0.82, crater: { u: 0.32, floor: 0.5, open: 0, wide: 95, fall: 1.25, ash: 0.95 } },   // crater: its rim's reach (share of R), its floor (share of the height), the bearing it is open to and how wide (degrees), how steeply the slope out of it falls (1 straight), how grey the blast zone
     'Mount Hood': { R: 8, p: 1.7, flat: 0.98, lobes: [8, 0.06], snow: [1950, 450], clear: 0.82 },
   },
   colour: {
@@ -126,6 +128,12 @@ const halve = (src, w, h, pick) => {
     out[c] = pick === 'min' ? Math.min(a, b, d, e) : pick === 'max' ? Math.max(a, b, d, e) : 0.25 * (a + b + d + e);
   }
   return out;
+};
+// a half grid's field read at G's cell k
+const halfAt = (f, w, h, k) => {
+  const hw = w >> 1, hh = h >> 1, i = k % w, j = (k - i) / w, fi = clamp((i - 0.5) / 2, 0, hw - 1), fj = clamp((j - 0.5) / 2, 0, hh - 1);
+  const i0 = Math.min(hw - 2, Math.floor(fi)), j0 = Math.min(hh - 2, Math.floor(fj)), u = fi - i0, v = fj - j0, c = j0 * hw + i0;
+  return (f[c] * (1 - u) + f[c + 1] * u) * (1 - v) + (f[c + hw] * (1 - u) + f[c + hw + 1] * u) * v;
 };
 const double = (f, w, h) => {
   const hw = w >> 1, hh = h >> 1, out = new Float32Array(w * h);
@@ -201,7 +209,7 @@ function geometry(B) {
 function makeShape(kind, d) {
   const B = { pos: [], up: [], wave: [], deep: [], index: [] }, S = (n) => Math.max(5, Math.round(n * d)), R = (n) => Math.max(2, n - (d < 1 ? 1 : 0));
   const add = (o) => cone(B, { x: 0, z: 0, rx: 1, rz: 1, ridges: 0, ...o, seg: S(o.seg), rings: R(o.rings) });
-  if (kind === 'peak') add({ h: 1, p: 1.45, seg: 11, rings: 5, ridges: 5, amp: 0.17, twist: 0.7, jag: 0.1, lean: [0.08, -0.06], sunk: true, seed: 1 });
+  if (kind === 'peak') add({ h: 1, p: 1.45, seg: 10, rings: 4, ridges: 5, amp: 0.17, twist: 0.7, jag: 0.1, lean: [0.08, -0.06], sunk: true, seed: 1 });
   if (kind === 'jag') {
     add({ h: 0.42, p: 1.1, seg: 10, rings: 2, ridges: 6, amp: 0.12, jag: 0.08, sunk: true, seed: 2 });
     add({ h: 1, rx: 0.62, rz: 0.62, p: 1.9, seg: 9, rings: 5, ridges: 4, amp: 0.22, twist: 1, jag: 0.16, lean: [0.05, 0.04], seed: 3 });
@@ -210,8 +218,8 @@ function makeShape(kind, d) {
   }
   if (kind === 'twin') {
     add({ h: 0.45, rx: 1.25, rz: 0.85, p: 1, seg: 10, rings: 2, ridges: 5, amp: 0.1, jag: 0.06, sunk: true, seed: 6 });
-    add({ x: -0.44, h: 1, rx: 0.7, rz: 0.7, p: 1.5, seg: 9, rings: 4, ridges: 4, amp: 0.17, twist: 0.6, jag: 0.1, seed: 7 });
-    add({ x: 0.5, z: -0.05, h: 0.84, rx: 0.64, rz: 0.64, p: 1.5, seg: 9, rings: 4, ridges: 4, amp: 0.17, twist: -0.6, jag: 0.1, phase: 1, seed: 8 });
+    add({ x: -0.44, h: 1, rx: 0.7, rz: 0.7, p: 1.5, seg: 8, rings: 4, ridges: 4, amp: 0.17, twist: 0.6, jag: 0.1, seed: 7 });
+    add({ x: 0.5, z: -0.05, h: 0.84, rx: 0.64, rz: 0.64, p: 1.5, seg: 8, rings: 3, ridges: 4, amp: 0.17, twist: -0.6, jag: 0.1, phase: 1, seed: 8 });
   }
   if (kind === 'ridge') {
     add({ h: 0.5, rx: 2.1, rz: 1, p: 1.1, seg: 12, rings: 3, ridges: 7, amp: 0.1, jag: 0.06, sunk: true, seed: 9 });
@@ -248,7 +256,7 @@ function heroAt(v, u, bearing, ribs) {
     y += tall * Math.exp(-(dx * dx + dz * dz) / (wide * wide));
   }
   if (o.crater) {
-    const c = o.crater, rim = Math.pow(1 - c.u, o.p), open = smooth(Math.cos(rad(c.wide)), Math.cos(rad(c.wide * 0.45)), Math.cos(rad(bearing - c.open)));
+    const c = o.crater, rim = Math.pow(1 - c.u, o.p), open = smooth(Math.cos(rad(c.wide)), Math.cos(rad(c.wide * 0.65)), Math.cos(rad(bearing - c.open)));
     y = Math.min(s, rim) / rim;                                         // (the cone cut off at the rim: its height there is the summit's)
     if (u < c.u) y = c.floor + (1 - c.floor) * Math.pow(u / c.u, 2.2) + 0.06 * Math.exp(-u * u / 0.006);   // the bowl, and the lava dome in it
     y = lerp(y, Math.min(y, c.floor * Math.pow(1 - u, c.fall)), open);     // the north wall gone: the crater's floor runs out and down the slope
@@ -321,7 +329,7 @@ function crestLines(ctx, again) {
   };
   // the gorges and canyons (landmarks' features) keep their own walls: given a half-width under 0 to say so
   for (const f of (ctx.landmarks && ctx.landmarks.features) || []) if (/gorge|canyon/.test(f.kind) && Array.isArray(f.line) && f.line.length > 1) { const pts = resample(f.line, 0.4); out.walls.push({ name: f.name, pts, half: pts.map(() => -1) }); }
-  crests = { ctx, lines: { main: flat(out.main), fold: flat(out.fold), upland: flat([...out.fold, ...out.walls]) } };
+  crests = { ctx, lines: { main: flat(out.main), fold: flat(out.fold), upland: flat([...out.fold, ...out.walls]), walls: out.walls } };
   return crests.lines;
 }
 
@@ -337,9 +345,11 @@ function makePlan(ctx, U) {
   const { G: g, guide, mtn, landMask, inWA, road, shore, lift, fields } = ctx, { w, h, cell } = g, n = w * h;
   const dry = new Float32Array(n);
   for (let k = 0; k < n; k++) dry[k] = landMask[k] > 0.5 ? Math.max(0, guide[k]) : 0;
-  const r2 = Math.round(KIT.reach / cell / 2), top = double(fields.maxFilter(halve(dry, w, h, 'max'), w >> 1, h >> 1, r2, 1), w, h), broad = double(fields.blur(halve(dry, w, h, 'mean'), w >> 1, h >> 1, 3), w, h);
+  const r2 = Math.round(KIT.reach / cell / 2), topHalf = fields.maxFilter(halve(dry, w, h, 'max'), w >> 1, h >> 1, r2, 1), broadHalf = fields.blur(halve(dry, w, h, 'mean'), w >> 1, h >> 1, 3);
+  const top = (k) => halfAt(topHalf, w, h, k), broad = (k) => halfAt(broadHalf, w, h, clamp(k, 0, n - 1));   // (the highest true ground near a cell, and the slope's lie: read only where asked)
   const P = [performance.now()];
   const lines = crestLines(ctx, true), heroes = findHeroes(ctx), crestOf = crestAt({ landmarks: ctx.landmarks });
+  const blues = ((ctx.landmarks && ctx.landmarks.ranges) || []).find((r) => /blue/i.test(r.name) && r.c && r.r);
   P.push(performance.now());
   const mainNear = lines.main.x.length ? fields.nearLines(g, lines.main.x, lines.main.z, lines.main.line, KIT.crest.reach, 4) : null;
   const pieces = [], bin = 8, bw = Math.ceil((X1 - X0) / bin), bh = Math.ceil((Z1 - Z0) / bin), bins = Array.from({ length: bw * bh }, () => []);
@@ -397,16 +407,28 @@ function makePlan(ctx, U) {
     let a = 0;
     while (a < l.pts.length - 1) {
       const [x, z] = l.pts[a], k = cellAt(x, z), b = Math.min(l.pts.length - 1, a + 2), dx = l.pts[b][0] - l.pts[Math.max(0, a - 2)][0], dz = l.pts[b][1] - l.pts[Math.max(0, a - 2)][1];
-      const r = clamp(l.half[a] * KIT.fold.width, KIT.fold.wide[0], KIT.fold.wide[1]), metres = top[k], hgt = (lift(metres) * KIT.fold.tall - U[k]);
+      const r = clamp(l.half[a] * KIT.fold.width, KIT.fold.wide[0], KIT.fold.wide[1]), metres = top(k), hgt = (lift(metres) * KIT.fold.tall - U[k]);
       const turn = Math.atan2(-(dx < 0 ? -dz : dz), Math.abs(dx)), length = 2 * r * KINDS.fold.long;
       if (hgt > KIT.lowest * 0.6 && tryLay(x, z, 'fold', r, Math.max(KIT.lowest, hgt), turn, metres, 'fold')) a += Math.max(2, Math.round(length * KIT.fold.step / 0.4));
       else a += 2;
     }
   }
   P.push(performance.now());
+  // the gorges and canyons: a ridge piece standing on each side, end to end, so the river runs between walls
+  for (const l of lines.walls) for (const side of [-1, 1]) {
+    let a = 0;
+    while (a < l.pts.length - 1) {
+      const b = Math.min(l.pts.length - 1, a + 3), q = Math.max(0, a - 3), dx = l.pts[b][0] - l.pts[q][0], dz = l.pts[b][1] - l.pts[q][1], len = Math.hypot(dx, dz) || 1;
+      const x = l.pts[a][0] - side * dz / len * KIT.walls.off, z = l.pts[a][1] + side * dx / len * KIT.walls.off, k = cellAt(x, z), metres = top(k);
+      const hgt = (lift(metres) * KIT.walls.tall - U[k]), r = clamp(hgt / KINDS.ridge.steep, KIT.walls.wide[0], KIT.walls.wide[1]), turn = Math.atan2(-(dx < 0 ? -dz : dz), Math.abs(dx));
+      if (hgt > KIT.lowest && tryLay(x, z, 'ridge', r, hgt, turn, metres, 'walls')) a += Math.max(2, Math.round(2 * r * KINDS.ridge.long * 0.85 / 0.4));
+      else a += 2;
+    }
+  }
   // then every candidate: the highest ground in each square, tallest laid first
   const step = Math.round(KIT.step / cell), cand = [];
   for (let bj = 0; bj < h; bj += step) for (let bi = 0; bi < w; bi += step) {
+    if (mtn[Math.min(h - 1, bj + (step >> 1)) * w + Math.min(w - 1, bi + (step >> 1))] < KIT.least * 0.5) continue;   // (most of the map is no mountain at all: passed by at a glance)
     let best = -1, bv = -1;
     for (let j = bj; j < Math.min(h, bj + step); j++) for (let i = bi, k = j * w + bi; i < Math.min(w, bi + step); i++, k++) if (dry[k] > bv) { bv = dry[k]; best = k; }
     if (best < 0 || mtn[best] < KIT.least || landMask[best] < 0.9) continue;
@@ -414,19 +436,20 @@ function makePlan(ctx, U) {
     if (hash(ci, cj, 1) > smooth(KIT.thin[0], KIT.thin[1], mtn[best]) * (1 - KIT.beyond * (1 - inWA[best]))) continue;
     cand.push(best);
   }
-  const prio = new Float32Array(n);
-  for (const k of cand) prio[k] = top[k] * (0.85 + 0.3 * hash(k, 3, 2));
-  cand.sort((a, b) => prio[b] - prio[a]);
+  const prio = new Map(cand.map((k) => [k, top(k) * (0.85 + 0.3 * hash(k, 3, 2))]));
+  cand.sort((a, b) => prio.get(b) - prio.get(a));
   for (const k of cand) {
     const i = k % w, j = (k - i) / w, x = X0 + (i + 0.5) * cell + 0.3 * (hash(i, j, 4) - 0.5), z = Z0 + (j + 0.5) * cell + 0.3 * (hash(i, j, 5) - 0.5);
-    const metres = top[k], ground = U[k], east = x - crestOf(z), r1 = hash(i, j, 6), r2 = hash(i, j, 7), r3 = hash(i, j, 8);
+    const metres = prio.get(k) / (0.85 + 0.3 * hash(k, 3, 2)), ground = U[k], east = x - crestOf(z), r1 = hash(i, j, 6), r2 = hash(i, j, 7), r3 = hash(i, j, 8);
     const near = mainNear ? mainNear.d[k] : Infinity, onCrest = near < KIT.crest.reach ? 1 - near / KIT.crest.reach : 0;
-    const inBlues = Math.hypot(x - 240, z - 135) < 42, dryEast = east > 25;
+    const inBlues = blues && Math.hypot(x - blues.c[0], z - blues.c[1]) < blues.r, dryEast = east > 25;
     let kind;
-    if (metres < KIT.hill) kind = inBlues || (dryEast && r1 < 0.3 && metres > 1000) ? 'mesa' : 'hill';
-    else if (metres > KIT.high && z < KIT.jagNorth && x > -110 && x < 90) kind = r1 < 0.45 ? 'jag' : r1 < 0.75 ? 'peak' : 'twin';
-    else if (metres > 1900) kind = r1 < 0.5 ? 'peak' : r1 < 0.78 ? 'twin' : 'ridge';
-    else kind = inBlues ? 'mesa' : r1 < 0.42 ? 'ridge' : r1 < 0.72 ? 'peak' : 'twin';
+    // (the shape by the country: flat-topped in the Blue Mountains, jagged in the high North Cascades, massifs of two
+    // peaks and long ridges as often as lone peaks elsewhere, so the range reads as ranges and not a field of cones)
+    if (metres < KIT.hill) { if (dryEast && !inBlues && z > KIT.bare) continue; kind = inBlues || (dryEast && r1 < 0.3 && metres > 1000) ? 'mesa' : 'hill'; }
+    else if (metres > KIT.high && z < KIT.jagNorth && x > -110 && x < 90) kind = r1 < 0.35 ? 'jag' : r1 < 0.65 ? 'twin' : r1 < 0.8 ? 'ridge' : 'peak';
+    else if (metres > 1900) kind = r1 < 0.35 ? 'peak' : r1 < 0.7 ? 'twin' : 'ridge';
+    else kind = inBlues ? 'mesa' : r1 < 0.45 ? 'ridge' : r1 < 0.7 ? 'twin' : 'peak';
     let hgt = (lift(metres) * KIT.tall - ground) * (1 + KIT.crest.boost * onCrest) * (1 + KIT.vary[0] * (r2 - 0.5));
     for (const v of heroes) { const off = Math.hypot(x - v.x, z - v.z) / v.set.R; if (off < KIT.humble[1]) hgt *= lerp(KIT.humble[0], 1, smooth(1, KIT.humble[1], off)); }   // (the volcano stands out over its neighbours)
     if (kind === 'hill' || kind === 'mesa') { if (mtn[k] < KIT.hills || inWA[k] < 0.5 || hgt < KIT.lowest * 1.6) continue; hgt *= 0.95; }
@@ -434,12 +457,12 @@ function makePlan(ctx, U) {
     let turn = r3 * 6.283;
     if (kind === 'ridge' || kind === 'twin') {                          // (a long piece lies along the crest near one, or along the slope's contour)
       if (onCrest > 0.2) turn = alongAt(lines.main, mainNear.at[k]);
-      else { const gx = broad[Math.min(n - 1, k + 1)] - broad[Math.max(0, k - 1)], gz = broad[Math.min(n - 1, k + w)] - broad[Math.max(0, k - w)]; turn = Math.atan2(-gx, -gz) + (r3 - 0.5) * 0.5; }
+      else { const gx = broad(k + 1) - broad(k - 1), gz = broad(k + w) - broad(k - w); turn = Math.atan2(-gx, -gz) + (r3 - 0.5) * 0.5; }
     }
     tryLay(x, z, kind, sizeOf(kind, hgt) * (1 + KIT.vary[1] * (r3 - 0.5)), hgt, turn, metres, 'range');
   }
   P.push(performance.now());
-  return { pieces, heroes, top, crestOf, pparts: P.slice(1).map((t, i) => Math.round(t - P[i])) };
+  return { pieces, heroes, crestOf, pparts: P.slice(1).map((t, i) => Math.round(t - P[i])) };
 }
 
 // ── the land: steps 1, 3, 4 and 5 ─────────────────────────────────────────────
@@ -450,7 +473,8 @@ export function shape(ctx) {
   // 1. the upland: the valley floor, and a share of the relief over it
   const dry = new Float32Array(n);
   for (let k = 0; k < n; k++) dry[k] = landMask[k] > 0.5 ? Math.max(0, guide[k]) : 0;
-  const reach = Math.round(up.floor / cell / 2), floor = double(fields.blur(fields.minFilter(halve(dry, w, h, 'min'), w >> 1, h >> 1, reach, 1), w >> 1, h >> 1, reach), w, h), even = fields.blur(dry, w, h, up.even / cell);
+  const reach = Math.round(up.floor / cell / 2), floor = double(fields.blur(fields.minFilter(halve(dry, w, h, 'min'), w >> 1, h >> 1, reach, 1), w >> 1, h >> 1, reach), w, h), even = new Float32Array(n);
+  for (let k = 0; k < n; k++) even[k] = landMask[k] > 0.5 ? ctx.unlift(Math.max(0, base[k])) : 0;   // (the land's own smoothed height, in metres: the plain land is the guide smoothed a little)
   // (the fold belt is made upland along its crests whatever its mtn: its ridges are low, but they are pieces now)
   const lines = crestLines(ctx), L = lines.upland, fold = L.x.length ? fields.nearLines(g, L.x, L.z, L.line, 2, 2) : null;
   const U = new Float32Array(n), out = new Float32Array(n);
@@ -645,3 +669,4 @@ export const paint = {
     }`,
   map: own,
 };
+export const kitTiming = () => plan && [plan.parts, plan.pparts];
