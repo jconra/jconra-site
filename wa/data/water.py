@@ -760,26 +760,27 @@ def simplify_line(xy):
 
 # ───────────────────────────── 6. SEAS ─────────────────────────────
 # label points for the salt water, written by hand: name, (latitude, longitude), and TIGER's name(s) for the water
-# the point has to lie on (None: open sea beyond TIGER's three miles, tested against the land instead)
+# the point has to lie on (None: open sea beyond TIGER's three miles, tested against the land instead). Each must
+# also be a km or more from any land.
 SEAS = [
     ('Pacific Ocean', (47.300, -124.800), None),
     ('Strait of Juan de Fuca', (48.230, -123.700), ['Strait of Juan de Fuca']),
     ('Strait of Georgia', (48.880, -122.950), ['Strait of Georgia']),
-    ('Haro Strait', (48.560, -123.190), ['Haro Strait']),
-    ('Rosario Strait', (48.560, -122.750), ['Rosario Strait']),
-    ('Admiralty Inlet', (48.110, -122.690), ['Admiralty Inlt']),
+    ('Haro Strait', (48.550, -123.210), ['Haro Strait']),
+    ('Rosario Strait', (48.500, -122.750), ['Rosario Strait']),
+    ('Admiralty Inlet', (48.040, -122.650), ['Admiralty Inlt']),
     ('Puget Sound', (47.750, -122.440), ['Puget Sound']),
-    ('Hood Canal', (47.660, -122.850), ['Hood Cnl']),
+    ('Hood Canal', (47.665, -122.870), ['Hood Cnl']),
     ('Possession Sound', (47.950, -122.330), ['Possession Sound']),
-    ('Saratoga Passage', (48.150, -122.520), ['Saratoga Psge']),
+    ('Saratoga Passage', (48.220, -122.570), ['Saratoga Psge']),
     ('Skagit Bay', (48.330, -122.480), ['Skagit Bay']),
     ('Bellingham Bay', (48.700, -122.560), ['Bellingham Bay']),
     ('Padilla Bay', (48.490, -122.520), ['Padilla Bay']),
     ('Elliott Bay', (47.605, -122.370), ['Salish Sea']),          # TIGER has no piece of this name
     ('Commencement Bay', (47.285, -122.455), ['Commencement Bay']),
-    ('Budd Inlet', (47.090, -122.910), ['Budd Inlt']),
+    ('Budd Inlet', (47.100, -122.910), ['Budd Inlt']),
     ('Dabob Bay', (47.750, -122.830), ['Dabob Bay']),
-    ('Discovery Bay', (48.030, -122.860), ['Discovery Bay', 'Port Discovery']),
+    ('Discovery Bay', (48.040, -122.850), ['Discovery Bay', 'Port Discovery']),
     ('Grays Harbor', (46.950, -124.000), ['Grays Hbr']),
     ('Willapa Bay', (46.580, -123.980), ['Willapa Bay']),
     ('Columbia River Bar', (46.245, -124.085), ['Pacific Ocean']),
@@ -1193,7 +1194,7 @@ def checks(doc, P, salt, states, notes, lgeoms):
             arm = [a['name'] for a in arms if doc_shape(a['poly']).contains(q)]
             good = good and bool(arm)
             where += f"; inside the land file's land, on the arm of the sea {arm}"
-        ok(f'{nm} label on salt water', good, f'(TIGER: {on}; {where})')
+        ok(f'{nm} label on salt water', good and land_us.distance(q) >= 1.0, f'(TIGER: {on}; {where})')
     npts = sum(len(r) for L in doc['lakes'] + doc['riverAreas'] for p in L['poly'] for r in p) + sum(len(r['line']) for r in doc['rivers'])
     ok('about 30,000 points at most', npts <= 33000, f'({npts})')
     say('all checks pass' if not bad else f'{len(bad)} CHECKS FAIL: ' + '; '.join(bad))

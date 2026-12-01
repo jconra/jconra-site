@@ -63,10 +63,9 @@
 #      back if it had crossed the other road already or ran on beside it (the long merging lanes of a junction)
 #   8  everything is checked (the last part), and the script stops rather than write a wrong file
 #
-# Left out because it could not be made cleanly: none of the roads asked for. US-101 beyond has a 4 km hole south of
-# its junction with US-26 in Oregon, where Natural Earth has no line. Not asked for and not here: spurs, business
-# loops and alternates (SR-20 Spur to Anacortes, US-97 Alt, SR-105's leg to Westport), and the last 6 km into Neah
-# Bay past the end of SR-112, which TIGER has not got as a main road.
+# Left out because it could not be made cleanly: none of the roads asked for. Not asked for and not here: spurs,
+# business loops and alternates (SR-20 Spur to Anacortes, US-97 Alt, SR-105's leg to Westport), and the last 6 km into
+# Neah Bay past the end of SR-112, which TIGER has not got as a main road.
 #
 # Run:  cd wa/data && PYTHONDONTWRITEBYTECODE=1 python3 roads.py      (needs numpy, scipy, shapely 2 and pyshp;
 #       WA_CACHE says where downloads are kept; WA_DEBUG, if set, is a folder that gets check pictures)
@@ -160,11 +159,13 @@ BEYOND = {'I-5': [[38836]],                             # the Columbia, Portland
           'US-12': [[10402, 10376]],                    # Lewiston and up the Clearwater
           'US-95': [[10406, 10397, 10407, 10398, 10408, 10399], [10394]],   # Lewiston north; and Spalding south-east
           'US-97': [[38815], [3173]],                   # Biggs Junction south; Osoyoos north (B.C. Highway 97)
-          'US-101': [[38792, 38801], [38794]],          # the Astoria bridge to Seaside; Cannon Beach south
+          'US-101': [[38792, 38801, 38802, 38794]],     # the Astoria bridge, Seaside, down the coast to the south edge
           'US-195': [[10377]],                          # its last 300 m, onto US-95
           'US-395': [[38810, 38768], [38809]],          # Umatilla to Stanfield; Pendleton south (I-84 between)
           'US-730': [[38812], [38811]]}                 # the Oregon bank to Umatilla; on to I-84
-OTHER_NUMBER = {38801: '26'}                            # Astoria to Seaside is US-101, filed there under US-26
+OTHER_NUMBER = {38801: '26', 38802: '26'}               # Astoria to Cannon Beach Junction is US-101, filed under US-26
+# a record that is ours for a part only: uident -> the two records of its chain whose ends on it mark the part off
+BETWEEN = {38802: (38801, 38794)}                       # Seaside to Cannon Beach Junction (the rest of it IS US-26)
 
 # what the checks are held against: (ref, place, lat, lon). The road's line passes within 1.5 km of each.
 PASSES = [('I-5', 'Olympia', 47.035, -122.905), ('I-5', 'the Tacoma Dome', 47.237, -122.427),
@@ -467,6 +468,14 @@ for k, rec in enumerate(reader.iterRecords()):
         earth[rec['uident']] += [LineString([to_map(*p) for p in sh.points[i:j]]) for i, j in zip(ends, ends[1:])
                                  if j - i > 1]
 assert set(earth) == set(want), 'Natural Earth has lost a record'
+for u, marks in BETWEEN.items():                        # only the part of u between the ends of two other records
+    (g,) = earth[u]
+    at = []
+    for (o,) in (earth[m] for m in marks):
+        end = min((Point(c) for c in (o.coords[0], o.coords[-1])), key=g.distance)
+        assert g.distance(end) < 0.01, 'two Natural Earth records no longer meet'
+        at.append(g.project(end))
+    earth[u] = [substring(g, min(at), max(at))]
 frame = box(X0, Z0, X1, Z1)
 state = {}                                              # Washington, Oregon and Idaho, laid flat
 for sr in shapefile.Reader(str(unzip(fetch(STATES)) / 'cb_2023_us_state_500k.shp')).iterShapeRecords():
