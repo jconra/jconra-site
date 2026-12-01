@@ -37,13 +37,14 @@
 // from the sun (moved in the shader, so it follows the hour): from above it is what lifts a tuft off the ground, as a
 // symbol's drop shadow does. The shadows are drawn after the tufts, darkening whatever is under them (two more draws).
 //
-//   makeGrass(app) -> { group, on, setOn(on), setCut(on), count, tris }
+//   makeGrass(app) -> { group, on, setOn(on), setCut(on), count, tris, ms }
 //     app: { tier, land, mesh, ground, camera, controls, scene, onFrame } (main.js). The grass puts itself in the
 //       scene and is brought up to date before every frame
 //     group: the THREE.Group holding its four meshes (the grass, the sagebrush and the shadows of each: one draw each)
 //     on: whether it is shown;   setOn(on): grown up out of the ground, or shrunk back into it, over GRASS.rise
 //     setCut(on): the map cut at Washington's line (cut.js): the tufts beyond it go
-//     count: the tufts in the patch now;   tris: their triangles, at full size (what a frame draws at most)
+//     count: the tufts in the patch now;   tris: their triangles and their shadows' (what a frame draws at most);   ms: how
+//       long the patch last took to fill
 import * as THREE from 'three';
 import { G, X0, X1, Z0, Z1 } from './proj.js';
 import { clamp, smooth, at, noise } from './fields.js';
@@ -61,17 +62,17 @@ export const GRASS = {
   far: [70, 150],                                      // (km of camera distance) the grass sinks away over this, and is not drawn at all past it
   rise: 0.9,                                           // (s) how long a tuft takes to grow out of the ground, or shrink back in, when the Grass switch is turned
   stagger: 0.55,                                       // how far one tuft's growing lags another's (0 all at once .. under 1): a share of the whole
-  tuft: { blades: 10, inner: 2, segs: { potato: 2, normal: 3, gaming: 3 }, radius: 0.075, height: 0.065, width: 0.5, sink: 0.006 },   // a bunch: how many blades, the steps along each, how far its blades reach out and up (km), a blade's width at the root against its reach, and how far it is sunk so no root shows
-  sage: { share: [0.15, 0.6], patch: 4, lobes: 3, sides: 5, radius: 0.065, height: 0.05 },   // sagebrush: the share of the tufts that are sage, on grassland and on shrubland, more in some patches (km) than others; its domes, the sides of each, a dome's radius and height (km)
+  tuft: { blades: 10, inner: 3, segs: { potato: 2, normal: 3, gaming: 3 }, radius: 0.075, height: 0.065, width: 0.5, sink: 0.006 },   // a bunch: how many blades, the steps along each, how far its blades reach out and up (km), a blade's width at the root against its reach, and how far it is sunk so no root shows
+  sage: { share: [0.1, 0.45], patch: 4, lobes: 4, sides: 5, radius: 0.06, height: 0.065 },   // sagebrush: the share of the tufts that are sage, on grassland and on shrubland, more in some patches (km) than others; its domes, the sides of each, a dome's radius and height (km)
   shadow: { size: 1.1, reach: 0.5, dark: 0.38, lift: 0.004 },   // the shadow each throws on the ground: its radius against the tuft's, how far it is thrown from the sun against the tuft's height, how dark at its middle (0..1), and how far (km) above the ground it is laid
   size: [0.75, 1.3],                                   // each tuft its own size, between these
-  shade: { root: 0.5, tip: 1.12, sageTip: 1.18 },      // a tuft's colour times this at the root (the shade inside a bunch) and at the tip (the sun on its arch); a sage dome's top
+  shade: { root: 0.5, tip: 1.12, sageTip: 1.32 },      // a tuft's colour times this at the root (the shade inside a bunch) and at the tip (the sun on its arch); a sage dome's top
   wind: { bend: 3, calm: 0.4, downwind: 0.55, sheen: 0.7, stiff: 0.3 },   // how far the tips go with the wave's lean (blades are soft: further than a plant); the share of the lean outside a gust; the steady lean east in one (of windAmp); how far the ground's light bands lighten the tips; how much a sage bush gives
   // the tufts' colours, as they should show on screen: dry gold country and greener sage country, chosen between by slow noise
   colours: {
     gold: ['#ecd690', '#e0b65c', '#d9c08a', '#f0e2b0', '#d2ad6c'],   // straw, gold, tan, pale, tawny: bluebunch wheatgrass and cheatgrass by midsummer
     green: ['#b7bf85', '#a3b072', '#cfc895', '#dcc684'],             // sage-green bunches, Idaho fescue, and some straw among them
-    sage: ['#a6ad84', '#b7bc96', '#959f78'],                         // big sagebrush, grey-green
+    sage: ['#b8b98a', '#c6c49c', '#a9ae82'],                         // big sagebrush, grey-green
     patch: 6, vary: 0.12,                              // (km) the size of the patches of one colour family; how much lighter or darker each tuft is
   },
   // where grass stands: each a range over which it goes from none to full (or the other way)
@@ -91,7 +92,7 @@ function tuftGeometry(segs) {
     const out = T.radius * (inner ? 0.35 + 0.2 * rnd() : 0.75 + 0.35 * rnd()), h = T.height * (inner ? 1.05 + 0.2 * rnd() : 0.7 + 0.35 * rnd());
     const half = T.width * T.radius * (inner ? 0.6 : 1) / 2, r0 = 0.12 * T.radius;
     // along the blade: a curve from the root up and over (in the blade's own plane: r out, y up), and its slope
-    const P0 = [r0, 0], P1 = [r0 + 0.2 * out, 1.35 * h], P2 = [r0 + out, (inner ? 0.75 : 0.3) * h];
+    const P0 = [r0, 0], P1 = [r0 + 0.15 * out, 1.45 * h], P2 = [r0 + out, (inner ? 0.8 : 0.45) * h];
     const pt = (t) => [(1 - t) * (1 - t) * P0[0] + 2 * t * (1 - t) * P1[0] + t * t * P2[0], (1 - t) * (1 - t) * P0[1] + 2 * t * (1 - t) * P1[1] + t * t * P2[1]];
     const dir = (t) => [2 * (1 - t) * (P1[0] - P0[0]) + 2 * t * (P2[0] - P1[0]), 2 * (1 - t) * (P1[1] - P0[1]) + 2 * t * (P2[1] - P1[1])];
     const corner = (t, side) => {
@@ -123,8 +124,8 @@ function sageGeometry() {
   const S = GRASS.sage, pos = [], nor = [], aH = [];
   let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let l = 0; l < S.lobes; l++) {
-    const a = 2 * Math.PI * (l + 0.3 * rnd()) / S.lobes, d = l ? S.radius * 0.6 : 0, cx = Math.cos(a) * d, cz = Math.sin(a) * d;
-    const r = S.radius * (l ? 0.7 + 0.2 * rnd() : 1), h = S.height * (l ? 0.7 + 0.2 * rnd() : 1), turn = rnd() * 6.283;
+    const a = 2 * Math.PI * (l + 0.3 * rnd()) / (S.lobes - 1), d = l ? S.radius * 0.75 : 0, cx = Math.cos(a) * d, cz = Math.sin(a) * d;
+    const r = S.radius * (l ? 0.55 + 0.2 * rnd() : 0.85), h = S.height * (l ? 0.6 + 0.25 * rnd() : 1), turn = rnd() * 6.283;
     const v = (k, ring) => {
       const b = turn + 2 * Math.PI * k / S.sides, rr = [0, 0.78, 1.0][ring] * r, y = [1, 0.72, 0.05][ring] * h;
       const p = [cx + Math.cos(b) * rr, y, cz + Math.sin(b) * rr], n = [(p[0] - cx) / r, (y + 0.2 * h) / h, (p[2] - cz) / r], nl = Math.hypot(...n);
@@ -318,10 +319,10 @@ export function makeGrass(app) {
   const C = GRASS.colours, inks = { gold: C.gold.map((c) => ink(c)), green: C.green.map((c) => ink(c)), sage: C.sage.map((c) => ink(c)) };
 
   // ── filling the patch ──
-  const grass = { group, on: true, cut: false, setOn, setCut, count: 0, tris: 0 };
+  const grass = { group, on: true, cut: false, setOn, setCut, count: 0, tris: 0, ms: 0 };
   const built = { L: -1, x: 0, z: 0, R: 0, reach: 0, wide: 1, version: -1, cut: false };
   function fill(L, cx, cz, wide) {
-    const c0 = GRASS.cell, cL = c0 * 2 ** L, R = P.reach * wide * (c0 * 2 ** (L + 1) / keep) * (1 + P.move), found = [];
+    const t0 = performance.now(), c0 = GRASS.cell, cL = c0 * 2 ** L, R = P.reach * wide * (c0 * 2 ** (L + 1) / keep) * (1 + P.move), found = [];
     const I0 = Math.max(0, Math.floor((cx - R - X0) / cL)), I1 = Math.min(Math.ceil((X1 - X0) / cL) - 1, Math.floor((cx + R - X0) / cL));
     const J0 = Math.max(0, Math.floor((cz - R - Z0) / cL)), J1 = Math.min(Math.ceil((Z1 - Z0) / cL) - 1, Math.floor((cz + R - Z0) / cL));
     for (let J = J0; J <= J1; J++) for (let I = I0; I <= I1; I++) {
@@ -352,6 +353,7 @@ export function makeGrass(app) {
     }
     grass.count = filled.grass + filled.sage; grass.tris = filled.grass * perTuft.grass + filled.sage * perTuft.sage;
     Object.assign(built, { L, x: cx, z: cz, R: R / (1 + P.move), reach, wide, version: land.version, cut: grass.cut });
+    grass.ms = Math.round(performance.now() - t0);
   }
 
   // ── each frame: the patch follows the camera, the uniforms follow the distance, the switch plays ──

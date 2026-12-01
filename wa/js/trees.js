@@ -38,7 +38,7 @@
 //   trees.on: whether the trees are switched on;   trees.setOn(on): switched on or off (they grow or sink away)
 //   trees.setCut(on): the trees beyond Washington's line go (the map cut at the state's line: cut.js) or come back
 //   trees.count, trees.tris: how many trees, and triangles, the last frame drew;   trees.placed: how many there are
-//   trees.ms: how long the last placing took (ms);   TREES: every number of the look and the cost
+//   trees.ms: how long the last placing took (ms); trees.cpu: how long the last frame's choosing took (ms);   TREES: every number of the look and the cost
 import * as THREE from 'three';
 import { makeLowPine, lowPineTris, PINE_DEFAULTS } from '../../src/objects/lowTrees/stars.js';
 import { swayMaterial } from '../../src/objects/wind.js';
@@ -87,7 +87,8 @@ export const TREES = {
     shadow: 0.55,                                      // what a tree in a hill's shadow keeps of its light
     beyond: 0.55,                                      // outside Washington a tree's colour is greyed this much, as the land there is
   },
-  tile: { potato: 48, normal: 32, gaming: 32 },        // (km) the tiles the trees are drawn in: bigger on the lowest tier, for fewer draws
+  tile: { potato: 48, normal: 32, gaming: 32 },        // (km) the tiles the trees are drawn in, one draw each: bigger on the lowest tier, for fewer draws
+  patch: 4,                                            // (km) and the patches each tile's trees are counted in: a patch shows the trees its nearest point needs (a divisor of the tiles)
   far: {
     fall: 3,                                           // how fast the trees thin with distance past `keep` (2: about the same number on every part of the screen; 3: the budget spent more on the near forest, which then reads full)
     band: 0.25,                                        // a tree grows over this share of its rank's line: the larger, the slower it comes in
@@ -158,8 +159,8 @@ export function makeTrees(app) {
   const leafMat = patch(leavesSrc.material, 'leaves'), barkMat = patch(trunkSrc.material, 'bark');
 
   const group = new THREE.Group(); group.name = 'trees'; scene.add(group);
-  const trees = { group, on: true, cut: false, count: 0, tris: 0, placed: 0, ms: 0, setOn, setCut };
-  const nx = Math.ceil((X1 - X0) / TILE), nz = Math.ceil((Z1 - Z0) / TILE);
+  const trees = { group, on: true, cut: false, count: 0, tris: 0, placed: 0, ms: 0, cpu: 0, setOn, setCut };
+  const nx = Math.ceil((X1 - X0) / TILE), nz = Math.ceil((Z1 - Z0) / TILE), PATCH = T.patch, v3 = new THREE.Vector3();
   let tiles = [], placedFor = -1;
 
   // ── the tree line, by the style that is on ──
@@ -213,56 +214,91 @@ export function makeTrees(app) {
         placed++;
       }
     }
-    // each tile: its trees by rank, its box (for what is in sight), whether it is wholly beyond Washington
+    // each tile: its trees patch by patch, each patch's by rank; the boxes of both (for what is in sight, and how far)
     for (const t of tiles) drop(t);
     tiles = [];
+    const per = Math.round(TILE / PATCH);
     lists.forEach((list, id) => {
       if (!list.length) return;
-      list.sort((a, b) => a[3] - b[3]);
-      const tx = id % nx, tz = (id / nx) | 0, d = new Float32Array(list.length * STRIDE), ranks = new Float32Array(list.length);
-      let lo = Infinity, hi = -Infinity, beyond = true, tall = 0;
-      list.forEach((t, q) => { d.set(t, q * STRIDE); ranks[q] = t[3]; lo = Math.min(lo, t[1]); hi = Math.max(hi, t[1]); beyond = beyond && t[4] === 1; tall = Math.max(tall, t[6]); });
-      const x0 = X0 + tx * TILE, z0 = Z0 + tz * TILE, reach = tall * T.far.big[0] * 0.7;   // (a tree's crown reaches out about a third of its height: the box allows for it, grown)
-      tiles.push({ d, ranks, n: list.length, beyond, tall, box: new THREE.Box3(new THREE.Vector3(x0 - reach, lo - 1, z0 - reach), new THREE.Vector3(x0 + TILE + reach, hi + tall * T.far.big[0] + 0.1, z0 + TILE + reach)), leaves: null, trunks: null, count: 0 });
+      const tx = id % nx, tz = (id / nx) | 0, x0 = X0 + tx * TILE, z0 = Z0 + tz * TILE;
+      const patchOf = (t) => clamp(Math.floor((t[2] - z0) / PATCH), 0, per - 1) * per + clamp(Math.floor((t[0] - x0) / PATCH), 0, per - 1);
+      for (const t of list) t.push(patchOf(t));
+      list.sort((a, b) => a[STRIDE] - b[STRIDE] || a[3] - b[3]);
+      const n = list.length, d = new Float32Array(n * STRIDE), ranks = new Float32Array(n), starts = [], boxes = [];
+      let beyond = true;
+      list.forEach((t, q) => {
+        d.set(t.slice(0, STRIDE), q * STRIDE); ranks[q] = t[3]; beyond = beyond && t[4] === 1;
+        const reach = t[7] * T.far.big[0] * 0.3;       // (a crown reaches out about a third of its width each way: the box allows for it, grown)
+        if (!q || t[STRIDE] !== list[q - 1][STRIDE]) { starts.push(q); boxes.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity); }
+        const b = boxes.length - 6, up = t[6] * T.far.big[0];
+        boxes[b] = Math.min(boxes[b], t[0] - reach); boxes[b + 1] = Math.min(boxes[b + 1], t[1] - up * T.grow.sink); boxes[b + 2] = Math.min(boxes[b + 2], t[2] - reach);
+        boxes[b + 3] = Math.max(boxes[b + 3], t[0] + reach); boxes[b + 4] = Math.max(boxes[b + 4], t[1] + up); boxes[b + 5] = Math.max(boxes[b + 5], t[2] + reach);
+      });
+      starts.push(n);
+      const np = starts.length - 1, box = new THREE.Box3().makeEmpty(), tall = new Float32Array(np);
+      for (let p = 0; p < np; p++) {
+        box.expandByPoint(v3.fromArray(boxes, 6 * p)).expandByPoint(v3.fromArray(boxes, 6 * p + 3));
+        for (let q = starts[p]; q < starts[p + 1]; q++) tall[p] = Math.max(tall[p], d[q * STRIDE + 6]);
+      }
+      tiles.push({ d, ranks, n, beyond, box, np, starts: Int32Array.from(starts), boxes: Float32Array.from(boxes), tall, dist: new Float32Array(np), want: new Int32Array(np), had: new Int32Array(np), inSight: false, near: Infinity, leaves: null, trunks: null });
     });
     trees.placed = placed; trees.ms = Math.round(performance.now() - t0); placedFor = land.version;
   }
 
-  // a tile's two meshes, made the first time it has trees to show (the pine's own attributes shared by all of them)
-  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  // a tile's two meshes, made the first time it has trees to show: room for as many trees as it has (or the budget
+  // holds), filled each time what it shows changes with the trees it shows, patch by patch (the pine's own
+  // attributes are shared by every tile)
   function make(t) {
-    const matrix = new THREE.InstancedBufferAttribute(new Float32Array(16 * t.n), 16), colour = new THREE.InstancedBufferAttribute(new Float32Array(3 * t.n), 3), info = new THREE.InstancedBufferAttribute(new Float32Array(3 * t.n), 3);
-    for (let q = 0; q < t.n; q++) {
-      const o = q * STRIDE, d = t.d;
-      m4.compose(v3.set(d[o], d[o + 1], d[o + 2]), q4.setFromAxisAngle(UP, d[o + 8]), s3.set(d[o + 7] / H22, d[o + 6] / H22, d[o + 7] / H22)).toArray(matrix.array, 16 * q);
-      colour.array.set([d[o + 9], d[o + 10], d[o + 11]], 3 * q); info.array.set([d[o + 3], d[o + 4], d[o + 5]], 3 * q);
-    }
+    const room = Math.min(t.n, budget);
+    t.matrix = new THREE.InstancedBufferAttribute(new Float32Array(16 * room), 16); t.colour = new THREE.InstancedBufferAttribute(new Float32Array(3 * room), 3);
+    t.info = new THREE.InstancedBufferAttribute(new Float32Array(3 * room), 3);
+    for (const a of [t.matrix, t.colour, t.info]) a.setUsage(THREE.DynamicDrawUsage);
     const part = (src, mat) => {
       const g = new THREE.BufferGeometry();
       for (const [name, a] of Object.entries(src.geometry.attributes)) g.setAttribute(name, a);
-      g.setAttribute('aTree', info);
-      const im = new THREE.InstancedMesh(g, mat, t.n);
-      im.instanceMatrix = matrix; im.instanceColor = colour; im.frustumCulled = false; im.count = 0; im.visible = false;
+      g.setAttribute('aTree', t.info);
+      const im = new THREE.InstancedMesh(g, mat, room);
+      im.instanceMatrix = t.matrix; im.instanceColor = t.colour; im.frustumCulled = false; im.count = 0; im.visible = false;
       group.add(im);
       return im;
     };
-    t.leaves = part(leavesSrc, leafMat); t.trunks = part(trunkSrc, barkMat);
+    t.leaves = part(leavesSrc, leafMat); t.trunks = part(trunkSrc, barkMat); t.had.fill(-1);
+  }
+  // the trees a tile shows written into its meshes: each patch's first `want` (its lowest ranks), one after another
+  function fill(t) {
+    const M = t.matrix.array, Cc = t.colour.array, I = t.info.array, d = t.d, room = M.length / 16;
+    let o = 0;
+    for (let p = 0; p < t.np; p++) {
+      for (let q = t.starts[p], end = q + t.want[p]; q < end && o < room; q++, o++) {
+        const a = q * STRIDE, c = Math.cos(d[a + 8]), s = Math.sin(d[a + 8]), w = d[a + 7] / H22, h = d[a + 6] / H22, m = 16 * o;
+        M[m] = c * w; M[m + 1] = 0; M[m + 2] = -s * w; M[m + 3] = 0; M[m + 4] = 0; M[m + 5] = h; M[m + 6] = 0; M[m + 7] = 0;   // (turned about the upright, and sized: three's own makeRotationY, scaled)
+        M[m + 8] = s * w; M[m + 9] = 0; M[m + 10] = c * w; M[m + 11] = 0; M[m + 12] = d[a]; M[m + 13] = d[a + 1]; M[m + 14] = d[a + 2]; M[m + 15] = 1;
+        Cc[3 * o] = d[a + 9]; Cc[3 * o + 1] = d[a + 10]; Cc[3 * o + 2] = d[a + 11]; I[3 * o] = d[a + 3]; I[3 * o + 1] = d[a + 4]; I[3 * o + 2] = d[a + 5];
+      }
+      t.had[p] = t.want[p];
+    }
+    for (const [a, k] of [[t.matrix, 16], [t.colour, 3], [t.info, 3]]) { a.updateRange.offset = 0; a.updateRange.count = o * k; a.needsUpdate = true; }
+    return o;
   }
   // (the geometry let go keeps the pine's own attributes alive for the next: three uploads them again when next drawn)
   function drop(t) { for (const im of [t.leaves, t.trunks]) if (im) { group.remove(im); im.geometry.dispose(); } }
 
   // ── each frame: what is in sight, the share kept that fits the budget, the growing ──
-  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
-  const upTo = (ranks, n, r) => { let a = 0, b = n; while (a < b) { const c = (a + b) >> 1; if (ranks[c] < r) a = c + 1; else b = c; } return a; };   // how many ranks are under r
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), pbox = new THREE.Box3();
+  const upTo = (ranks, a, b, r) => { const from = a; while (a < b) { const c = (a + b) >> 1; if (ranks[c] < r) a = c + 1; else b = c; } return a - from; };   // how many of ranks[a..b) are under r
   let keep = 0, shown = 0, cutT = 0;
   const kept = (dist, K) => Math.min(1, Math.pow(K / dist, T.far.fall));
-  // how many of a tile's trees show at a share kept K, and whether its trunks are worth drawing
-  const countAt = (t, K) => {
-    const k = kept(t.dist, K), big = Math.min(T.far.big[0], Math.pow(1 / Math.max(k, 1e-4), T.far.big[1]));
-    return t.tall * big * uniforms.uTreeKeep.value.z / t.dist < T.far.px ? 0 : upTo(t.ranks, t.n, k);
+  // how many of a patch's trees show at a keep of K: those whose rank is under the share kept at its nearest point,
+  // unless even its tallest tree, grown, would be too small to see from there
+  const countAt = (t, p, K) => {
+    const dist = t.dist[p];
+    if (dist < 0) return 0;                             // (out of sight)
+    const k = kept(dist, K), big = Math.min(T.far.big[0], Math.pow(1 / Math.max(k, 1e-4), T.far.big[1]));
+    return t.tall[p] * big * uniforms.uTreeKeep.value.z / dist < T.far.px ? 0 : upTo(t.ranks, t.starts[p], t.starts[p + 1], k);
   };
   app.onFrame((dt) => {
     if (!app.style || !land.version) return;
+    const t0 = performance.now();
     if (placedFor !== land.version) { place(); shown = 0; }   // (a new land: the trees stood on it again, and grown in afresh)
     const target = trees.on ? 1 : 0, step = dt ? dt / T.grow.time : 1;   // (a frame drawn by itself, as the probe does, shows them settled)
     shown = shown < target ? Math.min(target, shown + step) : Math.max(target, shown - step);
@@ -272,30 +308,39 @@ export function makeTrees(app) {
     uniforms.uTreeGrow.value.x = shown; uniforms.uTreeGrow.value.y = cutT;
     uniforms.uTreeKeep.value.z = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));   // (CSS px a unit makes 1 km away)
     camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // what is in sight, tile by tile and patch by patch, and how far each patch is
     const eye = camera.position, seen = [];
     for (const t of tiles) {
       t.inSight = !(trees.cut && cutT >= 1 && t.beyond) && frustum.intersectsBox(t.box);
-      if (t.inSight) { t.dist = Math.max(t.box.distanceToPoint(eye), 0.5); seen.push(t); }
+      if (!t.inSight) continue;
+      seen.push(t); t.near = Infinity;
+      for (let p = 0; p < t.np; p++) {
+        pbox.min.fromArray(t.boxes, 6 * p); pbox.max.fromArray(t.boxes, 6 * p + 3);
+        t.dist[p] = frustum.intersectsBox(pbox) ? Math.max(pbox.distanceToPoint(eye), 0.5) : -1;
+        if (t.dist[p] >= 0) t.near = Math.min(t.near, t.dist[p]);
+      }
     }
-    // the largest share kept whose trees fit the budget (halving between a near and a far keep, on a log scale)
-    const total = (K) => { let s = 0; for (const t of seen) s += countAt(t, K); return s; };
+    // the largest keep whose trees fit the budget (halving between a near and a far keep, on a log scale)
+    const total = (K) => { let s = 0; for (const t of seen) for (let p = 0; p < t.np; p++) s += countAt(t, p, K); return s; };
     let lo = 1, hi = 4000;
     if (total(hi) <= budget) lo = hi;
-    else for (let it = 0; it < 22; it++) { const mid = Math.sqrt(lo * hi); if (total(mid) <= budget) lo = mid; else hi = mid; }
-    keep = keep ? keep + (lo - keep) * Math.min(1, dt / T.far.ease) : lo;
-    if (!dt) keep = lo;                                 // (a single frame drawn by itself, as the probe does: no easing)
+    else for (let it = 0; it < 16; it++) { const mid = Math.sqrt(lo * hi); if (total(mid) <= budget) lo = mid; else hi = mid; }
+    keep = keep && dt ? keep + (lo - keep) * Math.min(1, dt / T.far.ease) : lo;   // (eased, so the forest settles rather than jumps; a frame drawn by itself, as the probe does, not)
     uniforms.uTreeKeep.value.x = keep;
+    // each tile's trees written again where what it shows has changed
     let count = 0, tris = 0;
     for (const t of tiles) {
-      const c = t.inSight ? countAt(t, keep) : 0;
+      let c = 0;
+      if (t.inSight) for (let p = 0; p < t.np; p++) c += (t.want[p] = countAt(t, p, keep));
       if (c && !t.leaves) make(t);
       if (!t.leaves) continue;
+      if (c) { let same = true; for (let p = 0; p < t.np && same; p++) same = t.want[p] === t.had[p]; if (!same) c = fill(t); else c = t.leaves.count; }
       t.leaves.count = c; t.leaves.visible = c > 0;
-      const bark = t.dist < T.far.trunk ? c : 0;
+      const bark = t.inSight && t.near < T.far.trunk ? c : 0;
       t.trunks.count = bark; t.trunks.visible = bark > 0;
       count += c; tris += c * leafTris + bark * trunkTris;
     }
-    trees.count = count; trees.tris = tris;
+    trees.count = count; trees.tris = tris; trees.cpu = performance.now() - t0;
   });
 
   function setOn(on) { trees.on = !!on; }
