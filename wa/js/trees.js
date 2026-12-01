@@ -34,7 +34,7 @@
 //
 //   makeTrees(app) -> trees
 //     app: { renderer, scene, camera, tier, data, land, mesh, onFrame, style, cut } (main.js)
-//   trees.group: the THREE.Group of every tile's meshes (in the scene)
+//   trees.group: the THREE.Group of every tile's meshes (in the scene);   trees.uniforms: the shader's own (GROW_GLSL)
 //   trees.on: whether the trees are switched on;   trees.setOn(on): switched on or off (they grow or sink away)
 //   trees.setCut(on): the trees beyond Washington's line go (the map cut at the state's line: cut.js) or come back
 //   trees.count, trees.tris: how many trees, and triangles, the last frame drew;   trees.placed: how many there are
@@ -159,7 +159,7 @@ export function makeTrees(app) {
   const leafMat = patch(leavesSrc.material, 'leaves'), barkMat = patch(trunkSrc.material, 'bark');
 
   const group = new THREE.Group(); group.name = 'trees'; scene.add(group);
-  const trees = { group, on: true, cut: false, count: 0, tris: 0, placed: 0, ms: 0, cpu: 0, setOn, setCut };
+  const trees = { group, uniforms, on: true, cut: false, count: 0, tris: 0, placed: 0, ms: 0, cpu: 0, setOn, setCut };
   const nx = Math.ceil((X1 - X0) / TILE), nz = Math.ceil((Z1 - Z0) / TILE), PATCH = T.patch, v3 = new THREE.Vector3();
   let tiles = [], placedFor = -1;
 
