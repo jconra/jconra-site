@@ -27,7 +27,7 @@
 //   shape(ctx) -> Float32Array on G: the land's heights before the page cuts roads, water and shores into them (the
 //     style's own array, filled again at each call: read it before calling again)
 //   paint: { glsl, uniforms, map }: the colouring of mountain country (ground.js's hook)
-//   RELIEF: every number of the shape;   PAINT_SET: the paint's numbers that are not colours
+//   RELIEF: every number of the look (the paint's colours are with its uniforms)
 import * as THREE from 'three';
 import { ink } from '../sky.js';
 import { clamp, smooth, blur, minFilter, maxFilter, at, noise } from '../fields.js';
@@ -35,7 +35,7 @@ import { KIND } from '../water.js';
 
 export const info = { id: 'relief', name: 'Carved relief', blurb: 'The real ridges and valleys, cleaned up and stood tall, like a museum relief model' };
 
-// every number that shapes the mountains
+// every number that shapes the mountains, and under `paint` the paint's numbers
 export const RELIEF = {
   mtn: [0.04, 0.6],                                    // how mountainous (land.mtn) a cell must be for the style to touch it, and to have all of it
   clean: 2.2,                                          // (cells) the land smoothed this much first
@@ -70,17 +70,15 @@ export const RELIEF = {
   },
   blend: 0.8,                                          // (map units) how softly a cone meets the ridges round it
   valleys: [3, 0.5],                                   // (km) on a cone's flanks, the land's own valleys (what lies under the land blurred over this) are kept this much
-};
-
-// the paint's numbers that are not colours
-export const PAINT_SET = {
-  snowLine: [2250, 1800, 260, 480],                    // (m) the snow line on the dry east and the wet west; how far lower a north face has it; how far noise moves it
-  gully: 700,                                          // (m) how far higher the snow line is on a sharp ridge (and a little lower down a gully)
-  rockFrom: [0.5, 0.72],                              // the slope from which rock shows, and at which it is all rock
-  meadowDeep: 330,                                     // (m) how far under the snow line the meadow reaches
-  carve: 0.34,                                         // how much lighter a ridge is painted, and darker a gully
-  strata: [140, 0.12, 0.18],                           // (m) a band of rock's thickness; how far one band differs from the next; how dark the seam between them
-  gouge: [2, 0.22, 1.4, 0.45, 0.1],                     // the gouges close up: (km) the squares each has its own from; how far apart across the slope, and how long down it; how much lighter and darker; (km) a pixel's size on the ground by which they are gone
+  paint: {                                             // the paint's numbers that are not colours
+    snowLine: [2250, 1800, 260, 480],                  // (m) the snow line on the dry east and the wet west; how far lower a north face has it; how far noise moves it
+    gully: 700,                                        // (m) how far higher the snow line is on a sharp ridge (and a little lower down a gully)
+    rockFrom: [0.5, 0.72],                             // the slope from which rock shows, and at which it is all rock
+    meadowDeep: 330,                                   // (m) how far under the snow line the meadow reaches
+    carve: 0.34,                                       // how much lighter a ridge is painted, and darker a gully
+    strata: [140, 0.12, 0.18],                         // (m) a band of rock's thickness; how far one band differs from the next; how dark the seam between them
+    gouge: [2, 0.22, 1.4, 0.45, 0.1],                  // the gouges close up: (km) the squares each has its own from; how far apart across the slope, and how long down it; how much lighter and darker; (km) a pixel's size on the ground by which they are gone
+  },
 };
 
 // ── the shape ─────────────────────────────────────────────────────────────────
@@ -204,7 +202,7 @@ export function shape(ctx) {
 }
 
 // ── the paint ─────────────────────────────────────────────────────────────────
-const V2 = (a, b) => new THREE.Vector2(a, b), V3 = (a, b, c) => new THREE.Vector3(a, b, c), V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d), P = PAINT_SET;
+const V2 = (a, b) => new THREE.Vector2(a, b), V3 = (a, b, c) => new THREE.Vector3(a, b, c), V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d), P = RELIEF.paint;
 export const paint = {
   map: own,
   uniforms: {

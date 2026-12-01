@@ -54,7 +54,7 @@ export const STORY = {
     jitter: 0.4,                                       // how far a spot moves off its grid point, as a share of the pitch
     gap: [8.2, 6.0],                                   // (km) the least distance between two tops in gentle country and in jagged country
     jag: [650, 1500],                                  // (m of relief within 5 km) gentle up to the first, wholly jagged from the second (the North Cascades)
-    mtn: 0.38,                                         // no peak stands where mtn is under this
+    mtn: 0.45,                                         // no peak stands where mtn is under this
     look: 2.5,                                         // (km) a peak is as tall as the highest real ground within this of its top
     more: 1.2,                                         // (map units) and this much taller again where the country is wholly mountain (so the lower ranges have peaks too)
     valley: -0.5,                                      // (map units) no peak stands where the real ground is this much lower than the swell round it: the big valleys are left open
@@ -72,12 +72,12 @@ export const STORY = {
     under: 0.3,                                        // (map units) and none is taller than this under the canyon the page cuts round a river or a lake (land.js's LAND.wall)
     named: 1.0,                                        // a named summit stands at this share of its true height (lifted)
     heroes: { 'Mount Olympus': 1.15 },                 // and these this much taller and wider again: Olympus over its ring of peaks
-    major: [0.3, 1.2, 1.15, 1.15],                     // a share of the peaks are big ones, this much wider, taller and further from the next; the rest are a little smaller (by the same over 1.2 x 1.05): a rhythm of big and small
+    major: [0.3, 1.2, 1.15, 1.15],                     // a share of the peaks are big ones, this much wider, taller and further from the next; the rest a little smaller (1.05 over the same): a rhythm of big and small
   },
   crest: { boost: 0.14, reach: 14 },                   // a peak within `reach` km of a crest line stands up to `boost` taller
-  snow: { from: 1450, full: 2700, cap: [-0.25, 0.5], spare: 250 },   // (spare: m) // (m) a peak whose top is at `from` has its snow line `cap[0]` of its height ABOVE the top (so rock only, no snow); one at `full` is white over the top cap[1] of it
+  snow: { from: 1450, full: 2700, cap: [-0.25, 0.5], spare: 250 },   // (m) a peak whose top is at `from` has its snow line `cap[0]` of its height ABOVE the top (so rock only, no snow), and `spare` m more; one at `full` is white over the top cap[1] of it
   gorge: { rise: 1.6, reach: 12 },                     // the Columbia Gorge (a feature in the landmarks): the swell raised this much (map units) along it, out to `reach` km, for the river to cut its gorge through
-  ridges: { step: 3, along: 3.8, north: [0.5, 1.6, 4], south: [0.55, 2, 7], lift: 1.12, zone: 3.5, spurs: ['Wenatchee Mountains'] },   // the fold belt: a loaf every `step` km, `along` km long each way; across: a share of the landmark's width, at least and at most (km), north and south; the real crest's height over the swell times `lift`; no other peak within `zone` km of one
+  ridges: { step: 3, along: 3.8, north: [0.4, 1.4, 3], south: [0.55, 2, 7], lift: 1.35, more: 0.5, zone: 3.5, spurs: ['Wenatchee Mountains'] },   // the fold belt: a loaf every `step` km, `along` km long each way; across: a share of the landmark's width, at least and at most (km), north and south; the real crest's height over the swell times `lift`, and `more` (map units); no other peak within `zone` km of one
   bank: { slope: 0.9, reach: 3 },                      // near water the ground is at least the water's level and `slope` more a km (but never above the plain land): in full to half of `reach` km, not at all past it
   carve: { depth: 0, slope: 0.6, reach: 2.5 },         // and by a river or a lake no higher than the plain land or the water's level, `depth` and `slope` more a km, whichever is higher (the page spares the first km of a river from its canyons, so that a volcano can stand where its rivers rise: this cuts them a gully down the cone instead)
   potato: 1.2,                                         // on the lowest tier (a point every km) the peaks are this much bigger and further apart, so each still has points enough to be a peak
@@ -91,7 +91,7 @@ export const STORY = {
     'Mount Baker': { foot: 10, top: 1, tip: 0.12, flare: 1.75, ribs: [9, 0.1], clear: 0.8, snow: 0.62 },
     'Glacier Peak': { foot: 9, top: 1, tip: 0.14, flare: 1.6, ribs: [7, 0.1], clear: 0.85, snow: 0.52 },
     'Mount Hood': { foot: 9, top: 1, tip: 0.07, flare: 1.9, ribs: [8, 0.12], clear: 0.8, snow: 0.55 },
-    'Mount St. Helens': { foot: 9, top: 1, tip: 0.05, flare: 1.45, ribs: [8, 0.06], clear: 0.8, snow: 0.18, cut: 0.76, crater: { r: 1.9, depth: 0.4, open: 5, drop: 3 } },   // cut: the cone ends at this share of the height it would have reached; crater: its radius (km), how deep (a share of the cone's height), how far it runs open to the north (km), and how far its floor falls along that
+    'Mount St. Helens': { foot: 9, top: 1, tip: 0.05, flare: 1.45, ribs: [8, 0.06], clear: 0.8, snow: 0.18, cut: 0.76, crater: { r: 2.3, depth: 0.42, open: 3.5, drop: 2.2 } },   // cut: the cone ends at this share of the height it would have reached; crater: its radius (km), how deep (a share of the cone's height), how far it runs open to the north (km), and how far its floor falls along that
   },
 };
 
@@ -131,12 +131,12 @@ export const paint = {
       vec3 c = mix(cover, forest, iceIn(cover));
       c = mix(c, forest, kSkirt.x * clamp(1.5 * gCover.r, 0.0, 1.0));
       c = mix(c, kMeadow * (0.9 + 0.2 * gGrain.g), 0.7 * meadow);
-      c = mix(c, mix(kRockShade, kRock, 0.55 + 0.45 * gGrain.a), rock);
+      c = mix(c, mix(kRockShade, kRock, 0.7 + 0.3 * gGrain.a), rock);
       // St Helens: pumice grey round the crater and out over the blast zone to the north
       vec2 h = (p - kHelens.xy) / kHelens.z; h.y = h.y > 0.0 ? h.y * 1.5 : h.y * 0.75;
-      c = mix(c, kAsh * (0.85 + 0.3 * gGrain.a), 0.85 * (1.0 - smoothstep(0.6, 1.0, length(h))));
+      c = mix(c, kAsh * (0.92 + 0.16 * gGrain.a), 0.85 * (1.0 - smoothstep(0.6, 1.0, length(h))));
       c *= mix(vec3(1.0), kTint, kSkirt.y * away);
-      return mix(c, mix(kSnow, kSnowShade, away), snow);
+      return mix(c, mix(kSnow, kSnowShade, 0.8 * away), snow);
     }`,
 };
 
@@ -184,7 +184,6 @@ const buttresses = (count, a, b, width) => {
 let keep = null;
 
 export function shape(ctx) {
-  const __t0 = performance.now(); let __l = __t0; globalThis.__sbt = {}; const __T = (k) => { const t = performance.now(); globalThis.__sbt[k] = Math.round(t - __l); __l = t; };
   const { G: { w, h, cell }, base, mtn, relief, road, shore, lift, unlift } = ctx, { blur, smooth, lerp } = ctx.fields;
   const n = w * h, S = STORY, P = S.peaks, big = ctx.tier === 'potato' ? S.potato : 1, marks = ctx.landmarks || { peaks: [], ranges: [] };
   if (!keep) keep = { out: new Float32Array(n), add: new Float32Array(n), reach: new Float32Array(n), owner: new Int32Array(n), lobe: new Float32Array(n), fold: new Float32Array(n), px: new Uint8Array(4 * n) };
@@ -194,11 +193,9 @@ export function shape(ctx) {
   const cellAt = (x, z) => { const i = Math.round(iOf(x)), j = Math.round(jOf(z)); return i < 0 || j < 0 || i >= w || j >= h ? -1 : j * w + i; };
   const made = [];                                     // every peak, cone and loaf made: { line, riseM } for the paint
 
-  __T('reach');
   // 1. REACH
   for (let k = 0; k < n; k++) reach[k] = smooth(S.edge[0], S.edge[1], mtn[k]);
 
-  __T('swell');
   // 2. THE SWELL: the land smoothed (`soft`), and its height over the floor lowered as far as the style has its way
   const soft = blur(base, w, h, S.swell.blur), swell = new Float32Array(soft), floor = lift(S.swell.floor);
   for (let k = 0; k < n; k++) if (swell[k] > floor) swell[k] -= S.swell.lower * reach[k] * (swell[k] - floor);
@@ -250,7 +247,6 @@ export function shape(ctx) {
     return { line: topM - cap * riseM + S.snow.spare * (1 - smooth(0, 0.15, cap)), riseM, rise: Math.max(1e-3, topY - footY) };   // (spare: a top that should have no snow keeps none where a neighbour's smooth join lifts it a little)
   };
 
-  __T('fold');
   // 3. THE FOLD RIDGES: long low loaves down each crest, steep north and gentle south
   const R = S.ridges;
   for (const range of marks.ranges) {
@@ -263,7 +259,7 @@ export function shape(ctx) {
       for (let s = a ? 1 : 0; s <= steps; s++) {
         const x = ax + (bx - ax) * s / steps, z = az + (bz - az) * s / steps, c = cellAt(x, z);
         if (c < 0) continue;
-        const top = swell[c] + Math.max(0, highest(x, z, 1.5) - swell[c]) * R.lift * (1 + S.peaks.vary * 0.5 * (hash(a, s, 3) - 0.5)), rise = top - swell[c], id = made.length;
+        const top = swell[c] + (Math.max(0, highest(x, z, 1.5) - swell[c]) * R.lift + R.more) * (1 + S.peaks.vary * 0.5 * (hash(a, s, 3) - 0.5)), rise = top - swell[c], id = made.length;
         made.push(paintOf(top, swell[c]));
         // (in the loaf's own frame: `along` the crest, and across it to the north or the south of it)
         forCells(x, z, Math.max(R.along, south) * 1.6 + R.zone, (k, dx, dz) => {
@@ -277,7 +273,6 @@ export function shape(ctx) {
     }
   }
 
-  __T('volc');
   // 4. THE VOLCANOES
   const peakAt = [];                                   // the tops made so far, for the gaps: [x, z, gap (km)]
   for (const v of volcanoes) {
@@ -300,7 +295,6 @@ export function shape(ctx) {
     peakAt.push([v.x, v.z, v.foot * v.clear]);
   }
 
-  __T('peaks-start');
   // 5. THE PEAKS: the named ones first, then the spots on the grid, highest first
   // (the height the page's canyons let the ground stand at, by the nearest river or lake: LAND.wall, as land.js has it)
   const canyon = (c) => { const W = LAND.wall, d = Math.max(0, shore.d[c]), past = Math.max(0, d - W.free); return base[c] + W.foot + W.slope * d + W.open * past * past; };
@@ -335,14 +329,12 @@ export function shape(ctx) {
   for (let row = 0, z = Z; z < Z + h * cell; row++, z += dz) for (let col = 0, x = X + (row % 2) * P.pitch / 2; x < X + w * cell; col++, x += P.pitch) {
     tryAt(x + P.jitter * P.pitch * (2 * hash(col, row, 5) - 1), z + P.jitter * dz * (2 * hash(col, row, 6) - 1), false);
   }
-  __T('spots');
   spots.sort((a, b) => b.rank - a.rank);
   const kept = [];
   for (const s of spots) {
     if (s.top - swell[s.c] < P.least || !room(s.x, s.z, s.named ? 0 : s.gap)) continue;
     kept.push(s); buckets[bucketOf(s.x, s.z)].push(s.x, s.z, s.named ? s.gap * 0.8 : s.gap);
   }
-  __T('kept');
   for (const s of kept) {
     const rise = s.top - swell[s.c], ix = Math.round(s.x * 8), iz = Math.round(s.z * 8), id = made.length;
     made.push(paintOf(s.top, swell[s.c]));
@@ -356,7 +348,6 @@ export function shape(ctx) {
     });
   }
 
-  __T('stamp');
   // 6. MADE: the swell and what stands on it, as far as the style has its way; near water never sunk under the plain land
   for (let k = 0; k < n; k++) {
     const r = Math.max(reach[k], fold[k]);
@@ -377,6 +368,5 @@ export function shape(ctx) {
   paint.map = { data: px, filter: 'linear' };
   const helens = volcanoes.find((v) => v.crater);
   if (helens) paint.uniforms.kHelens.value.set(helens.x, helens.z - 2.5, 7.5, 0);
-  __T('made');
   return out;
 }
