@@ -58,7 +58,7 @@ export const TOWNS = {
   people: {
     house: 100,                                        // the people a house stands for
     storey: 40,                                        // the people a storey of an apartment block stands for
-    beyond: 600,                                       // beyond Washington: the people taken to live in a cell wholly built up (no count there)
+    beyond: 450,                                       // beyond Washington: the people taken to live in a cell wholly built up (no count there)
   },
   flats: {
     from: [700, 2600],                                 // (people in a half-km cell) where blocks begin, and where they hold nearly everyone
@@ -112,7 +112,7 @@ export const TOWNS = {
   },
   windows: { storey: 0.032, bay: 0.028, lit: 0.22, towersLit: 0.5, blocksLit: 0.15, glow: 0.9, crown: 0.55 },   // (map units) a window's storey and bay; the share of windows lit in a building that has any, the share of towers and blocks that have; how bright a lit window and a crown glow
   budget: { potato: 200000, normal: 600000, gaming: 1200000 },   // the most triangles of buildings a frame draws, by tier
-  tile: { potato: 48, normal: 32, gaming: 32 },        // (km) the tiles the buildings are drawn in: bigger on the lowest tier, for fewer draws
+  tile: { potato: 32, normal: 40, gaming: 48 },        // (km) the tiles the buildings are drawn in: a draw for each kind in each, so bigger tiles are fewer draws, but a tile is thinned all at once, by its nearest point, so smaller ones hold the budget better (the lowest tier needs that most)
   far: {
     fall: 3,                                           // how fast the buildings thin with distance past `keep`, as the trees
     band: 0.25,                                        // a building grows over this share of its rank's line
