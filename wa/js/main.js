@@ -48,6 +48,8 @@ import { makeUI } from './ui.js';
 import { makeOverlay } from './overlay.js';
 import { makeLines } from './lines.js';
 import { makeLabels } from './labels.js';
+import { makeTrees } from './trees.js';
+import { makeGrass } from './grass.js';
 import { STYLES } from './ranges/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -278,7 +280,10 @@ try {
   await say('Painting the land');
   app.sky = makeSky(app); app.ground = await timed('ground', () => makeGround(app));
   onFrame(glide);                                                       // (the camera's glide first: the lines and the names follow where it has put the camera)
-  app.overlay = makeOverlay(app); app.lines = makeLines(app); app.labels = makeLabels(app); app.cut = makeCut(app); app.ui = makeUI(app);
+  app.overlay = makeOverlay(app); app.lines = makeLines(app); app.labels = makeLabels(app); app.cut = makeCut(app);
+  app.trees = makeTrees(app);                                         // (the forest's little pines: trees.js)
+  app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
+  app.ui = makeUI(app);
   app.mesh.setMaterial(app.ground.material); scene.add(app.mesh.group);
   const asked = STYLES.find((s) => s.info.id === Q.get('style'));
   if (Q.has('style') && !asked) console.warn(`The map has no range style called "${Q.get('style')}"; it opens on "${STYLES[0].info.id}".`);

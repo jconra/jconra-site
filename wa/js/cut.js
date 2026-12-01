@@ -51,6 +51,8 @@ export function makeCut(app) {
     ground.setCut(cut.on); wall.visible = cut.on; mesh.skirt.visible = !cut.on;
     if (app.lines) app.lines.setCut(cut.on);
     if (app.labels) app.labels.setCut(cut.on);
+    if (app.trees) app.trees.setCut(cut.on);
+    if (app.grass) app.grass.setCut(cut.on);
     const box = document.getElementById('lCut'); if (box) box.checked = cut.on;   // (the panel's switch says so, however it was set)
   }
   return cut;
