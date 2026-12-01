@@ -11,6 +11,10 @@
 // than once along their length, each name turned along its river), the towns over the border in a paler hand, and,
 // while that layer is on, the districts' numbers.
 //
+// WHICH KINDS. Every name has a sort (SORTS below: the big cities, the peaks, the lakes ...), and each sort can be
+// switched off (the Filters panel, filters.js, does it: setAllow). The peaks' and the passes' heights are switched by
+// themselves: without them a peak's name is its name alone.
+//
 // WHICH SHOW. Each name has a rank (lower is more important) and the zoom at which it comes in, measured as the km
 // one pixel of the screen spans at the name's own place. Every so often while the camera moves, and once when it
 // stops, the names are gone through in rank order: a name shows if the camera is close enough for it, its place is on
@@ -23,10 +27,15 @@
 //     labels.setOn(on): all names shown or hidden;   labels.on
 //     labels.setCut(on): the map cut at Washington's line: the names beyond it hidden;   labels.cut
 //     labels.setDistricts(on): the districts' numbers among them (they take the overlay's colours);   labels.districts
+//     labels.setAllow({ sort: on, ... , peakHeights, passHeights }): which sorts of name may show (SORTS), and whether the
+//       peaks' and the passes' heights are written; any left out stay as they were;   labels.allow
 //     labels.settle(): the names gone through now and put in place at once, without waiting for the camera to stop
 //       (for the probe, whose pictures are taken with the loop stopped)
 //     labels.showing(): the words of the names showing now, most important first
-//     labels.items: every name, most important first ({ kind, text, x, z, rank, upTo, from, shown, ... }: for the probe)
+//     labels.items: every name, most important first ({ kind, sort, text, x, z, rank, upTo, from, shown, box, of, ... }:
+//       box is where it stands on the screen while it shows ([left, top, width, height], CSS px), and of is what it names
+//       ({ what: 'place' | 'peak' | 'pass' | 'sea' | 'lake' | 'river' | 'district', it: the data file's own entry }): for
+//       the probe, and for the card a name gives when it is pointed at (hover.js)
 import * as THREE from 'three';
 import { X0, X1, Z0, Z1 } from './proj.js';
 import { clamp, resample, at as fieldAt } from './fields.js';
@@ -47,7 +56,9 @@ export const NAMES = {
   lift: { town: 0.15, peak: 0.25, water: 0.05 },       // (map units) how far over the ground a name's place is taken to be, for the test against the mountains
   summit: 3,                                           // (km) a peak's name is hidden only by ground further than this from its top toward the camera
   riverEvery: 160,                                     // (km) a great river (rank 1) is named this often along its length
+  riverAgain: 0.45,                                    // (km a pixel) but only its first name shows from further off than this, so the whole state is not written over with the Columbia
   feet: 3.28084,
+  sorts: { centre: 20000, town: 2000 },                // (people, a census-designated place counting `cdp` of its own) a place this big that is not a big city is among the cities' names, and this big among the towns'; smaller, among the small places'
   // each kind of name: its rank (lower is gone through first; within a kind the bigger first), and the most km a pixel
   // may span at its place for it to show (Infinity: from anywhere). The towns that are neither big cities nor centres
   // rank from 40 by their people (townPx above says when each comes in)
@@ -73,6 +84,9 @@ export const NAMES = {
 };
 const O = NAMES.order;
 
+// the sorts of name, each switched on or off by itself (filters.js names them for the panel)
+export const SORTS = ['cities', 'centres', 'towns', 'small', 'beyond', 'volcanoes', 'peaks', 'passes', 'seas', 'bays', 'lakes', 'bigRivers', 'rivers', 'districtNumbers'];
+
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const feet = (m) => `${fmt(Math.round(m * NAMES.feet / 10) * 10)} ft`;   // (to the nearest 10 ft: the data's heights are whole metres)
 const inside = (x, z) => x > X0 && x < X1 && z > Z0 && z < Z1;
@@ -81,14 +95,14 @@ export function makeLabels(app) {
   const { data, land, mesh, camera, controls } = app;
   const layer = document.getElementById('labels');
   const items = [];
-  const labels = { on: true, districts: false, cut: false, setOn, setDistricts, setCut, settle, showing, items };
+  const labels = { on: true, districts: false, cut: false, allow: { peakHeights: true, passHeights: true }, setOn, setDistricts, setCut, setAllow, settle, showing, items };
 
-  // a name: its element, its place, its rank, and from how far off (km a pixel) to how near it shows
-  const add = (kind, cls, html, x, z, rank, upTo = Infinity, from = 0, extra = {}) => {
+  // a name: its sort, what it names, its element, its place, its rank, and from how far off (km a pixel) to how near it shows
+  const add = (sort, of, kind, cls, html, x, z, rank, upTo = Infinity, from = 0, extra = {}) => {
     if (!inside(x, z)) return null;
     const el = document.createElement('div');
     el.className = `lab ${cls}`; el.innerHTML = html;
-    const item = { kind, el, text: el.textContent, x, z, rank, upTo, from, y: 0, ver: -1, shown: false, gone: 0, w: 0, h: 0, out: fieldAt(land.inWA, land.G, x, z) < 0.5, ...extra };   // (out: beyond Washington's line, so gone when the map is cut there)
+    const item = { kind, sort, of, el, text: el.textContent, x, z, rank, upTo, from, y: 0, ver: -1, shown: false, gone: 0, w: 0, h: 0, box: null, out: fieldAt(land.inWA, land.G, x, z) < 0.5, ...extra };   // (out: beyond Washington's line, so gone when the map is cut there)
     layer.appendChild(el); items.push(item);
     return item;
   };
@@ -106,22 +120,23 @@ export function makeLabels(app) {
       const rank = isBig ? O.city[0] + 1 / w : isCentre ? O.centre[0] + 1 / w : 40 + (6 - Math.log10(Math.max(10, w))) * 5;   // (a town of 1,000,000 at 40, of 1,000 at 55)
       let upTo = isBig || isCentre ? Infinity : clamp(w / NAMES.townPx, 0.015, 4);
       if (group.of.includes(p.name)) upTo = Math.min(upTo, group.at);
-      add('town', `town ${cls}`, `${dot}<span>${esc(p.name)}</span>`, p.x, p.z, rank, upTo);
+      const sort = isBig || p.name === NAMES.capital ? 'cities' : isCentre || w >= NAMES.sorts.centre ? 'centres' : w >= NAMES.sorts.town ? 'towns' : 'small';
+      add(sort, { what: 'place', it: p }, 'town', `town ${cls}`, `${dot}<span>${esc(p.name)}</span>`, p.x, p.z, rank, upTo);
     }
     if (members.length) {
       const x = members.reduce((s, p) => s + p.x, 0) / members.length, z = members.reduce((s, p) => s + p.z, 0) / members.length;
-      add('town', 'town centre', `<i class="dot"></i><span>${esc(group.name)}</span>`, x, z, O.centre[0], Infinity, group.at);
+      add('centres', { what: 'group', it: { name: group.name, of: members } }, 'town', 'town centre', `<i class="dot"></i><span>${esc(group.name)}</span>`, x, z, O.centre[0], Infinity, group.at);
     }
-    for (const p of data.places.context || []) add('town', 'town beyond', `<i class="dot"></i><span>${esc(p.name)}</span>`, p.x, p.z, O.beyond[0] + 1 / p.pop, clamp(p.pop / (2 * NAMES.townPx), 0.03, O.beyond[1]));
+    for (const p of data.places.context || []) add('beyond', { what: 'place', it: p }, 'town', 'town beyond', `<i class="dot"></i><span>${esc(p.name)}</span>`, p.x, p.z, O.beyond[0] + 1 / p.pop, clamp(p.pop / (2 * NAMES.townPx), 0.03, O.beyond[1]));
   }
 
   // THE PEAKS AND THE PASSES
   if (data.landmarks) {
     for (const p of data.landmarks.peaks || []) {
       const [rank, upTo] = O[p.show === 1 ? 'volcano' : p.show === 2 ? 'peak' : 'smallPeak'];
-      add('peak', `peak${p.kind === 'volcano' ? ' volcano' : ''}`, `<b><span>${esc(p.name)}</span><small>${feet(p.elev)}</small></b><i>▲</i>`, p.x, p.z, rank + 1 / p.elev, upTo);
+      add(p.show === 1 ? 'volcanoes' : 'peaks', { what: 'peak', it: p }, 'peak', `peak${p.kind === 'volcano' ? ' volcano' : ''}`, `<b><span>${esc(p.name)}</span><small>${feet(p.elev)}</small></b><i>▲</i>`, p.x, p.z, rank + 1 / p.elev, upTo);
     }
-    for (const p of data.landmarks.passes || []) add('pass', 'pass', `<i>)(</i><span>${esc(p.name)} <small>${feet(p.elev)}</small></span>`, p.x, p.z, O.pass[0] + 1 / p.elev, O.pass[1]);
+    for (const p of data.landmarks.passes || []) add('passes', { what: 'pass', it: p }, 'pass', 'pass', `<i>)(</i><span>${esc(p.name)} <small>${feet(p.elev)}</small></span>`, p.x, p.z, O.pass[0] + 1 / p.elev, O.pass[1]);
   }
 
   // THE WATERS: the seas by hand (the first three named from anywhere), the lakes by size, the rivers along their lines
@@ -129,12 +144,12 @@ export function makeLabels(app) {
     const SEAS = ['Pacific Ocean', 'Puget Sound', 'Strait of Juan de Fuca'], STRAITS = ['Strait of Georgia', 'Hood Canal', 'Haro Strait', 'Rosario Strait', 'Admiralty Inlet'];
     for (const s of data.water.seas || []) {
       const top = SEAS.indexOf(s.name), [rank, upTo] = O[top >= 0 ? 'openSea' : STRAITS.includes(s.name) ? 'strait' : 'bay'];
-      add('water', `water sea${top >= 0 ? ' open' : ''}`, esc(s.name), s.c[0], s.c[1], rank + Math.max(0, top) / 10, upTo);
+      add(top >= 0 ? 'seas' : 'bays', { what: 'sea', it: s }, 'water', `water sea${top >= 0 ? ' open' : ''}`, esc(s.name), s.c[0], s.c[1], rank + Math.max(0, top) / 10, upTo);
     }
     for (const l of data.water.lakes || []) {
       if (l.area < 3) continue;
       const [rank, upTo] = O[l.out ? 'beyond' : l.area >= 50 ? 'bigLake' : l.area >= 10 ? 'lake' : 'pond'];
-      add('water', `water lake${l.out ? ' beyond' : ''}`, esc(l.name), l.c[0], l.c[1], rank + 1 / l.area, upTo);
+      add(l.out ? 'beyond' : 'lakes', { what: 'lake', it: l }, 'water', `water lake${l.out ? ' beyond' : ''}`, esc(l.name), l.c[0], l.c[1], rank + 1 / l.area, upTo);
     }
     // a river is named where it runs as river (not through one of its lakes), turned along its line
     for (const r of data.water.rivers || []) {
@@ -148,14 +163,14 @@ export function makeLabels(app) {
         used.push(k);
         const [a, b] = [pts[k - 2], pts[k + 2]];
         const [rank, upTo] = O[r.rank === 1 ? 'greatRiver' : r.rank === 2 ? 'river' : 'stream'];
-        add('water', 'water river', esc(r.name), pts[k][0], pts[k][1], rank + 1 / r.len + used.length / 100, upTo, 0, { along: [a[0], a[1], b[0], b[1]] });
+        add(r.rank === 1 ? 'bigRivers' : 'rivers', { what: 'river', it: r }, 'water', 'water river', esc(r.name), pts[k][0], pts[k][1], rank + 1 / r.len + used.length / 100, used.length > 1 ? Math.min(upTo, NAMES.riverAgain) : upTo, 0, { along: [a[0], a[1], b[0], b[1]] });
       }
     }
   }
 
   // THE DISTRICTS' NUMBERS (shown only with that layer)
   if (app.overlay) for (const d of app.overlay.label) {
-    const item = add('district', 'district', String(d.id), d.x, d.z, O.district[0] + d.id / 100);
+    const item = add('districtNumbers', { what: 'district', it: d }, 'district', 'district', String(d.id), d.x, d.z, O.district[0] + d.id / 100);
     if (item) item.el.style.setProperty('--chip', app.overlay.colours[d.id]);
   }
   items.sort((a, b) => a.rank - b.rank);
@@ -214,13 +229,14 @@ export function makeLabels(app) {
     const t = it.along ? `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px) rotate(${at.turn.toFixed(3)}rad) translate(${-it.w / 2}px,${-it.h / 2}px)`
       : `translate(${Math.round(at.box[0])}px,${Math.round(at.box[1])}px)`;
     if (t !== it.last) { it.el.style.transform = t; it.last = t; }   // (only what has changed is written)
+    it.box = at.box;
   };
 
   // the km one pixel spans at the spot looked at; a place further off spans more
   const kmPerPx = () => 2 * camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
   const touches = (a, b) => a[0] < b[0] + b[2] + NAMES.pad && b[0] < a[0] + a[2] + NAMES.pad && a[1] < b[1] + b[3] + NAMES.pad && b[1] < a[1] + a[3] + NAMES.pad;
   // the page's own things over the map: no name is put under them
-  const furniture = () => ['panel', 'back', 'hud'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+  const furniture = () => ['panel', 'back', 'hud', 'filtersBtn', 'filters'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
 
   // THE PASS: which names show
   function choose(settled = true) {
@@ -228,7 +244,7 @@ export function makeLabels(app) {
     const here = kmPerPx(), atTarget = camera.position.distanceTo(controls.target), taken = labels.on ? furniture() : [], now = performance.now() / 1000;
     for (const it of items) {
       let show = false;
-      if (labels.on && (it.kind !== 'district' || labels.districts) && !(labels.cut && it.out) && it.w) {
+      if (labels.on && labels.allow[it.sort] !== false && (it.kind !== 'district' || labels.districts) && !(labels.cut && it.out) && it.w) {
         const s = here * Math.hypot(cam.x - it.x, cam.y - (it.y || 0), cam.z - it.z) / atTarget;
         const at = s <= it.upTo && s >= it.from ? place(it) : null, near = at && at.x > -it.w && at.y > -it.h && at.x < innerWidth + it.w && at.y < innerHeight + it.h;
         if (near && (it.kind === 'district' || !hidden(it.x, it.y, it.z, it.kind === 'peak' ? NAMES.summit : 0.8))) {
@@ -266,6 +282,13 @@ export function makeLabels(app) {
   function setCut(on) { labels.cut = !!on; dirty = true; }   // (the map cut at Washington's line: the names beyond it go)
   function setOn(on) { labels.on = !!on; layer.hidden = !labels.on; dirty = true; if (labels.on) measure(); }
   function setDistricts(on) { labels.districts = !!on; dirty = true; }
+  // (a height written or not changes a name's size, so the names are measured again)
+  function setAllow(map) {
+    const was = [labels.allow.peakHeights, labels.allow.passHeights];
+    Object.assign(labels.allow, map); dirty = true;
+    layer.classList.toggle('noPeakHeights', labels.allow.peakHeights === false); layer.classList.toggle('noPassHeights', labels.allow.passHeights === false);
+    if (was[0] !== labels.allow.peakHeights || was[1] !== labels.allow.passHeights) measure();
+  }
   function settle() { choose(); lastPass = performance.now() / 1000; }
   function showing() { return items.filter((it) => it.shown).map((it) => it.text); }
   return labels;

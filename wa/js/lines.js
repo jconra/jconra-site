@@ -21,6 +21,10 @@
 //       scene, follow the window's size and are brought up to date before every frame
 //     lines.setRoads(on), lines.setDistricts(on), lines.setOutline(on): each kind shown or hidden
 //     lines.roads, lines.districts, lines.outline: whether each is shown
+//     lines.setRoadKinds({ interstate, us, state }): which highways are drawn, by what they are (the interstates, the
+//       US routes, the state routes), whatever their look; any left out stay as they were;   lines.kinds
+//     lines.setBorder(on), lines.setLegal(on): Washington's land border, and its legal line over the water, each by
+//       itself (setOutline sets both);   lines.border, lines.legal
 //     lines.setCut(on): the map cut at Washington's line (main.js's cut): the highways beyond it hidden;   lines.cut
 //     lines.group: the THREE.Group holding them all
 import * as THREE from 'three';
@@ -63,13 +67,14 @@ export function makeLines(app) {
   const { data, water, land, mesh, camera, controls, scene } = app;
   const group = new THREE.Group(); group.name = 'lines';
   const sets = [];                                     // every kind: { name, flat (x1, z1, x2, z2 a segment), geo (their one geometry), look (its LINES entry), objects, materials (under, over) }
-  const lines = { group, roads: true, districts: false, outline: true, cut: false, setRoads, setDistricts, setOutline, setCut };
+  const lines = { group, roads: true, districts: false, outline: true, border: true, legal: true, cut: false, kinds: { interstate: true, us: true, state: true },
+    setRoads, setDistricts, setOutline, setBorder, setLegal, setRoadKinds, setCut };
 
   // one kind of line from its segments (flat: x1, z1, x2, z2, ... a segment at a time)
   const strips = (name, flat, look) => {
     const n = flat.length / 4, geo = new LineSegmentsGeometry();
-    geo.setPositions(new Float32Array(n * 6));
-    const set = { name, flat, geo, look, objects: [], materials: [] };
+    geo.setPositions(new Float32Array(Math.max(1, n) * 6));
+    const set = { name, flat, geo, look, objects: [], materials: [], n };
     for (const [part, at] of [['under', 0], ['over', 0.5]]) {
       if (!look[part]) continue;
       const m = material(look[part], { dashed: !!look.dash }), o = new LineSegments2(geo, m);
@@ -86,18 +91,22 @@ export function makeLines(app) {
   };
 
   // THE HIGHWAYS (land.roads: each unbroken line, already a point every quarter km)
-  // (each kind twice: the stretches inside Washington, and those beyond it, which go when the map is cut at the state's line)
+  // (each look twice: the stretches inside Washington, and those beyond it, which go when the map is cut at the state's
+  // line. Each set keeps its segments by what the road is, interstate, US or state route (set.parts), and holds only
+  // those switched on: a switch makes its geometry again, and costs no draw of its own)
   const roadSets = {}, roadsBeyond = {}, inWA = (x, z) => fieldAt(land.inWA, land.G, x, z) >= 0.5;
+  const what = (r) => (r.kind === 'interstate' || r.kind === 'us' ? r.kind : 'state');
   for (const kind of ['interstate', 'major', 'minor']) {
-    const flat = [], out = [];
+    const parts = { interstate: [], us: [], state: [] }, out = { interstate: [], us: [], state: [] };
     for (const r of land.roads) {
       if ((r.kind === 'interstate' ? 'interstate' : r.rank <= 2 ? 'major' : 'minor') !== kind) continue;
       for (let k = 1; k < r.pts.length; k++) {
         const [x1, z1] = r.pts[k - 1], [x2, z2] = r.pts[k];
-        (inWA((x1 + x2) / 2, (z1 + z2) / 2) ? flat : out).push(x1, z1, x2, z2);
+        (inWA((x1 + x2) / 2, (z1 + z2) / 2) ? parts : out)[what(r)].push(x1, z1, x2, z2);
       }
     }
-    roadSets[kind] = strips(kind, flat, LINES[kind]); roadsBeyond[kind] = strips(kind, out, LINES[kind]);
+    roadSets[kind] = strips(kind, [].concat(...Object.values(parts)), LINES[kind]); roadsBeyond[kind] = strips(kind, [].concat(...Object.values(out)), LINES[kind]);
+    roadSets[kind].parts = parts; roadsBeyond[kind].parts = out;
   }
 
   // WASHINGTON'S OUTLINE: its legal line, each step of it on land (a border with a neighbour) or over water. A short
@@ -125,26 +134,44 @@ export function makeLines(app) {
 
   // every point stood on the ground as it is drawn now
   let laid = -1;
-  const lay = () => {
-    for (const set of sets) {
-      const f = set.flat, attr = set.geo.attributes.instanceStart, buf = attr.data, arr = buf.array;
-      for (let s = 0, n = f.length / 4; s < n; s++) {
-        const x1 = f[4 * s], z1 = f[4 * s + 1], x2 = f[4 * s + 2], z2 = f[4 * s + 3];
-        arr[6 * s] = x1; arr[6 * s + 1] = mesh.heightAt(x1, z1) + LINES.lift; arr[6 * s + 2] = z1;
-        arr[6 * s + 3] = x2; arr[6 * s + 4] = mesh.heightAt(x2, z2) + LINES.lift; arr[6 * s + 5] = z2;
-      }
-      buf.needsUpdate = true;
-      set.geo.computeBoundingSphere();
-      if (set.look.dash && laid < 0) set.objects[0].computeLineDistances();   // (the dashes are measured once, on the first ground: measured again they would only move a little, and a new measure is a new buffer on the graphics card)
+  const lay = () => { for (const set of sets) layOne(set); laid = land.version; };
+  function layOne(set) {
+    const f = set.flat, attr = set.geo.attributes.instanceStart, buf = attr.data, arr = buf.array;
+    for (let s = 0, n = f.length / 4; s < n; s++) {
+      const x1 = f[4 * s], z1 = f[4 * s + 1], x2 = f[4 * s + 2], z2 = f[4 * s + 3];
+      arr[6 * s] = x1; arr[6 * s + 1] = mesh.heightAt(x1, z1) + LINES.lift; arr[6 * s + 2] = z1;
+      arr[6 * s + 3] = x2; arr[6 * s + 4] = mesh.heightAt(x2, z2) + LINES.lift; arr[6 * s + 5] = z2;
     }
-    laid = land.version;
+    buf.needsUpdate = true;
+    set.geo.computeBoundingSphere();
+    if (set.look.dash && laid < 0) set.objects[0].computeLineDistances();   // (the dashes are measured once, on the first ground: measured again they would only move a little, and a new measure is a new buffer on the graphics card)
+  }
+
+  // a highways' set made again from the kinds of road switched on (its old geometry let go; an empty set is hidden)
+  const refill = (set) => {
+    set.flat = [].concat(...Object.entries(set.parts).filter(([k]) => lines.kinds[k]).map(([, f]) => f));
+    set.n = set.flat.length / 4;
+    const geo = new LineSegmentsGeometry();
+    geo.setPositions(new Float32Array(Math.max(1, set.n) * 6));
+    set.geo.dispose(); set.geo = geo;
+    for (const o of set.objects) o.geometry = geo;
+    if (set.n) layOne(set);
   };
 
-  const show = (set, on) => { if (set) for (const o of set.objects) o.visible = on; };
+  const show = (set, on) => { if (set) for (const o of set.objects) o.visible = on && set.n > 0; };
   function setRoads(on) { lines.roads = !!on; for (const s of Object.values(roadSets)) show(s, lines.roads); for (const s of Object.values(roadsBeyond)) show(s, lines.roads && !lines.cut); }
+  function setRoadKinds(kinds) {
+    const was = JSON.stringify(lines.kinds);
+    for (const k of Object.keys(lines.kinds)) if (k in kinds) lines.kinds[k] = !!kinds[k];
+    if (JSON.stringify(lines.kinds) === was) return;
+    for (const s of [...Object.values(roadSets), ...Object.values(roadsBeyond)]) refill(s);
+    setRoads(lines.roads);
+  }
   function setCut(on) { lines.cut = !!on; setRoads(lines.roads); }   // (the map cut at the state's line: the roads beyond it go with the land)
   function setDistricts(on) { lines.districts = !!on; show(districtSet, lines.districts); }
-  function setOutline(on) { lines.outline = !!on; for (const s of outline) show(s, lines.outline); }
+  function setBorder(on) { lines.border = !!on; show(outline[0], lines.border); lines.outline = lines.border || lines.legal; }
+  function setLegal(on) { lines.legal = !!on; show(outline[1], lines.legal); lines.outline = lines.border || lines.legal; }
+  function setOutline(on) { setBorder(on); setLegal(on); }
   setDistricts(false);
 
   // (widths are in the page's pixels, but held to what the canvas's own pixels can draw: a light strip never under
@@ -173,7 +200,7 @@ export function makeLines(app) {
     const dim = LINES.majorFar[2] + (1 - LINES.majorFar[2]) * smooth(LINES.majorFar[0], LINES.majorFar[1], kmPx);
     for (const [sets, here] of [[roadSets, lines.roads], [roadsBeyond, lines.roads && !lines.cut]]) {
       sets.major.objects.forEach((o, n) => { o.material.opacity = LINES.major[n ? 'over' : 'under'][2] * dim; });
-      sets.minor.objects.forEach((o, n) => { o.material.opacity = LINES.minor[n ? 'over' : 'under'][2] * minor; o.visible = here && minor > 0.01; });
+      sets.minor.objects.forEach((o, n) => { o.material.opacity = LINES.minor[n ? 'over' : 'under'][2] * minor; o.visible = here && minor > 0.01 && sets.minor.n > 0; });
     }
     for (const set of outline) if (set.look.dash) for (const m of set.materials) { m.dashSize = LINES.legal.dash[0] * kmPx; m.gapSize = LINES.legal.dash[1] * kmPx; }
   });

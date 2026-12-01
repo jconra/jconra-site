@@ -24,13 +24,15 @@
 //     fit(): the camera's picture fitted to the window again, centred in the part the panel leaves free (ui.covers)
 //     overlay, lines, labels, trees: the districts' picture (overlay.js; null without districts), the lines on the ground
 //       (lines.js), the names (labels.js), the forest's little pines (trees.js)
+//     filters, hover: the switches of what the map shows (filters.js, remembered for the visitor), and the card that
+//       says what is under the pointer (hover.js)
 //     debug(name or null): one of the map's fields shown in colours (ground.js's DEBUG), or the map again
 //     onFrame(fn) -> a function that stops it: fn(dt, seconds) is called before every frame is drawn
 //     render(): one frame drawn now
 //
 // In the address: ?q=potato|normal|gaming forces a tier (/src/quality.js), ?gl1 a WebGL1 context, ?style=<id> opens
-// on that range style (ranges/index.js; the first if there is none of that name), and ?probe hands the page to a test
-// rig as window.__wa (THE PROBE, below).
+// on that range style (ranges/index.js; the first if there is none of that name), ?cut opens the map cut at the state's
+// line (filters.js keeps it there), and ?probe hands the page to a test rig as window.__wa (THE PROBE, below).
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { twoFingers } from './touch.js';
@@ -51,6 +53,8 @@ import { makeLabels } from './labels.js';
 import { makeTrees } from './trees.js';
 import { makeGrass } from './grass.js';
 import { makeTowns } from './towns.js';
+import { makeFilters } from './filters.js';
+import { makeHover } from './hover.js';
 import { STYLES } from './ranges/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -199,6 +203,7 @@ function fit() {
   camera.aspect = innerWidth / innerHeight;
   if (right || bottom) camera.setViewOffset(innerWidth, innerHeight, right / 2, bottom / 2, innerWidth, innerHeight); else camera.clearViewOffset();
   camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+  if (app.filters) app.filters.place();                                // (the Filters button kept clear of the panel on a phone)
 }
 
 function debug(name) { app.ground.setDebug(name || null); app.ui.show(); }
@@ -286,11 +291,12 @@ try {
   app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
   app.towns = makeTowns(app);                                         // (the people as little houses, blocks and towers: towns.js)
   app.ui = makeUI(app);
+  app.filters = makeFilters(app); app.hover = makeHover(app);          // (what the map shows, and the card for what is pointed at)
   app.mesh.setMaterial(app.ground.material); scene.add(app.mesh.group);
   const asked = STYLES.find((s) => s.info.id === Q.get('style'));
   if (Q.has('style') && !asked) console.warn(`The map has no range style called "${Q.get('style')}"; it opens on "${STYLES[0].info.id}".`);
   await setStyle((asked || STYLES[0]).info.id);
-  if (Q.has('cut')) app.cut.set(true);                                 // (?cut: open with the map cut at the state's line)
+  app.filters.apply();                                                 // (the visitor's switches, or the defaults; ?cut opens the map cut at the state's line)
   fit(); view('state');
   await say('Drawing the map');
   await timed('frame', () => render());

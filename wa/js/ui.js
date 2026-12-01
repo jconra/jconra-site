@@ -6,7 +6,8 @@
 //               to 9 pick them too. While the land is made again (about a second) a note says so. The address keeps
 //               the style (?style=id), so a link opens on it
 //   Layers      the congressional districts (with how strongly they are coloured, and a legend of their numbers,
-//               colours and people), the highways, the names, the trees, the clouds' shadows
+//               colours and people), what a town's house stands for, and a button that opens the Filters (filters.js),
+//               where every other kind of thing on the map is switched
 //   Light       the time of day. While the slider is dragged the sun moves but the land's shade is not baked again:
 //               that waits for letting go (sky.js)
 //   Views       the named places to look from (main.js's VIEWS that have a name), flown to
@@ -17,8 +18,8 @@
 // On a phone (700 px wide or less) the panel is a sheet along the bottom and opens folded, so the map is seen first.
 //
 //   makeUI(app) -> { show(), covers(), choose(id) }
-//     app: { styles, style, views, quality, tier, data, ground, sky, overlay, lines, labels, setStyle(id), fly(name),
-//       fit(), debug(name) } (main.js). The page holds the elements named below
+//     app: { styles, style, views, quality, tier, data, ground, sky, overlay, towns, filters, setStyle(id), fly(name),
+//       fit(), debug(name) } (main.js; filters may come after the panel is made). The page holds the elements named below
 //     show(): the panel brought up to date with the app
 //     covers() -> { right, bottom }: how much of the window the open panel covers (CSS px), along the right edge or
 //       along the bottom (0 and 0 when it is folded): the camera keeps its picture in the rest (main.js, fit)
@@ -75,22 +76,10 @@ export function makeUI(app) {
     }
     if (ov.total) { const row = el('tr', 'total'); row.append(el('td', null, 'Together'), el('td', null, ov.total.toLocaleString('en-US'))); $('legend').appendChild(row); }
   } else $('lDistricts').disabled = true;
-  $('lDistricts').onchange = () => { const on = $('lDistricts').checked; if (ov) ov.set({ on }); app.lines.setDistricts(on); app.labels.setDistricts(on); show(); };
+  $('lDistricts').onchange = () => app.filters.set('districts', $('lDistricts').checked);   // (the Filters keep it, with the rest: filters.js)
   $('lStrength').oninput = () => { if (ov) ov.set({ amount: +$('lStrength').value }); show(); };
-  $('lRoads').onchange = () => { app.lines.setRoads($('lRoads').checked); show(); };
-  $('lNames').onchange = () => { app.labels.setOn($('lNames').checked); show(); };
-  $('lTrees').onchange = () => { app.trees.setOn($('lTrees').checked); show(); };
-  $('lGrass').onchange = () => { app.grass.setOn($('lGrass').checked); show(); };
   if (app.towns) $('townsNote').textContent = app.towns.note;            // (what a house stands for)
-  $('lTowns').onchange = () => { app.towns.setOn($('lTowns').checked); show(); };
-  $('lClouds').onchange = () => { ground.setClouds($('lClouds').checked ? 1 : 0); show(); };
-  $('lCut').onchange = () => {                                         // (the map cut at the state's line, and the address says so: ?cut)
-    app.cut.set($('lCut').checked);
-    const rest = location.search.slice(1).split('&').filter((p) => p && p !== 'cut' && !p.startsWith('cut='));
-    if (app.cut.on) rest.push('cut');
-    try { history.replaceState(null, '', `${location.pathname}${rest.length ? `?${rest.join('&')}` : ''}${location.hash}`); } catch (e) { /* no history */ }
-    show();
-  };
+  $('lMore').onclick = () => app.filters.open(true);
 
   // ── Light ──
   $('hour').oninput = () => { sky.setHour(+$('hour').value, { bake: false }); show(); };
@@ -135,10 +124,7 @@ export function makeUI(app) {
     [...$('styles').children].forEach((b, n) => b.classList.toggle('on', styles[n] === app.style));
     $('lDistricts').checked = !!(ov && ov.on); $('districtsMore').hidden = !(ov && ov.on);
     if (ov) $('lStrengthOut').textContent = `${Math.round(ov.amount * 100)}%`;
-    $('lRoads').checked = app.lines.roads; $('lNames').checked = app.labels.on; $('lClouds').checked = ground.clouds > 0; $('lCut').checked = app.cut.on;
-    if (app.trees) $('lTrees').checked = app.trees.on;
-    if (app.grass) $('lGrass').checked = app.grass.on;
-    if (app.towns) { $('lTowns').checked = app.towns.on; $('townsNote').hidden = !app.towns.on; }
+    if (app.towns) $('townsNote').hidden = !app.towns.on;
     const h = sky.hour, m = Math.round(h * 60) % 1440;
     $('hour').value = h; $('hourOut').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     $('debug').value = ground.debug || '';
