@@ -64,8 +64,8 @@ export const STORY = {
     buttresses: [4, 7],                                // the fewest and the most buttresses a peak has
     spread: [0.55, 0.7],                               // the foot reaches this share of the radius between buttresses, and this much more along one
     lean: 0.25,                                        // how far off the middle of its foot a top may stand (shorter and steeper on that side)
-    tip: [0.42, 0.3],                                  // how rounded the top is, in gentle and in jagged country (a share of the radius)
-    flare: [0.85, 1.0],                                // how much the flanks hollow toward the foot, gentle and jagged
+    tip: [0.2, 0.14],                                  // how rounded the top is, in gentle and in jagged country (a share of the radius; 2026-12-01: was 0.42, 0.3, which with broad feet read flat-topped)
+    flare: [1.45, 1.65],                               // how much the flanks hollow toward the foot, gentle and jagged (over 1 the flanks curve in and the top stands steep, as a volcano's; under 1 they bulge into a dome: 2026-12-01, to Jacob's eye, steeper: was 0.85, 1)
     blend: 1.0,                                        // (map units) how softly two peaks meet: the saddle is rounded over about this much height
     road: 0.55,                                        // no peak's top stands where a highway pulls the ground this much or more (land.road.pull)
     water: 1.5,                                        // (km) nor this close to water
