@@ -48,31 +48,31 @@ export const info = { id: 'storybook', name: 'Storybook peaks', blurb: 'A chain 
 export const STORY = {
   seed: 11,                                            // a different seed is a different (equally good) range
   edge: [0.08, 0.55],                                  // the style comes in from this much of mtn and has the ground wholly from that
-  swell: { blur: 6, floor: 600, lower: 0.25 },         // (cells: 3 km) how widely the land is smoothed; the swell's height over `floor` m is lowered by this share
+  swell: { blur: 12, floor: 600, lower: 0.25 },        // (cells: 6 km) how widely the land is smoothed; the swell's height over `floor` m is lowered by this share (2026-12-01: was 3 km; wider, so the ground between the mountains is smooth slopes, not a crinkle of little ridges)
   peaks: {
-    pitch: 2.6,                                        // (km) the grid the spots are tried on
+    pitch: 3.5,                                        // (km) the grid the spots are tried on
     jitter: 0.4,                                       // how far a spot moves off its grid point, as a share of the pitch
-    gap: [8.2, 6.0],                                   // (km) the least distance between two tops in gentle country and in jagged country
+    gap: [16, 13],                                     // (km) the least distance between two tops in gentle country and in jagged country (2026-12-01, to Jacob's eye: fewer, broader mountains rather than a crowd of small sharp ones; was 8.2, 6)
     jag: [650, 1500],                                  // (m of relief within 5 km) gentle up to the first, wholly jagged from the second (the North Cascades)
     mtn: 0.45,                                         // no peak stands where mtn is under this
     look: 2.5,                                         // (km) a peak is as tall as the highest real ground within this of its top
     more: 1.2,                                         // (map units) and this much taller again where the country is wholly mountain (so the lower ranges have peaks too)
     valley: -0.5,                                      // (map units) no peak stands where the real ground is this much lower than the swell round it: the big valleys are left open
     least: 0.6,                                        // (map units) a peak that would stand less than this over the swell is not made
-    size: [4.0, 7.0],                                  // (km) the radius of a peak's foot: a low one, a tall one (seven map units over its swell)
+    size: [7.0, 12.0],                                 // (km) the radius of a peak's foot: a low one, a tall one (seven map units over its swell). Wide, so each mountain fills the ground a cluster of small ones did, at about the same height (was 4, 7)
     vary: 0.35,                                        // how much the height and the size are let wander, peak to peak (a share)
-    buttresses: [3, 6],                                // the fewest and the most buttresses a peak has
+    buttresses: [4, 7],                                // the fewest and the most buttresses a peak has
     spread: [0.55, 0.7],                               // the foot reaches this share of the radius between buttresses, and this much more along one
     lean: 0.25,                                        // how far off the middle of its foot a top may stand (shorter and steeper on that side)
-    tip: [0.34, 0.22],                                 // how rounded the top is, in gentle and in jagged country (a share of the radius)
-    flare: [0.95, 1.15],                               // how much the flanks hollow toward the foot, gentle and jagged
+    tip: [0.42, 0.3],                                  // how rounded the top is, in gentle and in jagged country (a share of the radius)
+    flare: [0.85, 1.0],                                // how much the flanks hollow toward the foot, gentle and jagged
     blend: 1.0,                                        // (map units) how softly two peaks meet: the saddle is rounded over about this much height
     road: 0.55,                                        // no peak's top stands where a highway pulls the ground this much or more (land.road.pull)
     water: 1.5,                                        // (km) nor this close to water
     under: 0.3,                                        // (map units) and none is taller than this under the canyon the page cuts round a river or a lake (land.js's LAND.wall)
     named: 1.0,                                        // a named summit stands at this share of its true height (lifted)
     heroes: { 'Mount Olympus': 1.15 },                 // and these this much taller and wider again: Olympus over its ring of peaks
-    major: [0.3, 1.2, 1.15, 1.15],                     // a share of the peaks are big ones, this much wider, taller and further from the next; the rest a little smaller (1.05 over the same): a rhythm of big and small
+    major: [0.3, 1.15, 1.1, 1.1],                      // a share of the peaks are big ones, this much wider, taller and further from the next; the rest a little smaller (1.05 over the same): a rhythm of big and small
   },
   crest: { boost: 0.14, reach: 14 },                   // a peak within `reach` km of a crest line stands up to `boost` taller
   snow: { from: 1450, full: 2700, cap: [-0.25, 0.5], spare: 250 },   // (m) a peak whose top is at `from` has its snow line `cap[0]` of its height ABOVE the top (so rock only, no snow), and `spare` m more; one at `full` is white over the top cap[1] of it
@@ -146,7 +146,7 @@ const hash = (a, b, s) => {
   x = Math.imul(x ^ (x >>> 15), 0x85ebca6b); x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 };
-const TAU = 2 * Math.PI, BUCKET = 15;                  // (km: wider than the widest gap a peak keeps round it)
+const TAU = 2 * Math.PI, BUCKET = 30;                  // (km: wider than the widest gap a peak keeps round it)
 // the smooth higher of two heights, rounded over k (k 0: the plain higher)
 const smax = (a, b, k) => { if (k <= 0) return a > b ? a : b; const t = Math.min(1, Math.max(0, 0.5 + 0.5 * (b - a) / k)); return a + (b - a) * t + k * t * (1 - t); };
 const smin = (a, b, k) => -smax(-a, -b, k);
@@ -333,7 +333,7 @@ export function shape(ctx) {
   spots.sort((a, b) => b.rank - a.rank);
   const kept = [];
   for (const s of spots) {
-    if (s.top - swell[s.c] < P.least || !room(s.x, s.z, s.named ? 0 : s.gap)) continue;
+    if (s.top - swell[s.c] < P.least || !room(s.x, s.z, s.named ? s.gap * 0.6 : s.gap)) continue;   // (named summits keep a little room from each other too, or the North Cascades' many names crowd)
     kept.push(s); buckets[bucketOf(s.x, s.z)].push(s.x, s.z, s.named ? s.gap * 0.8 : s.gap);
   }
   for (const s of kept) {
