@@ -87,7 +87,7 @@ export const TREES = {
     shadow: 0.55,                                      // what a tree in a hill's shadow keeps of its light
     beyond: 0.55,                                      // outside Washington a tree's colour is greyed this much, as the land there is
   },
-  tile: { potato: 48, normal: 32, gaming: 32 },        // (km) the tiles the trees are drawn in, one draw each: bigger on the lowest tier, for fewer draws
+  tile: 64,                                            // (km) the tiles the trees are drawn in, one draw each (only the trees a tile shows are written into it, so a big tile costs nothing but fewer draws)
   patch: 4,                                            // (km) and the patches each tile's trees are counted in: a patch shows the trees its nearest point needs (a divisor of the tiles)
   far: {
     fall: 3,                                           // how fast the trees thin with distance past `keep` (2: about the same number on every part of the screen; 3: the budget spent more on the near forest, which then reads full)
@@ -142,7 +142,7 @@ export function makeTrees(app) {
   const pineOpts = potato ? T.potatoPine : gl2 ? T.pine : { ...T.pine, grain: 0 };
   const root = makeLowPine(pineOpts), leavesSrc = root.getObjectByName('leaves'), trunkSrc = root.getObjectByName('trunk');
   const perTree = lowPineTris(pineOpts), trunkTris = trunkSrc.geometry.attributes.position.count / 3, leafTris = perTree - trunkTris;
-  const budget = Math.floor((T.budget[tier] || T.budget.normal) / perTree), pitch = T.pitch[tier] || T.pitch.normal, sway = T.sway[tier] ?? 0.35, TILE = T.tile[tier] || T.tile.normal;
+  const budget = Math.floor((T.budget[tier] || T.budget.normal) / perTree), pitch = T.pitch[tier] || T.pitch.normal, sway = T.sway[tier] ?? 0.35, TILE = T.tile;
 
   const uniforms = { uTreeKeep: { value: new THREE.Vector4(100, T.far.fall, 1000, T.far.px) }, uTreeFar: { value: new THREE.Vector4(T.far.band, T.far.big[0], T.far.big[1], 0) },
     uTreeGrow: { value: new THREE.Vector4(0, 0, T.grow.stagger, T.grow.sink) } };
