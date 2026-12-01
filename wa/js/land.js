@@ -10,7 +10,7 @@
 // the whole map, and land.setStyle(style) cuts the real map into them, in this order:
 //   roads    within 0.6 km of a highway the ground takes the road's own height, easing back to the style's over a
 //            few km: a highway runs up its valley and over its pass, a notch at its true height, through anything.
-//            (As it stands that flattens the land's own ridges beside a highway too; LAND.road.spare keeps them)
+//            The land's own ridges beside a highway are spared (LAND.road.spare): only what a style adds is drawn back
 //   canyons  near a river or a lake a style may add little to the land's own height: nothing to speak of at the
 //            bank, and 1.4 more for each km from the water (LAND.wall). So whatever a style raises across a river, the
 //            river cuts through, in a canyon as wide as the ridge is high: the Columbia Gorge above all. The land's
@@ -60,7 +60,7 @@ export const LAND = {
   mtn: [350, 900],                                     // (m of relief) no mountain at all below the first, wholly mountain from the second
   mtnBlur: 4,                                          // (cells: 2 km) and the edge of mountain country softened this much
   waEdge: 1,                                           // (cells) the softening of Washington's line in inWA
-  road: { step: 0.25, even: 3, half: 0.6, blend: { 1: 6, 2: 5, 3: 3 }, spare: 0, ease: 1.5 },   // (km) a point every `step`; the road's height evened along it over `even`; the ground wholly the road's within `half` of it; back to the style's own `blend` further out, by rank (interstates widest). spare (0..1): how far the land's OWN shape is spared that pull. At 0 everything within reach is drawn to the road's height, real ridges and valleys with it; at 1 only what a style adds is drawn back, and the land's own shape stands to within `ease` km of the road's bed
+  road: { step: 0.25, even: 3, half: 0.6, blend: { 1: 6, 2: 5, 3: 3 }, spare: 1, ease: 1.5 },   // (km) a point every `step`; the road's height evened along it over `even`; the ground wholly the road's within `half` of it; back to the style's own `blend` further out, by rank (interstates widest). spare (0..1): how far the land's OWN shape is spared that pull. At 0 everything within reach is drawn to the road's height, real ridges and valleys with it; at 1 only what a style adds is drawn back, and the land's own shape stands to within `ease` km of the road's bed
   wall: { foot: 0.1, slope: 1.4, free: 3, open: 2, head: [2, 6] },   // a canyon's side: no more than `foot` above the land's own height at the bank, and `slope` more a km from the water; past `free` km it lets go quickly (another `open` x km² on top). head: within the first km of a river's source there is no canyon at all, and a whole one only from the second on (a river cuts nothing above its own spring: without this a style could not raise a volcano whose rivers start high on it)
   rim: { rise: 0.03, slope: 0.05, full: 0.6, gone: 1.5 },   // ground near water is at least `rise` above it, and `slope` more a km: in full within `full` km, not at all past `gone`
   shore: 0.8,                                          // (km) the ground comes down to its water over this

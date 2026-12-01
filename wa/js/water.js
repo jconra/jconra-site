@@ -2,7 +2,8 @@
 // runs, and the picture of all that which the ground's shader reads. It is worked out on F, a grid finer than the
 // ground's (a quarter km a texel at the normal tier), from wa/data's shapes and the guide heights, in four steps.
 //
-// 1. SHARES. For every texel, the share of it under the sea (whatever no land polygon covers), under the lakes,
+// 1. SHARES. For every texel, the share of it under the sea (whatever no land polygon covers, and the narrow inlets
+//    the land's outline shuts, which the data marks `salt`), under the lakes,
 //    and under the rivers: the wide rivers' true shapes, and every river's centreline drawn at least a stylised
 //    width (WATER.width), so that even a small river shows. A texel is water where the shares come to half or more,
 //    and is the sea if the sea has half of it (where a river or a lake runs into the sea, the sea wins), else
@@ -93,6 +94,11 @@ export function buildWater(data, { factor = 2 } = {}) {
   // ── 1. shares ──
   const sea = coverPolygons(F, [...data.land.wa, ...Object.values(data.land.neighbours).flat()]);
   for (let k = 0; k < n; k++) sea[k] = 1 - sea[k];
+  // THE ARMS OF THE SEA THAT THE LAND COVERS. The Census's shoreline shuts every inlet where it narrows to a nautical
+  // mile (Budd, Eld and Totten Inlets, Dyes Inlet, Oakland Bay ...), so land.json counts them as land; water.py writes
+  // them out among the river areas, marked `salt`. They are the sea: without them Olympia stands at the head of a valley
+  const arms = data.water.riverAreas.filter((a) => a.salt);
+  if (arms.length) { const salt = coverPolygons(F, arms.flatMap((a) => a.poly)); for (let k = 0; k < n; k++) sea[k] = Math.min(1, sea[k] + salt[k]); }
   // THE LAKES. A lake in the data may be several separate polygons, and they are not always one water (a pond
   // below the dam under the reservoir's name, a reach above the next dam upstream): so each polygon is a PIECE with
   // a level of its own, and pieces of one lake that come out level with each other are made one WATER (see 3)
@@ -103,7 +109,7 @@ export function buildWater(data, { factor = 2 } = {}) {
     for (const q of p.poly[0]) { p.c[0] += q[0] / p.poly[0].length; p.c[1] += q[1] / p.poly[0].length; }
     if (!stampPolygons(pieceOf, F, [p.poly], m + 1)) pieceOf[texel(p.c[0], p.c[1])] = m + 1;       // (a piece too small to hold a texel's centre still has one texel)
   });
-  const areaShare = coverPolygons(F, data.water.riverAreas.flatMap((a) => a.poly));
+  const areaShare = coverPolygons(F, data.water.riverAreas.filter((a) => !a.salt).flatMap((a) => a.poly));
   lap('shapes');
 
   // the rivers' lines as points a quarter km apart, all in one list: the lesser ranks first, so that where two rivers
