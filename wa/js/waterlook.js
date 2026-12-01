@@ -69,6 +69,7 @@ export const WATER_LOOK = {
   ice: ['#62c8bf', '#2a98a2'],                         // glacial water: milky turquoise
   glacial: { from: 250, full: 1000, mtn: [0.2, 0.65], river: 0.5 },   // (m) a lake turns glacial from this high to this; only in mountain country (land.mtn from, full); a river this much as far
   fall: { sea: 45, lake: 22, river: 4 },               // (m) the depth over which each goes most of the way from its shallow colour to its deep one
+  floor: '#7f7a5c',                                    // what shows through the shallows: silt and gravel, never the land's paint (which under a river is forest crowns: 2026-12-01, to Jacob's eye)
   clear: { sea: 2.5, lake: 5, river: 1.6, ice: 1.2 },  // (m) the bed shows through about this much water: the Sound is murky, a lake clearer, glacial milk hardly at all
   waves: { size: [3.6, 1.05], drift: [0.03, 0.018], tip: [0.24, 0.1], turn: 33, shade: 1.6 },   // the two sizes of waves (km to one repeat of the picture); how fast they run downwind (km a second); how far their slopes tip the light; the second layer of each turned this far (degrees) off the wind, and 1.37 times the size; how strongly the waves shade the water's own colour (against the land's relief shading: 1)
   wind: [1, 0.85],                                     // the way the wind blows (east, south): the way the ground's wind bands roll (wind.js's first wave, rolling forward in ground.js)
@@ -97,7 +98,7 @@ export const WATER_GLSL = /* glsl */`
   #define WATER_SLOPES
   #endif
   uniform sampler2D uRipple;                           // tiling: R, G the waves' slope along and across the wind (0.5 level), B slow blotches, A seeds of sparkle
-  uniform vec3 uSeaShallow, uSeaDeep, uOcean, uLakeShallow, uLakeDeep, uRiverShallow, uRiverDeep, uIceShallow, uIceDeep, uWaterFoam, uWaterBeyond;
+  uniform vec3 uSeaShallow, uSeaDeep, uOcean, uLakeShallow, uLakeDeep, uRiverShallow, uRiverDeep, uIceShallow, uIceDeep, uWaterFoam, uWaterBeyond, uWaterFloor;
   uniform vec3 uSkyZenith, uSkyHorizon, uSkyToward;    // the sky as the water mirrors it
   uniform vec4 uWaterFall, uWaterClear;                // (m) sea, lake, river, the ocean's start;  sea, lake, river, glacial
   uniform vec4 uIceSet;                                // (m) from, full; mountain country from, full
@@ -164,7 +165,8 @@ export const WATER_GLSL = /* glsl */`
     vec3 deep = mix(sea * mix(uSeaDeep, uOcean, smoothstep(uWaterFall.w, uOceanFull, depth)) + lake * uLakeDeep + river * uRiverDeep, uIceDeep, ice);
     vec3 col = mix(shallow, deep, 1.0 - exp(-depth / (sea * uWaterFall.x + lake * uWaterFall.y + river * uWaterFall.z)));
     float clear = mix(sea * uWaterClear.x + lake * uWaterClear.y + river * uWaterClear.z, uWaterClear.w, ice);
-    col = mix(col, bed * mix(vec3(1.0), col * 2.2, 0.5), 0.85 * exp(-depth / clear));
+    vec3 under = uWaterFloor * (0.82 + 0.36 * vnoise(p * 7.0));   // (the bed itself: silt and gravel, a little mottled; the paint passed in is the land's, crowns and fields and all)
+    col = mix(col, under * mix(vec3(1.0), col * 2.2, 0.5), 0.85 * exp(-depth / clear));
 
     // GUSTS: the ground's own wind bands and gusts (ground.js, step 5), so a gust crosses grass and water together
     vec2 lean = windAt(p) / max(windAmp, 1e-5);
@@ -308,7 +310,7 @@ export function makeWaterLook() {
     uRipple: { value: ripples.tex },
     uSeaShallow: { value: ink(L.sea[0]) }, uSeaDeep: { value: ink(L.sea[1]) }, uOcean: { value: ink(L.ocean.colour) },
     uLakeShallow: { value: ink(L.lake[0]) }, uLakeDeep: { value: ink(L.lake[1]) }, uRiverShallow: { value: ink(L.river[0]) }, uRiverDeep: { value: ink(L.river[1]) },
-    uIceShallow: { value: ink(L.ice[0]) }, uIceDeep: { value: ink(L.ice[1]) }, uWaterFoam: { value: ink(L.foam) }, uWaterBeyond: { value: new THREE.Color(L.beyond) },
+    uWaterFloor: { value: ink(L.floor) }, uIceShallow: { value: ink(L.ice[0]) }, uIceDeep: { value: ink(L.ice[1]) }, uWaterFoam: { value: ink(L.foam) }, uWaterBeyond: { value: new THREE.Color(L.beyond) },
     uSkyZenith: { value: new THREE.Color() }, uSkyHorizon: { value: new THREE.Color() }, uSkyToward: { value: new THREE.Color() },
     uWaterFall: { value: V4(L.fall.sea, L.fall.lake, L.fall.river, L.ocean.from) }, uWaterClear: { value: V4(L.clear.sea, L.clear.lake, L.clear.river, L.clear.ice) },
     uIceSet: { value: V4(L.glacial.from, L.glacial.full, ...L.glacial.mtn) },

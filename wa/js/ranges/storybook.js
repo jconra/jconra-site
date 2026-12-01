@@ -107,7 +107,7 @@ export const paint = {
     kTint: { value: new THREE.Vector3(0.66, 0.8, 1.16) },                   // what the side away from the sun is multiplied by: bluer
     kLine: { value: new THREE.Vector4(0.08, 60, 0.13, 0.12) },              // the snow reaches this share of its peak's height further down a buttress; its edge waves this many m; the rock band and the meadow band under it, as shares of the peak's height
     kSkirt: { value: new THREE.Vector4(0.75, 0.75, 0, 0) },                 // how far forest is painted the skirts' green; how far the side away from the sun is tinted
-    kCrag: { value: new THREE.Vector4(0.55, 0.66, 0.45, 1.0) },              // on the big mountains snow lies on the gentler ground and the steep faces show bare rock, as on Rainier (2026-12-01, to Jacob's eye): bare from this slope, wholly bare by this (0 level, 1 sheer); how much the line wanders (noise); how bare at most
+    kCrag: { value: new THREE.Vector4(0.36, 0.46, 0.45, 1.0) },              // on the big mountains snow lies on the gentler ground and the steep faces show bare rock, as on Rainier (2026-12-01, to Jacob's eye): bare from this slope, wholly bare by this (0 level, 1 sheer); how much the line wanders (noise); how bare at most
     kCragRise: { value: new THREE.Vector2(1500, 2600) },                    // (m) a peak this tall over its foot begins to show bare faces, and shows them wholly from this (the small peaks keep plain caps)
     kCliff: { value: ink('#7e6b64') }, kCliffShade: { value: ink('#4e4450') },   // the bare faces: a warm dark rock, and in shadow a cold one
     kHelens: { value: new THREE.Vector4(-99.75, 117.25, 7.5, 0) },          // the middle of St Helens' grey (x, z km) and its radius (km); set by shape from the landmarks and STORY's `ash`
@@ -142,10 +142,11 @@ export const paint = {
       c = mix(c, kAsh * (0.92 + 0.16 * gGrain.a), 0.85 * (1.0 - smoothstep(0.6, 1.0, length(h))));
       c *= mix(vec3(1.0), kTint, kSkirt.y * away);
       // the big mountains' bare faces: within the snow, the steep ground shows rock, its edge broken by noise at two sizes
-      // (a few km and a km), so the ice lies in fields and tongues on the gentler ground between dark crags
-      // (and along the ribs between the buttresses, lobe low, as the cleavers between a volcano's glaciers)
-      float wander = kCrag.z * (fbm(p * 0.35) - 0.5) + 0.25 * kCrag.z * (vnoise(p * 1.4) - 0.5);
-      float bare = smoothstep(kCrag.x, kCrag.y, slope + 0.35 * (1.0 - lobe) + wander) * kCrag.w * smoothstep(kCragRise.x, kCragRise.y, rise);
+      // (a couple of km and a km), so the ice lies in fields and tongues on the gentler ground between dark crags
+      // (a little more along the ribs between the buttresses, as on a volcano's ridges; mostly chaos: 2026-12-01, to Jacob's
+      // eye, ribs alone read as an umbrella, the speckle as rock and snow; the speckle about a km across, not a few hundred m)
+      float wander = kCrag.z * (fbm(p * 0.6) - 0.5) + 0.8 * kCrag.z * (vnoise(p * 1.25) - 0.5);
+      float bare = smoothstep(kCrag.x, kCrag.y, slope + 0.12 * (1.0 - lobe) + wander) * kCrag.w * smoothstep(kCragRise.x, kCragRise.y, rise);
       bare *= smoothstep(snowAt, snowAt + 0.12 * rise, metres + 0.06 * rise * (gGrain.a - 0.5));   // (not at the snow's foot, where the rock band already is)
       vec3 cliff = mix(kCliff, kCliffShade, 0.75 * away) * (0.85 + 0.3 * gGrain.a);
       vec3 ice = mix(kSnow, kSnowShade, 0.8 * away);
