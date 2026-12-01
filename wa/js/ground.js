@@ -117,7 +117,7 @@ const INSIDE = [0x6f6a7d, 0xe9e2ae].map(rgb);                                   
 const PALE = rgb(0xd8d2c0);                                                      // land, under a field that is about something else
 const KINDS = [PALE, rgb(0x1f4e9c), rgb(0x35c4d8), rgb(0xe4439a)];               // land, sea, lake, river (water.js's KIND)
 const COVER = { tree: 0x2f6b2f, crop: 0xd9b53a, built: 0xb0413e, shrub: 0xa89a5b, grass: 0xb9c26a, bare: 0x9b8f85, snow: 0xf4f7fa, water: 0x3d7fc4, wetland: 0x4f9f93 };
-const ROADS = { 1: rgb(0x1c2b6b), 2: rgb(0x5b2a86), 3: rgb(0x3d3d3d) }, PULL = rgb(0xf29a4a);   // interstates, US highways, state routes; and how far the ground is pulled to a road's height
+const ROADS = { 1: rgb(0x1c2b6b), 2: rgb(0x5b2a86), 3: rgb(0x3d3d3d) }, PULL = rgb(0xf6c58f), BED = rgb(0xe2702a);   // interstates, US highways, state routes; where a style's additions are drawn back to a road's height, and where the land itself is
 
 const put = (px, o, c) => { px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; };
 const toward = (px, o, c, share) => { for (let m = 0; m < 3; m++) px[o + m] += (c[m] - px[o + m]) * share; };
@@ -151,7 +151,8 @@ const FIELDS = {
     return (px, o, k) => { let r = 0, g = 0, b = 0; for (const [share, c] of kinds) { r += share[k] * c[0]; g += share[k] * c[1]; b += share[k] * c[2]; } px[o] = r; px[o + 1] = g; px[o + 2] = b; };
   } },
   inWA: { on: 'G', relief: true, colour: ({ land }) => (px, o, k) => ramp(INSIDE, land.inWA[k], px, o) },
-  // the highways by rank, drawn a cell wide (an interstate three) over the lesser ones, and in orange how far the ground round them is pulled to their height
+  // the highways by rank, drawn a cell wide (an interstate three) over the lesser ones. Round them, pale orange: how far
+  // whatever a style adds is drawn back to the road's height (land.road.pull); deep orange: how far the land's own shape is (land.road.bed)
   roads: { on: 'G', relief: true, crisp: true, colour: ({ land }) => {
     const { w, h } = G, rank = new Uint8Array(w * h);
     for (const r of [...land.roads].sort((p, q) => q.rank - p.rank)) for (const [x, z] of r.pts) {
@@ -160,7 +161,7 @@ const FIELDS = {
       rank[k] = r.rank;
       if (r.rank === 1) rank[k - 1] = rank[k + 1] = rank[k - w] = rank[k + w] = 1;
     }
-    return (px, o, k) => { if (rank[k]) put(px, o, ROADS[rank[k]]); else { put(px, o, PALE); toward(px, o, PULL, 0.85 * land.road.pull[k]); } };
+    return (px, o, k) => { if (rank[k]) put(px, o, ROADS[rank[k]]); else { put(px, o, PALE); toward(px, o, PULL, land.road.pull[k]); toward(px, o, BED, land.road.bed[k]); } };
   } },
 };
 export const DEBUG = Object.keys(FIELDS);

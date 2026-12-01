@@ -19,7 +19,7 @@ import { sunDirection } from '../../src/objects/daylight.js';
 export const SKY = {
   hour: 15.5,                                          // (solar time) the opening hour: with lat and season below, the sun 34° up at 250° round from north (west-south-west)
   lat: 47.3,                                           // (degrees) Washington's middle
-  season: 0.55,                                        // -1 midwinter .. 1 midsummer: about the middle of August
+  season: 0.55,                                        // -1 midwinter .. 1 midsummer: early in August
   low: 6,                                              // (degrees) the sun is never put lower than this: there is no night here yet
   far: 1000,                                           // (km) how far off the sun's light is stood (only its direction counts)
   sun: 0xfff1dc, sunStrength: 2.4,                     // the sun's colour and strength: the Terrain Lab's afternoon

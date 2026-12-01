@@ -34,7 +34,8 @@
 //   water.lakes: [{ id, name, kind: 'lake' | 'reservoir', area, c: [x, z], out, level, levels }], one for each of water.json's, in
 //     its order (id: its place + 1). level: the level of its biggest piece; levels: every level its pieces stand at,
 //     that one first (nearly always the only one)
-//   water.rivers: [{ name, rank, into, pts: [[x, z], ...] every quarter km from the source to the mouth,
+//   water.rivers: [{ name, rank, into, pts: [[x, z], ...] every quarter km from the source to the mouth, from (the
+//                    first point at which the river is wide enough to show: see A RIVER'S HEAD),
 //                    level: Float32Array, one a point, never rising downstream,
 //                    parent: the river it runs into (its place in this list, or -1), joins: which of the parent's points it meets,
 //                    mouth: 'sea' | 'lake' | 'river' | 'open' (it runs off the map, or into nothing we have) }]
@@ -56,6 +57,7 @@ export const KIND = { land: 0, sea: 1, lake: 2, river: 3 };
 export const WATER = {
   width: { 1: 1.8, 2: 0.9, 3: 0.55 },                  // (km) the least width a river is drawn, by rank: the Columbia and the Snake; the big tributaries; the rest
   step: 0.25,                                          // (km) between the points a river's line is cut into
+  head: 14,                                            // (km) from its head a river's drawn width grows from nothing to its rank's over this far (a river that comes onto the map at its edge, or out of a lake, starts full width)
   low: 0.75,                                           // (km) a river's height at a point is the LOWEST guide cell within this: a half-km cell in a canyon averages the walls in, and the river is at the bottom
   lakeLow: 0.1,                                        // a lake stands at the height a tenth of the guide inside it lies below (its low end: the cells along its shore have the banks averaged in)
   oneLake: 0.06,                                       // separate pieces of a lake whose own levels are this close (map units, some 20 m) are one water at one level
@@ -117,7 +119,23 @@ export function buildWater(data, { factor = 2 } = {}) {
   const rivers = data.water.rivers.map((r) => ({ name: r.name, rank: r.rank, into: r.into || null, pts: resample(r.line, WATER.step), level: null, parent: -1, joins: -1, mouth: 'open', first: 0 }));
   const order = rivers.map((r, i) => i).sort((a, b) => rivers[b].rank - rivers[a].rank || a - b), N = rivers.reduce((sum, r) => sum + r.pts.length, 0);
   const px = new Float32Array(N), pz = new Float32Array(N), pRiver = new Int32Array(N), pHalf = new Float32Array(N), pLevel = new Float32Array(N), pFlow = new Float32Array(2 * N);
-  { let p = 0; for (const i of order) { const r = rivers[i]; r.first = p; for (const q of r.pts) { px[p] = q[0]; pz[p] = q[1]; pHalf[p] = WATER.width[r.rank] / 2; pRiver[p++] = i; } } }
+  // A RIVER'S HEAD. A river is not born as wide as its rank: its line starts on a mountainside (the White and the
+  // Nisqually on Rainier's ice), and drawn full width from there it is a blue stripe up a volcano. So from a true head
+  // the drawn width grows from nothing to the rank's over WATER.head km, and the first few km do not show at all
+  // (r.from: the first point that does). A line that starts at the map's edge, or out of a lake or the sea, is not a
+  // head and starts full width
+  { let p = 0; const far3 = 3, xE = X0 + w * cell, zS = Z0 + h * cell;
+    for (const i of order) {
+      const r = rivers[i], q0 = r.pts[0], k0 = texel(q0[0], q0[1]);
+      const born = q0[0] > X0 + far3 && q0[0] < xE - far3 && q0[1] > Z0 + far3 && q0[1] < zS - far3 && lakeShare[k0] < 0.5 && areaShare[k0] < 0.5 && sea[k0] < 0.5;
+      r.first = p; r.from = 0;
+      r.pts.forEach((q, m) => {
+        const half = WATER.width[r.rank] / 2 * (born ? smooth(0, WATER.head, m * WATER.step) : 1);
+        if (2 * half < cell / 2) r.from = m + 1;                           // (thinner than half a texel: no texel is half under it)
+        px[p] = q[0]; pz[p] = q[1]; pHalf[p] = half; pRiver[p++] = i;
+      });
+      r.from = Math.min(r.from, r.pts.length - 1);
+    } }
   const widest = Math.max(...Object.values(WATER.width)) / 2, line = nearLines(F, px, pz, pRiver, widest + cell, factor), along = line.at;   // along: for every texel, where on the lines is nearest (far from them, found on G: near enough)
   lap('lines');
 

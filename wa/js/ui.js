@@ -21,9 +21,9 @@ export function makeUI(app) {
   $('debug').addEventListener('change', (e) => app.debug(e.target.value || null));
   $('min').onclick = () => { $('panel').classList.toggle('min'); $('min').textContent = $('panel').classList.contains('min') ? 'show' : 'hide'; };
 
-  // (left alone while something is being typed or chosen, and when the key is half of a shortcut)
+  // (left alone while something is being typed or chosen, when the key is half of a shortcut, and while it is held down)
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '')) return;
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '')) return;
     const style = app.styles[+e.key - 1];
     if (style) app.setStyle(style.info.id);
   });

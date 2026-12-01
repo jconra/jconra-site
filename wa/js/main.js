@@ -10,6 +10,8 @@
 //       answer ({ tier, why, source })
 //     styles: the range styles (ranges/index.js); style: the one that is on; dressed: what its dress() stood on
 //       the land, or null
+//     mesh: the ground as drawn. mesh.heightAt(x, z) is the height of the drawn surface, which on the potato tier's
+//       coarse mesh is not quite land.heightAt(x, z): whatever must sit exactly on the ground sits on the mesh's
 //     setStyle(id) -> a promise of the style: its shape made into the land, the mesh lifted to it, its paint
 //       handed to the ground, its dress() swapped in and the last style's let go
 //     view(specOrName): the camera put somewhere. A spec is { at: [x, z] (km), dist (km from the spot looked at),
@@ -21,7 +23,7 @@
 //     render(): one frame drawn now
 //
 // In the address: ?q=potato|normal|gaming forces a tier (/src/quality.js), ?gl1 a WebGL1 context, and ?probe hands
-// the page to a test rig as window.__wa (THE PROBE, at the foot of this file).
+// the page to a test rig as window.__wa (THE PROBE, below).
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { chooseTier } from '../../src/quality.js';
@@ -30,7 +32,6 @@ import { clamp } from './fields.js';
 import { loadData } from './data.js';
 import { buildWater } from './water.js';
 import { buildLand } from './land.js';
-import { runChecks } from './check.js';
 import { makeGroundMesh } from './mesh.js';
 import { makeGround } from './ground.js';
 import { makeSky } from './sky.js';
@@ -53,7 +54,7 @@ const TIER_SET = {
 
 const CAMERA = {
   fov: 30,                                             // (degrees, up and down) a narrow lens from far off: a table-top look, with little of a wide lens's stretch toward the edges
-  dist: [6, 2400],                                     // (km) the nearest and the furthest the camera gets from the spot it looks at (the furthest lets an upright phone hold the whole state)
+  dist: [6, 3200],                                     // (km) the nearest and the furthest the camera gets from the spot it looks at (the furthest lets an upright phone hold the whole map)
   tilt: 80,                                            // (degrees from straight down) the flattest the view gets: never level, never from below
   cursor: 68,                                          // (degrees from straight down) flatter than this the wheel zooms to the middle of the view, not to the pointer: three's zoom to the pointer gives up 20° above level, and drifts
   clear: [0.6, 0.03],                                  // the camera stays this far above the ground under it (map units), or this share of its distance if that is more
@@ -73,6 +74,10 @@ const VIEWS = {
 };
 
 // ── the renderer, the camera ──────────────────────────────────────────────────
+// whatever stops the map being made is said on the page, in the loading note's place, and thrown on (to /src/oops.js)
+const note = $('loading');
+const fail = (e) => { note.textContent = `The map could not be made: ${e.message}`; throw e; };
+const orFail = (work) => { try { return work(); } catch (e) { return fail(e); } };
 // (?gl1: three.js is handed a WebGL1 context, so the weakest kind of machine can be tried on any)
 const newRenderer = (smooth) => {
   if (!Q.has('gl1')) return new THREE.WebGLRenderer({ antialias: smooth });
@@ -81,8 +86,8 @@ const newRenderer = (smooth) => {
 };
 // the tier is picked on a throwaway renderer first, so the real one can be made without smoothing on potato
 // (smoothing cannot be changed once a context exists): the Terrain Lab's way
-const QUAL = (() => { const probe = newRenderer(false), q = chooseTier(probe); probe.dispose(); probe.forceContextLoss(); return q; })(), TS = TIER_SET[QUAL.tier];
-const renderer = newRenderer(TS.smooth);
+const QUAL = orFail(() => { const probe = newRenderer(false), q = chooseTier(probe); probe.dispose(); probe.forceContextLoss(); return q; }), TS = TIER_SET[QUAL.tier];
+const renderer = orFail(() => newRenderer(TS.smooth));
 renderer.setPixelRatio(Math.min(devicePixelRatio, TS.ratio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -98,6 +103,7 @@ const app = { renderer, scene, camera, controls, tier: QUAL.tier, quality: QUAL,
   styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, view, debug, onFrame, render };
 
 // ── styles, views, fields ─────────────────────────────────────────────────────
+const ms = {};                                                         // how long each part of the making took, and the last change of style (ms)
 // everything an object and what hangs from it holds on the graphics card, let go
 const scrap = (root) => root.traverse((o) => {
   if (o.geometry) o.geometry.dispose();
@@ -108,16 +114,17 @@ const scrap = (root) => root.traverse((o) => {
 });
 
 async function setStyle(id) {
-  const style = STYLES.find((s) => s.info.id === id);
+  const style = STYLES.find((s) => s.info.id === id), t = performance.now();
   if (!style) throw new Error(`The map has no range style called "${id}".`);
   app.land.setStyle(style);                                            // its shape, then the roads, the water, the shores, the slopes and the shade
   app.mesh.setHeights(app.land.H);
   app.ground.setPaint(style.paint || null);
   if (app.ground.debug) app.ground.setDebug(app.ground.debug);         // (a field on show is painted again, from the new land)
-  if (app.dressed) { scene.remove(app.dressed); scrap(app.dressed); }
-  app.dressed = (style.dress && style.dress(app.land.ctx, app.land)) || null;
-  if (app.dressed) scene.add(app.dressed);
   app.style = style; app.ui.show();
+  if (app.dressed) { scene.remove(app.dressed); scrap(app.dressed); app.dressed = null; }
+  if (style.dress) app.dressed = style.dress(app.land.ctx, app.land) || null;
+  if (app.dressed) scene.add(app.dressed);
+  ms.style = Math.round(performance.now() - t);
   return style;
 }
 
@@ -163,7 +170,7 @@ function render(dt = 0) {
 }
 
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.1);                           // (the first frame back after a stall is not a tenth of a second long)
+  const dt = Math.min(clock.getDelta(), 0.1);                           // (a stall is not one long frame: nothing is moved on by more than a tenth of a second)
   seconds += dt;
   if (dt > 0) fps += (1 / dt - fps) * Math.min(1, dt * 2);
   render(dt);
@@ -182,30 +189,31 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 //   __wa.loop(on): stops or starts the drawing;   __wa.snap(): draws ONE frame now and hands back the picture as a PNG
 //     data URL (drawn and read in the same task: the drawing buffer is not kept from one task to the next)
 //   __wa.view(specOrName), __wa.setStyle(id) (a promise), __wa.debug(name): the app's own
-//   __wa.check(): the page's own checks (check.js): [{ name, ok, got, want }], run again whenever the land has changed
+//   __wa.check(): the page's own checks (check.js, fetched only for the probe): [{ name, ok, got, want }], run again
+//     whenever the land has changed
 //   __wa.report(): { gl: 1 | 2, tier, style, tris (in the ground's mesh), calls, textures, geometries (as the last frame
-//     left them), ms: { data, water, land, mesh, style, frame (the first one drawn), total }, failed: [the failed checks' names] }
-const ms = {};
+//     left them), ms: { data, water, land, mesh, style (the last switch, all of it), frame (the first one drawn), total },
+//     failed: [the failed checks' names] }
+const { runChecks } = Q.has('probe') ? await import('./check.js') : {};
 let checks = null;
 const check = () => { if (!checks || checks.version !== app.land.version) checks = { version: app.land.version, list: runChecks(app) }; return checks.list; };
 const report = () => ({ gl: renderer.capabilities.isWebGL2 ? 2 : 1, tier: app.tier, style: app.style.info.id, tris: app.mesh.tris, calls: renderer.info.render.calls,
-  textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, ms: { ...ms, style: app.land.ms.style.total }, failed: check().filter((c) => !c.ok).map((c) => c.name) });
+  textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, ms: { ...ms }, failed: check().filter((c) => !c.ok).map((c) => c.name) });
 const probe = Q.has('probe') ? (window.__wa = { ready: false, app, THREE, loop: (on) => { looping = !!on; run(); }, snap: () => { render(); return renderer.domElement.toDataURL('image/png'); }, view, setStyle, debug, check, report }) : null;
 
 // ── the map made ──────────────────────────────────────────────────────────────
-// (each step named on the page, with a breath after it so the words are on screen before the work starts)
-const note = $('loading');
+// (each step named on the page, with a breath after it so the words are on screen before the work starts; the page
+// itself opens saying the first)
 const say = (text) => { note.textContent = text; return new Promise((ok) => (document.hidden ? setTimeout(ok) : requestAnimationFrame(() => setTimeout(ok)))); };
 const timed = async (name, work) => { const t = performance.now(), made = await work(); ms[name] = Math.round(performance.now() - t); return made; };
 try {
   const t0 = performance.now();
-  await say('Loading the map');
   app.data = await timed('data', () => loadData());
   await say('Working out the water');
   app.water = await timed('water', () => buildWater(app.data, { factor: TS.fine }));
   await say('Working out the land');
   app.land = await timed('land', () => buildLand(app.data, app.water, { tier: app.tier }));
-  app.mesh = await timed('mesh', () => makeGroundMesh(G, { stride: TS.stride }));
+  app.mesh = await timed('mesh', () => makeGroundMesh(G, { stride: TS.stride, shore: app.land.shore }));
   app.sky = makeSky(app); app.ground = makeGround(app); app.ui = makeUI(app);
   app.mesh.setMaterial(app.ground.material); scene.add(app.mesh.group);
   await setStyle(STYLES[0].info.id);
@@ -215,7 +223,4 @@ try {
   ms.total = Math.round(performance.now() - t0);
   note.remove(); run();
   if (probe) probe.ready = true;
-} catch (e) {
-  note.textContent = `The map could not be made: ${e.message}`;
-  throw e;
-}
+} catch (e) { fail(e); }

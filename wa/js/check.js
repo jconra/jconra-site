@@ -87,7 +87,8 @@ export function runChecks(app) {
     say('every cell has a height, a slope and a shade', lost === 0, `${lost} of ${n} without`, '0'); }
 
   { let worst = 0, where = '';                                            // (asked of every style: this is the canyon a river cuts through whatever is raised across it)
-    for (const r of water.rivers) for (let p = 0; p < r.pts.length; p += 2) { const over = land.heightAt(r.pts[p][0], r.pts[p][1]) - r.level[p]; if (over > worst) { worst = over; where = r.name; } }
+    for (const r of water.rivers) for (let p = r.from || 0; p < r.pts.length; p += 2) {   // (from where the river first shows: above that it is a line on the land, not water)
+      const over = land.heightAt(r.pts[p][0], r.pts[p][1]) - r.level[p]; if (over > worst) { worst = over; where = r.name; } }
     say('every river runs at the bottom of its valley', worst <= 0.5, `the ground along a river's line is ${fix(worst, 3)} over the river at most${where ? ' (' + where + ')' : ''}`, 'within 0.5'); }
 
   // ── known places ──

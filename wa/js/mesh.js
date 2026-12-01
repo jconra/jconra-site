@@ -9,10 +9,17 @@
 // triangles. The points carry their places and nothing else: no slopes (the ground's shader reads those from the
 // land's picture) and no texture coordinates (it works them out from the place).
 //
+// ON A COARSE MESH (a stride over 1) a shore falls between two points, one on the water and one a km up the bank,
+// and the water painted between them would climb the bank with the triangle. So there, given the land's `shore`, a
+// point with water on a cell beside its own stands at that water's level too: a lake keeps a level rim a point
+// wide, a river a level bed. Only such points leave the land's own heights, and only on a coarse mesh.
+//
 // Round the map's four edges a SKIRT hangs from the ground's own edge down to MESH.under, so the map reads as a
 // slab on a table, not a sheet of paper. It has a plain material of its own, lit by the scene's lights.
 //
-//   makeGroundMesh(G, { stride = 1 }) -> mesh        (G: { w, h, cell }, proj.js's)
+//   makeGroundMesh(G, { stride = 1, shore = null }) -> mesh
+//     G: { w, h, cell }, proj.js's;   shore: land.shore ({ d: km to the nearest water, under 0 on it; level: that
+//     water's }), which only a coarse mesh needs
 //   mesh.group: a THREE.Group holding every chunk and the skirt, to put in the scene
 //   mesh.setHeights(H): the points lifted to H, a field on G (land.H), and each chunk's box and sphere set from
 //     them (what three.js leaves undrawn when it is out of sight, and what a ray is tried against first)
@@ -33,11 +40,12 @@ export const MESH = {
   side: 0x76808c,                                      // the skirt's colour: a grey slate (the tone curve leaves it dark, but lighter than the page behind it)
 };
 
-export function makeGroundMesh(G, { stride = 1 } = {}) {
+export function makeGroundMesh(G, { stride = 1, shore = null } = {}) {
   // the cells that get a point, along a row and down a column: every `stride`th, and the last
   const every = (n) => { const out = []; for (let i = 0; i < n - 1; i += stride) out.push(i); out.push(n - 1); return out; };
-  const cols = every(G.w), rows = every(G.h), nx = cols.length, nz = rows.length, group = new THREE.Group(), chunks = [], lists = {};
-  let tris = 0, heights = null;
+  const cols = every(G.w), rows = every(G.h), nx = cols.length, nz = rows.length, group = new THREE.Group(), chunks = [], spans = [], lists = {};
+  const tops = new Float32Array(nx * nz);                              // every point's height, row by row (point (a, b) stands on cell (cols[a], rows[b]))
+  let tris = 0;
 
   // a chunk's triangles: two a square, wound to face up, meeting along the square's south-west to north-east diagonal
   const triangles = (nc, nr) => {
@@ -62,21 +70,22 @@ export function makeGroundMesh(G, { stride = 1 } = {}) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(triangles(nc, nr));
     geo.boundingBox = new THREE.Box3(); geo.boundingSphere = new THREE.Sphere();
     const mesh = new THREE.Mesh(geo);
-    group.add(mesh); chunks.push({ mesh, cells }); tris += (nc - 1) * (nr - 1) * 2;
+    group.add(mesh); chunks.push({ mesh, cells }); spans.push([c0, r0, nc, nr]); tris += (nc - 1) * (nr - 1) * 2;   // (spans: which of the mesh's points are the chunk's: from which column and row, how many across and down)
   }
 
   // THE SKIRT: along each edge of the map a strip from the ground's edge straight down. Two points for each point
   // of the edge, one on the ground and one under it; each side faces outward (its triangles wound to match)
+  const along = (count, point) => Array.from({ length: count }, (_, m) => point(m));
   const sides = [
-    { cells: cols, face: [0, 0, -1], turned: false },                                          // north
-    { cells: cols.map((i) => (G.h - 1) * G.w + i), face: [0, 0, 1], turned: true },            // south
-    { cells: rows.map((j) => j * G.w), face: [-1, 0, 0], turned: true },                       // west
-    { cells: rows.map((j) => j * G.w + G.w - 1), face: [1, 0, 0], turned: false },             // east
+    { points: along(nx, (a) => a), face: [0, 0, -1], turned: false },                          // north
+    { points: along(nx, (a) => (nz - 1) * nx + a), face: [0, 0, 1], turned: true },            // south
+    { points: along(nz, (b) => b * nx), face: [-1, 0, 0], turned: true },                      // west
+    { points: along(nz, (b) => b * nx + nx - 1), face: [1, 0, 0], turned: false },             // east
   ];
-  const edge = sides.flatMap((s) => s.cells), sPos = new Float32Array(edge.length * 6), sFace = new Float32Array(edge.length * 6), sList = [];
+  const edge = sides.flatMap((s) => s.points), sPos = new Float32Array(edge.length * 6), sFace = new Float32Array(edge.length * 6), sList = [];
   { let v = 0;
-    for (const s of sides) for (let m = 0; m < s.cells.length; m++, v += 2) {
-      const k = s.cells[m], x = xOf(k % G.w, G.cell), z = zOf(Math.floor(k / G.w), G.cell);
+    for (const s of sides) for (let m = 0; m < s.points.length; m++, v += 2) {
+      const p = s.points[m], x = xOf(cols[p % nx], G.cell), z = zOf(rows[Math.floor(p / nx)], G.cell);
       sPos.set([x, 0, z, x, MESH.under, z], 3 * v); sFace.set([...s.face, ...s.face], 3 * v);
       if (m) sList.push(...(s.turned ? [v - 2, v - 1, v, v, v - 1, v + 1] : [v - 2, v, v - 1, v, v + 1, v - 1]));   // (the square back to the last point: v - 2 and v on the ground, v - 1 and v + 1 under them)
     } }
@@ -85,17 +94,29 @@ export function makeGroundMesh(G, { stride = 1 } = {}) {
   const skirt = new THREE.Mesh(sGeo, new THREE.MeshLambertMaterial({ color: MESH.side }));
   group.add(skirt); tris += sList.length / 3;
 
+  // on a coarse mesh, the height of the point on cell (i, j): where there is water on that cell or on one beside it
+  // (any cell short of the next point), that water's level: of whichever such cell is deepest in its water
+  const reach = stride - 1;
+  const rimmed = (H, i, j) => {
+    let best = -1;
+    for (let y = Math.max(0, j - reach); y <= Math.min(G.h - 1, j + reach); y++) for (let x = Math.max(0, i - reach); x <= Math.min(G.w - 1, i + reach); x++) {
+      const k = y * G.w + x;
+      if (shore.d[k] < 0 && (best < 0 || shore.d[k] < shore.d[best])) best = k;
+    }
+    return best < 0 ? H[j * G.w + i] : shore.level[best];
+  };
+
   function setHeights(H) {
-    heights = H;
-    for (const { mesh, cells } of chunks) {
-      const geo = mesh.geometry, at = geo.attributes.position, p = at.array, n = cells.length;
+    for (let b = 0, p = 0; b < nz; b++) for (let a = 0; a < nx; a++, p++) tops[p] = reach > 0 && shore ? rimmed(H, cols[a], rows[b]) : H[rows[b] * G.w + cols[a]];
+    chunks.forEach(({ mesh }, m) => {
+      const geo = mesh.geometry, at = geo.attributes.position, p = at.array, [c0, r0, nc, nr] = spans[m], n = nc * nr;
       let lo = Infinity, hi = -Infinity;
-      for (let v = 0; v < n; v++) { const y = H[cells[v]]; p[3 * v + 1] = y; if (y < lo) lo = y; if (y > hi) hi = y; }
+      for (let r = 0, v = 0; r < nr; r++) for (let c = 0, o = (r0 + r) * nx + c0; c < nc; c++, v++) { const y = tops[o + c]; p[3 * v + 1] = y; if (y < lo) lo = y; if (y > hi) hi = y; }
       at.needsUpdate = true;
       geo.boundingBox.min.set(p[0], lo, p[2]); geo.boundingBox.max.set(p[3 * n - 3], hi, p[3 * n - 1]);   // (its first point is its north-west corner, its last the south-east)
       geo.boundingBox.getBoundingSphere(geo.boundingSphere);
-    }
-    for (let m = 0; m < edge.length; m++) sPos[6 * m + 1] = H[edge[m]];
+    });
+    for (let m = 0; m < edge.length; m++) sPos[6 * m + 1] = tops[edge[m]];
     sGeo.attributes.position.needsUpdate = true; sGeo.computeBoundingSphere();
   }
 
@@ -113,10 +134,9 @@ export function makeGroundMesh(G, { stride = 1 } = {}) {
   // the square of the mesh a place is in (its north-west point, and how far across and down it the place is), then
   // whichever of the square's two triangles the place is on
   function heightAt(x, z) {
-    if (!heights) return 0;
     const fi = iOf(x, G.cell), fj = jOf(z, G.cell), a = clamp(Math.floor(fi / stride), 0, nx - 2), b = clamp(Math.floor(fj / stride), 0, nz - 2);
-    const u = clamp((fi - cols[a]) / (cols[a + 1] - cols[a]), 0, 1), v = clamp((fj - rows[b]) / (rows[b + 1] - rows[b]), 0, 1), n = rows[b] * G.w, s = rows[b + 1] * G.w;
-    const nw = heights[n + cols[a]], ne = heights[n + cols[a + 1]], sw = heights[s + cols[a]], se = heights[s + cols[a + 1]];
+    const u = clamp((fi - cols[a]) / (cols[a + 1] - cols[a]), 0, 1), v = clamp((fj - rows[b]) / (rows[b + 1] - rows[b]), 0, 1), p = b * nx + a;
+    const nw = tops[p], ne = tops[p + 1], sw = tops[p + nx], se = tops[p + nx + 1];
     return u + v <= 1 ? nw + (ne - nw) * u + (sw - nw) * v : se + (sw - se) * (1 - u) + (ne - se) * (1 - v);
   }
 
