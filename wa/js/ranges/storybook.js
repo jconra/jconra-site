@@ -35,7 +35,7 @@
 //   shape(ctx) -> Float32Array on G: the land's heights before the page cuts roads, water and shores into them
 //   paint: { glsl, uniforms, map }: the colouring of mountain country (ground.js's range paint hook); map is filled
 //     by shape(ctx): R the snow line (m / 4800), G how far on a buttress (0..1), B the peak's height over its foot
-//     (m / 4000), A how far up its peak (0..1)
+//     (m / 4000), A unused
 //   STORY: every number of the look
 import * as THREE from 'three';
 import { ink } from '../sky.js';
@@ -91,7 +91,7 @@ export const STORY = {
     'Mount Baker': { foot: 10, top: 1, tip: 0.12, flare: 1.75, ribs: [9, 0.1], clear: 0.8, snow: 0.62 },
     'Glacier Peak': { foot: 9, top: 1, tip: 0.14, flare: 1.6, ribs: [7, 0.1], clear: 0.85, snow: 0.52 },
     'Mount Hood': { foot: 9, top: 1, tip: 0.07, flare: 1.9, ribs: [8, 0.12], clear: 0.8, snow: 0.55 },
-    'Mount St. Helens': { foot: 9, top: 1, tip: 0.05, flare: 1.45, ribs: [8, 0.06], clear: 0.8, snow: 0.18, cut: 0.76, crater: { r: 2.3, depth: 0.42, open: 3.5, drop: 2.2 } },   // cut: the cone ends at this share of the height it would have reached; crater: its radius (km), how deep (a share of the cone's height), how far it runs open to the north (km), and how far its floor falls along that
+    'Mount St. Helens': { foot: 9, top: 1, tip: 0.05, flare: 1.45, ribs: [8, 0.06], clear: 0.8, snow: 0.18, cut: 0.76, crater: { r: 2.3, depth: 0.42, open: 3.5, drop: 2.2 }, ash: [2.5, 7.5] },   // cut: the cone ends at this share of the height it would have reached; crater: its radius (km), how deep (a share of the cone's height), how far it runs open to the north (km), and how far its floor falls along that (map units); ash: the pumice grey's middle, this many km north of the top, and its radius (km)
   },
 };
 
@@ -107,7 +107,7 @@ export const paint = {
     kTint: { value: new THREE.Vector3(0.66, 0.8, 1.16) },                   // what the side away from the sun is multiplied by: bluer
     kLine: { value: new THREE.Vector4(0.08, 60, 0.13, 0.12) },              // the snow reaches this share of its peak's height further down a buttress; its edge waves this many m; the rock band and the meadow band under it, as shares of the peak's height
     kSkirt: { value: new THREE.Vector4(0.75, 0.75, 0, 0) },                 // how far forest is painted the skirts' green; how far the side away from the sun is tinted
-    kHelens: { value: new THREE.Vector4(-99.75, 117.5, 7.5, 0) },           // the middle of St Helens' grey (x, z km: the crater, a little north of the top) and its radius (km); set from the landmarks
+    kHelens: { value: new THREE.Vector4(-99.75, 117.25, 7.5, 0) },          // the middle of St Helens' grey (x, z km) and its radius (km); set by shape from the landmarks and STORY's `ash`
   },
   glsl: /* glsl */`
     uniform vec3 kSnow, kSnowShade, kRock, kRockShade, kMeadow, kForest, kForestDry, kAsh, kTint;
@@ -191,7 +191,23 @@ export function shape(ctx) {
   add.fill(0); owner.fill(-1); lobe.fill(0); fold.fill(0);
   const iOf = (x) => (x - ctx.xOf(0)) / cell, jOf = (z) => (z - ctx.zOf(0)) / cell, X = ctx.xOf(0), Z = ctx.zOf(0);
   const cellAt = (x, z) => { const i = Math.round(iOf(x)), j = Math.round(jOf(z)); return i < 0 || j < 0 || i >= w || j >= h ? -1 : j * w + i; };
-  const made = [];                                     // every peak, cone and loaf made: { line, riseM } for the paint
+  const made = [];                                     // every peak, cone and loaf made: { line, riseM } (its snow line and height, m) for the paint
+
+  // the highest real ground within r km of a place (map units)
+  const highest = (x, z, r) => {
+    const i0 = Math.max(0, Math.floor(iOf(x - r))), i1 = Math.min(w - 1, Math.ceil(iOf(x + r))), j0 = Math.max(0, Math.floor(jOf(z - r))), j1 = Math.min(h - 1, Math.ceil(jOf(z + r)));
+    let top = -Infinity;
+    for (let j = j0; j <= j1; j++) for (let i = i0, k = j * w + i0; i <= i1; i++, k++) if (base[k] > top) top = base[k];
+    return top;
+  };
+  // the cells within r km of a place, each handed over with its offset (km east, km south) and its distance
+  const forCells = (x, z, r, fn) => {
+    const i0 = Math.max(0, Math.ceil(iOf(x - r))), i1 = Math.min(w - 1, Math.floor(iOf(x + r))), j0 = Math.max(0, Math.ceil(jOf(z - r))), j1 = Math.min(h - 1, Math.floor(jOf(z + r)));
+    for (let j = j0; j <= j1; j++) {
+      const dz = Z + j * cell - z;
+      for (let i = i0, k = j * w + i0; i <= i1; i++, k++) { const dx = X + i * cell - x, d = Math.sqrt(dx * dx + dz * dz); if (d < r) fn(k, dx, dz, d); }
+    }
+  };
 
   // 1. REACH
   for (let k = 0; k < n; k++) reach[k] = smooth(S.edge[0], S.edge[1], mtn[k]);
@@ -220,21 +236,6 @@ export function shape(ctx) {
     for (let k = 0; k < n; k++) if (near[k] < S.gorge.reach) swell[k] += S.gorge.rise * reach[k] * (1 - smooth(0.4 * S.gorge.reach, S.gorge.reach, near[k]));
   }
 
-  // the highest real ground within `reach` km of a place (map units)
-  const highest = (x, z, r) => {
-    const i0 = Math.max(0, Math.floor(iOf(x - r))), i1 = Math.min(w - 1, Math.ceil(iOf(x + r))), j0 = Math.max(0, Math.floor(jOf(z - r))), j1 = Math.min(h - 1, Math.ceil(jOf(z + r)));
-    let top = -Infinity;
-    for (let j = j0; j <= j1; j++) for (let i = i0, k = j * w + i0; i <= i1; i++, k++) if (base[k] > top) top = base[k];
-    return top;
-  };
-  // the cells within r km of a place, each handed over with its offset (km east, km south) and its distance
-  function forCells(x, z, r, fn) {
-    const i0 = Math.max(0, Math.ceil(iOf(x - r))), i1 = Math.min(w - 1, Math.floor(iOf(x + r))), j0 = Math.max(0, Math.ceil(jOf(z - r))), j1 = Math.min(h - 1, Math.floor(jOf(z + r)));
-    for (let j = j0; j <= j1; j++) {
-      const dz = Z + j * cell - z;
-      for (let i = i0, k = j * w + i0; i <= i1; i++, k++) { const dx = X + i * cell - x, d = Math.sqrt(dx * dx + dz * dz); if (d < r) fn(k, dx, dz, d); }
-    }
-  }
   // a height laid over what is there: the smooth higher of the two; the cell is this one's if it is the higher
   const lay = (k, v, id, buttress, soft) => {
     const a = add[k];
@@ -244,7 +245,7 @@ export function shape(ctx) {
   // what the paint needs of a peak: its snow line (m) from how high its top is, or the share given
   const paintOf = (topY, footY, share) => {
     const topM = unlift(topY), riseM = Math.max(1, topM - unlift(footY)), cap = share != null ? share : lerp(S.snow.cap[0], S.snow.cap[1], smooth(S.snow.from, S.snow.full, topM));
-    return { line: topM - cap * riseM + S.snow.spare * (1 - smooth(0, 0.15, cap)), riseM, rise: Math.max(1e-3, topY - footY) };   // (spare: a top that should have no snow keeps none where a neighbour's smooth join lifts it a little)
+    return { line: topM - cap * riseM + S.snow.spare * (1 - smooth(0, 0.15, cap)), riseM };   // (spare: a top that should have no snow keeps none where a neighbour's smooth join lifts it a little)
   };
 
   // 3. THE FOLD RIDGES: long low loaves down each crest, steep north and gentle south
@@ -363,10 +364,10 @@ export function shape(ctx) {
     if (id < 0) { px[o] = 255; px[o + 1] = px[o + 2] = px[o + 3] = 0; continue; }
     const m = made[id];
     px[o] = Math.min(255, Math.max(0, Math.round(m.line / 4800 * 255))); px[o + 1] = Math.round(lobe[k] * 255);
-    px[o + 2] = Math.min(255, Math.round(m.riseM / 4000 * 255)); px[o + 3] = Math.min(255, Math.round(255 * add[k] / m.rise));
+    px[o + 2] = Math.min(255, Math.round(m.riseM / 4000 * 255)); px[o + 3] = 0;
   }
   paint.map = { data: px, filter: 'linear' };
-  const helens = volcanoes.find((v) => v.crater);
-  if (helens) paint.uniforms.kHelens.value.set(helens.x, helens.z - 2.5, 7.5, 0);
+  const helens = volcanoes.find((v) => v.ash);
+  if (helens) paint.uniforms.kHelens.value.set(helens.x, helens.z - helens.ash[0], helens.ash[1], 0);
   return out;
 }
