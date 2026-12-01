@@ -45,7 +45,7 @@ export const info = { id: 'kit', name: 'Model kit', blurb: 'Separate little moun
 
 // every number that shapes the look
 export const KIT = {
-  upland: { floor: 3, keep: 0.3, even: 0.5, mtn: [0.04, 0.45], fold: [0.55, 1.15], water: 2.5 },   // the valley floor is the lowest ground within `floor` km (then smoothed as much); `keep` of the relief above it is kept, smoothed `even` km; wholly upland from the second mtn, not at all under the first; along a fold ridge wholly upland within the first share of its half-width, not at all past the second; within `water` km of a river or lake the ground is held up to the water's level (or the page's rims would leave a dyke along it)
+  upland: { floor: 3, keep: 0.3, even: 0.5, mtn: [0.04, 0.45], fold: [0.55, 1.15], walls: [3, 9], water: 2.5 },   // the valley floor is the lowest ground within `floor` km (then smoothed as much); `keep` of the relief above it is kept, smoothed `even` km; wholly upland from the second mtn, not at all under the first; along a fold ridge wholly upland within the first share of its half-width, not at all past the second; a gorge or canyon keeps its real walls within the first `walls` km, upland only from the second; within `water` km of a river or lake the ground is held up to the water's level (or the page's rims would leave a dyke along it)
   step: 2,                                             // (km) one candidate in each square this size, on its highest ground
   least: 0.24,                                         // (mtn) no piece where mountain country is under this,
   thin: [0.24, 0.56],                                   // and from the first to the second only some of the candidates are taken (by chance), so the pieces thin out at the edge of the mountains
@@ -63,10 +63,12 @@ export const KIT = {
   gapHigh: [1500, 2400],
   crest: { reach: 7, boost: 0.14 },                    // (km) within `reach` of a crest line a piece is up to `boost` taller, and a long piece turned along the crest
   clear: { road: [0.95, 1.1], water: [0.72, 0.35], edge: 1.5 },   // a piece's middle stays (this share of its reach + this many km) from a highway, and from water; and `edge` km inside the map
+  humble: [0.55, 2.4],                                 // pieces near a volcano are made as small as the first share at its foot, back to their own size by the second (shares of its reach)
   shrink: [1, 0.8, 0.62, 0.48],                        // a piece that does not fit is tried again at these sizes before it is left out
   fold: { tall: 1.1, wide: [1.4, 3.4], width: 0.32, step: 0.78, reach: 1.5 },   // the fold belt's ridges: their height against the true crest's lifted; half-width (km) from the ridge's own (`width` of its mean half-width); laid along the crest at `step` of a piece's length; the true crest is the highest ground within `reach` km
   named: { boost: 1.12, least: 2, water: 0.6 },        // the named peaks (show 1 or 2 in the landmarks): this much taller, at least this tall, and let this much closer to water
-  snow: { wet: 1480, dry: 1900, jitter: 140 },         // (m) the snow line on the pieces: wet west, dry east; each piece's own moved this much either way
+  snow: { wet: 1480, dry: 1900, jitter: 140 },
+  cap: 0.48,                                           // a mountain piece's snow comes no lower than this share of its height, wherever it stands         // (m) the snow line on the pieces: wet west, dry east; each piece's own moved this much either way
   tree: { wet: 1550, dry: 1850, jitter: 120 },         // (m) the treeline: alpine meadow and rock above it
   bump: { wide: 0.46, tall: 0.5, fold: 0.38 },         // the ground raised under a piece: out to this share of its reach, to this share of its height (a fold ridge's less, being low and long): kept inside the piece, so only its shadow shows
   shade: 0.5,                                          // a piece in the land's shadow keeps this much of its colour (on the side it faces the sun from)
@@ -77,10 +79,10 @@ export const KIT = {
   heroTall: 1,                                         // a volcano's top against its true height lifted (each may say its own `tall`)
   heroes: {                                            // the volcanoes (by their names in landmarks.json). R: the base's reach (km); long: how much longer north-south; p: how concave the flanks (1 a straight cone); flat: where the top is cut off flat (1: a point); lobes: how many ribs and glaciers round it, and how deep; snow: its snow line (m), and how much lower the glaciers reach; clear: how close the other pieces come (share of R)
     'Mount Rainier': { R: 16, tall: 0.93, p: 1.8, flat: 0.64, lobes: [11, 0.045], snow: [1900, 650], clear: 0.8, bumps: [[95, 0.36, 0.1, 0.09], [300, 0.5, 0.08, 0.03]] },   // bumps: [bearing (degrees from north), how far out (share of R), how wide, how tall (share of the height)]: Little Tahoma on the east flank, and a shoulder on the north-west
-    'Mount Adams': { R: 12, long: 1.25, p: 1.55, flat: 0.58, lobes: [8, 0.05], snow: [2150, 450], clear: 0.82, bumps: [[185, 0.2, 0.12, 0.04]] },   // the false summit to the south
+    'Mount Adams': { R: 13, long: 1.25, p: 1.5, flat: 0.66, lobes: [8, 0.05], snow: [2150, 450], clear: 0.82, bumps: [[185, 0.2, 0.12, 0.04]] },   // the false summit to the south
     'Mount Baker': { R: 8.5, p: 1.55, flat: 0.98, lobes: [9, 0.05], snow: [1700, 550], clear: 0.82 },
-    'Glacier Peak': { R: 6.2, p: 1.7, flat: 0.96, lobes: [7, 0.09], snow: [1850, 400], clear: 0.6 },
-    'Mount St. Helens': { R: 8.5, p: 1.35, flat: 1, lobes: [9, 0.05], snow: [2400, 120], clear: 0.82, crater: { u: 0.32, floor: 0.52, open: 0, wide: 65, ash: 0.9 } },   // crater: its rim's reach (share of R), its floor (share of the height), the bearing it is open to and how wide (degrees), how grey the blast zone
+    'Glacier Peak': { R: 6.2, p: 1.7, flat: 0.96, lobes: [7, 0.09], snow: [1850, 400], clear: 0.78 },
+    'Mount St. Helens': { R: 8.5, p: 1.35, flat: 1, lobes: [9, 0.05], snow: [2400, 120], clear: 0.82, crater: { u: 0.32, floor: 0.45, open: 0, wide: 80, fall: 1.5, ash: 0.9 } },   // crater: its rim's reach (share of R), its floor (share of the height), the bearing it is open to and how wide (degrees), how steeply the slope out of it falls (1 straight), how grey the blast zone
     'Mount Hood': { R: 8, p: 1.7, flat: 0.98, lobes: [8, 0.06], snow: [1950, 450], clear: 0.82 },
   },
   colour: {
@@ -249,7 +251,7 @@ function heroAt(v, u, bearing, ribs) {
     const c = o.crater, rim = Math.pow(1 - c.u, o.p), open = smooth(Math.cos(rad(c.wide)), Math.cos(rad(c.wide * 0.45)), Math.cos(rad(bearing - c.open)));
     y = Math.min(s, rim) / rim;                                         // (the cone cut off at the rim: its height there is the summit's)
     if (u < c.u) y = c.floor + (1 - c.floor) * Math.pow(u / c.u, 2.2) + 0.06 * Math.exp(-u * u / 0.006);   // the bowl, and the lava dome in it
-    y = lerp(y, Math.min(y, c.floor * Math.pow(1 - u, 0.9)), open);     // the north wall gone: the crater's floor runs out and down the slope
+    y = lerp(y, Math.min(y, c.floor * Math.pow(1 - u, c.fall)), open);     // the north wall gone: the crater's floor runs out and down the slope
   }
   return y;
 }
@@ -271,7 +273,7 @@ function heroMesh(B, v, heightAt, d, look) {
       const ground = heightAt(x, z);
       if (k < 0) y = ground - 0.6;
       else y += (ground - v.base) * smooth(0.72, 1, u);                 // (the foot laid on the land as it is)
-      const metres = v.unlift(Math.max(0, y)), glacier = Math.max(0, -w) * o.snow[1] * smooth(0.02, 0.25, u) * (1 - smooth(0.7, 0.95, u));
+      const metres = v.unlift(Math.max(0, y)), glacier = Math.pow(Math.max(0, -w), 2) * o.snow[1] * smooth(0.02, 0.25, u) * (1 - smooth(0.7, 0.95, u));
       const open = crater ? smooth(Math.cos(rad(crater.wide)), 1, Math.cos(rad(b - crater.open))) : 0;
       const cleaver = Math.pow(Math.max(0, w), 3) * 420 * smooth(0.15, 0.4, u) * (1 - smooth(0.7, 0.9, u));   // (the ribs between the glaciers stand out of the ice as bare rock)
       const up = (metres + glacier - cleaver + (crater && u < crater.u ? 300 : 0)) / 5000;
@@ -302,7 +304,7 @@ function findHeroes(ctx) {
 let crests = null;
 function crestLines(ctx, again) {
   if (again && crests && crests.ctx === ctx) return crests.lines;
-  const ranges = (ctx.landmarks && ctx.landmarks.ranges) || [], { resample } = ctx.fields, out = { main: [], fold: [] };
+  const ranges = (ctx.landmarks && ctx.landmarks.ranges) || [], { resample } = ctx.fields, out = { main: [], fold: [], walls: [] };
   for (const r of ranges) {
     if (!Array.isArray(r.crest) || r.crest.length < 2) continue;
     const fold = Array.isArray(r.north) && !/wenatchee/i.test(r.name), sideA = r.west || r.north || [], sideB = r.east || r.south || [];
@@ -317,7 +319,9 @@ function crestLines(ctx, again) {
     let p = 0; list.forEach((l, m) => l.pts.forEach((q, a) => { x[p] = q[0]; z[p] = q[1]; line[p] = m; half[p++] = l.half[a]; }));
     return { x, z, line, half, list };
   };
-  crests = { ctx, lines: { main: flat(out.main), fold: flat(out.fold) } };
+  // the gorges and canyons (landmarks' features) keep their own walls: given a half-width under 0 to say so
+  for (const f of (ctx.landmarks && ctx.landmarks.features) || []) if (/gorge|canyon/.test(f.kind) && Array.isArray(f.line) && f.line.length > 1) { const pts = resample(f.line, 0.4); out.walls.push({ name: f.name, pts, half: pts.map(() => -1) }); }
+  crests = { ctx, lines: { main: flat(out.main), fold: flat(out.fold), upland: flat([...out.fold, ...out.walls]) } };
   return crests.lines;
 }
 
@@ -424,6 +428,7 @@ function makePlan(ctx, U) {
     else if (metres > 1900) kind = r1 < 0.5 ? 'peak' : r1 < 0.78 ? 'twin' : 'ridge';
     else kind = inBlues ? 'mesa' : r1 < 0.42 ? 'ridge' : r1 < 0.72 ? 'peak' : 'twin';
     let hgt = (lift(metres) * KIT.tall - ground) * (1 + KIT.crest.boost * onCrest) * (1 + KIT.vary[0] * (r2 - 0.5));
+    for (const v of heroes) { const off = Math.hypot(x - v.x, z - v.z) / v.set.R; if (off < KIT.humble[1]) hgt *= lerp(KIT.humble[0], 1, smooth(1, KIT.humble[1], off)); }   // (the volcano stands out over its neighbours)
     if (kind === 'hill' || kind === 'mesa') { if (mtn[k] < KIT.hills || inWA[k] < 0.5 || hgt < KIT.lowest * 1.6) continue; hgt *= 0.95; }
     if (hgt < KIT.lowest) { if (hgt < KIT.lowest * 0.55) continue; hgt = KIT.lowest; }
     let turn = r3 * 6.283;
@@ -447,13 +452,16 @@ export function shape(ctx) {
   for (let k = 0; k < n; k++) dry[k] = landMask[k] > 0.5 ? Math.max(0, guide[k]) : 0;
   const reach = Math.round(up.floor / cell / 2), floor = double(fields.blur(fields.minFilter(halve(dry, w, h, 'min'), w >> 1, h >> 1, reach, 1), w >> 1, h >> 1, reach), w, h), even = fields.blur(dry, w, h, up.even / cell);
   // (the fold belt is made upland along its crests whatever its mtn: its ridges are low, but they are pieces now)
-  const lines = crestLines(ctx), fold = lines.fold.x.length ? fields.nearLines(g, lines.fold.x, lines.fold.z, lines.fold.line, 2, 2) : null;
+  const lines = crestLines(ctx), L = lines.upland, fold = L.x.length ? fields.nearLines(g, L.x, L.z, L.line, 2, 2) : null;
   const U = new Float32Array(n), out = new Float32Array(n);
   const T = [performance.now()];
   for (let k = 0; k < n; k++) {
     const m = Math.min(even[k], floor[k] + up.keep * Math.max(0, even[k] - floor[k]));
     let y = lift(m), wt = smooth(up.mtn[0], up.mtn[1], mtn[k]);
-    if (fold && fold.d[k] < Infinity) { const half = lines.fold.half[Math.max(0, Math.round(fold.at[k]))]; wt = Math.max(wt, 1 - smooth(up.fold[0] * half, up.fold[1] * half, fold.d[k])); }
+    if (fold && fold.d[k] < Infinity) {
+      const half = L.half[Math.max(0, Math.round(fold.at[k]))];
+      wt = half < 0 ? wt * smooth(up.walls[0], up.walls[1], fold.d[k]) : Math.max(wt, 1 - smooth(up.fold[0] * half, up.fold[1] * half, fold.d[k]));
+    }
     const d = shore.d[k];
     if (d < up.water && shore.level[k] > y) y += (shore.level[k] + 0.04 - y) * (1 - smooth(0.4 * up.water, up.water, d));   // (held up to the water near it)
     U[k] = out[k] = landMask[k] > 0 ? lerp(base[k], Math.min(base[k], y), wt) : base[k];
@@ -568,7 +576,8 @@ function lookOf(ctx, land, tree, x, z, groundY, hgt, metres, crestOf, seed, tree
   // (the light: the land's shade on the piece's sunny side, so a piece in a bigger one's shadow is darker)
   const sun = lightAt(SKY.hour).dir; let lit = 0;
   for (let q = -1; q <= 1; q++) { const a = Math.atan2(sun.z, sun.x) + q * 0.7, r = Math.max(1.2, hgt * 0.8); lit += ctx.at(land.shade, x + Math.cos(a) * r, z + Math.sin(a) * r) / 3; }
-  return { skirt: [skirt.r, skirt.g, skirt.b], kit: [share(snow), Math.min(share(tl), trees * (0.85 + 0.3 * hash(seed, 5, 11))), lerp(KIT.shade, 1, lit), 1 - ctx.at(ctx.inWA, x, z)] };
+  // (a piece on high ground keeps a skirt: its snow never comes down past `cap` of it, nor its forest's top under 0.12)
+  return { skirt: [skirt.r, skirt.g, skirt.b], kit: [Math.max(share(snow), trees < 1 ? KIT.cap : 0), Math.max(0.12, Math.min(share(tl), trees * (0.85 + 0.3 * hash(seed, 5, 11)))), lerp(KIT.shade, 1, lit), 1 - ctx.at(ctx.inWA, x, z)] };
 }
 
 export function dress(ctx, land) {
