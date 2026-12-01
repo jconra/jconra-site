@@ -22,8 +22,9 @@
 //     onFrame(fn) -> a function that stops it: fn(dt, seconds) is called before every frame is drawn
 //     render(): one frame drawn now
 //
-// In the address: ?q=potato|normal|gaming forces a tier (/src/quality.js), ?gl1 a WebGL1 context, and ?probe hands
-// the page to a test rig as window.__wa (THE PROBE, below).
+// In the address: ?q=potato|normal|gaming forces a tier (/src/quality.js), ?gl1 a WebGL1 context, ?style=<id> opens
+// on that range style (ranges/index.js; the first if there is none of that name), and ?probe hands the page to a test
+// rig as window.__wa (THE PROBE, below).
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { chooseTier } from '../../src/quality.js';
@@ -192,7 +193,8 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 //   __wa.check(): the page's own checks (check.js, fetched only for the probe): [{ name, ok, got, want }], run again
 //     whenever the land has changed
 //   __wa.report(): { gl: 1 | 2, tier, style, tris (in the ground's mesh), calls, textures, geometries (as the last frame
-//     left them), ms: { data, water, land, mesh, style (the last switch, all of it), frame (the first one drawn), total },
+//     left them), ms: { data, water, land, mesh, ground (the paint picture and the material), style (the last switch, all
+//     of it), frame (the first one drawn), total },
 //     failed: [the failed checks' names] }
 const { runChecks } = Q.has('probe') ? await import('./check.js') : {};
 let checks = null;
@@ -214,9 +216,13 @@ try {
   await say('Working out the land');
   app.land = await timed('land', () => buildLand(app.data, app.water, { tier: app.tier }));
   app.mesh = await timed('mesh', () => makeGroundMesh(G, { stride: TS.stride, shore: app.land.shore }));
-  app.sky = makeSky(app); app.ground = makeGround(app); app.ui = makeUI(app);
+  app.mesh.setField('aWater', app.land.shore.level, app.land.shore.kind);   // (the ground's shader tells whose water a pixel is by its point's nearest water)
+  await say('Painting the land');
+  app.sky = makeSky(app); app.ground = await timed('ground', () => makeGround(app)); app.ui = makeUI(app);
   app.mesh.setMaterial(app.ground.material); scene.add(app.mesh.group);
-  await setStyle(STYLES[0].info.id);
+  const asked = STYLES.find((s) => s.info.id === Q.get('style'));
+  if (Q.has('style') && !asked) console.warn(`The map has no range style called "${Q.get('style')}"; it opens on "${STYLES[0].info.id}".`);
+  await setStyle((asked || STYLES[0]).info.id);
   view('state');
   await say('Drawing the map');
   await timed('frame', () => render());

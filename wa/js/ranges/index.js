@@ -13,5 +13,9 @@
 //
 // To add a style: import it here, and put it in the list.
 import * as plain from './plain.js';
+import * as storybook from './storybook.js';
+import * as relief from './relief.js';
+import * as facets from './facets.js';
+import * as kit from './kit.js';
 
-export const STYLES = [plain];
+export const STYLES = [plain, storybook, relief, facets, kit];

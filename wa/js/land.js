@@ -36,7 +36,8 @@
 //   land.texB: DataTexture on G likewise: R = tree, G = crop, B = dry ground (shrub + grass), A = inWA
 //   land.ctx: what a style's shape(ctx) and dress(ctx, land) are handed: { G, guide, base, mtn, relief, landMask, inWA,
 //     landmarks (wa/data/landmarks.json, or null), lift, unlift, at(field, x, z) (a field on G read at a place),
-//     xOf(i), zOf(j), iOf(x), jOf(z), noise: { value, fbm, ridged }, fields (all of fields.js), tier }
+//     xOf(i), zOf(j), iOf(x), jOf(z), noise: { value, fbm, ridged }, fields (all of fields.js), tier, road, shore }
+//     (road and shore: land.road and land.shore below, so a style can keep what it places clear of highways and water)
 //   land.roads: [{ ref, kind, rank, name, pts: [[x, z], ...] every quarter km, target: Float32Array, the road's height at
 //     each: its own grade, brought down to the water where it runs beside or over it, as the ground under it is }]
 //     (one for each unbroken line of a highway, inside Washington or beyond)
@@ -216,7 +217,7 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
   for (let k = 0; k < n; k++) { pxB[4 * k] = byte(cover.tree[k]); pxB[4 * k + 1] = byte(cover.crop[k]); pxB[4 * k + 2] = byte(cover.shrub[k] + cover.grass[k]); pxB[4 * k + 3] = byte(inWA[k]); pxA[4 * k + 3] = byte(mtn[k]); }
   const texA = picture(pxA), texB = picture(pxB);
   const ctx = { G: { w, h, cell }, guide, base, mtn, relief, landMask, inWA, landmarks: data.landmarks || null, lift, unlift,
-    at: (field, x, z) => at(field, G, x, z), xOf: (i) => xOf(i), zOf: (j) => zOf(j), iOf: (x) => iOf(x), jOf: (z) => jOf(z), noise, fields, tier };
+    at: (field, x, z) => at(field, G, x, z), xOf: (i) => xOf(i), zOf: (j) => zOf(j), iOf: (x) => iOf(x), jOf: (z) => jOf(z), noise, fields, tier, road, shore };
   let sun = LAND.sun;
 
   function bakeShade(sunDir) {
