@@ -43,6 +43,7 @@ export const LINES = {
   border: { over: ['#141b22', 1.6, 0.75], order: 2 },   // one dark line, quieter than a road's two
   legal: { over: ['#f4efe2', 1.1, 0.5], dash: [7, 6], order: 1 },   // the line out over the water: dashes and gaps (px, at the spot looked at)
   districts: { under: ['#0b1015', 4, 0.6], over: ['#ffffff', 1.7, 0.95], order: 8 },
+  majorFar: [0.7, 0.3, 0.4],                           // (km a pixel; share) the lesser highways (the US routes, SR-20) are quieter from far off, so the whole state is not a net of roads: at the first zoom and further out they show at this share of their opacity, wholly by the second (the interstates stay bold)
   minorIn: [0.3, 0.19],                                // (km a pixel at the spot looked at) the state routes begin to show at the first and are wholly there by the second
   shortWater: 3,                                       // (km) a stretch of the legal line over water shorter than this is drawn as land border (a river crossing the line, not a sea)
 };
@@ -158,11 +159,13 @@ export function makeLines(app) {
   addEventListener('resize', resize);
 
   // before each frame: the points stood on the ground again if it has changed; the state routes faded in by how
-  // close the camera is; the dashes kept about the same length on screen
+  // close the camera is, and the lesser highways quieted from far off; the dashes kept about the same length on screen
   app.onFrame(() => {
     if (laid !== land.version) lay();
     const kmPx = 2 * camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
     const minor = 1 - smooth(LINES.minorIn[1], LINES.minorIn[0], kmPx);
+    const dim = LINES.majorFar[2] + (1 - LINES.majorFar[2]) * smooth(LINES.majorFar[0], LINES.majorFar[1], kmPx);
+    roadSets.major.objects.forEach((o, n) => { o.material.opacity = LINES.major[n ? 'over' : 'under'][2] * dim; });
     roadSets.minor.objects.forEach((o, n) => { o.material.opacity = LINES.minor[n ? 'over' : 'under'][2] * minor; o.visible = lines.roads && minor > 0.01; });
     for (const set of outline) if (set.look.dash) for (const m of set.materials) { m.dashSize = LINES.legal.dash[0] * kmPx; m.gapSize = LINES.legal.dash[1] * kmPx; }
   });
