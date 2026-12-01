@@ -40,9 +40,9 @@ import { clamp } from './fields.js';
 
 export const GROUND = {
   forest: 0x3f7f3c, crop: 0xd9b84c, dry: 0xbfae7c, other: 0xb3aea2,   // the land: under trees, under crops, dry ground (shrub and grass), and all the rest
-  beyond: 0.5,                                         // land outside Washington keeps this much of its brightness
+  beyond: [0.5, 0.5],                                  // land outside Washington: how much of its brightness it keeps, and how far it is greyed
   shallow: 0x58a8cc, deep: 0x163f7c,                   // the water at the shore, and where it is 400 m deep or more
-  foam: 0xdcecee, line: 0.2, lineMost: 0.65,           // the pale line along the shore: its colour, how far out it reaches (km), and its strength at the water's edge
+  foam: 0xdcecee, line: 0.16, lineMost: 0.6,           // the pale line along the shore: its colour, how far out it reaches (km), and its strength at the water's edge
   shadow: 0.35,                                        // how much of the sun still reaches ground in a hill's shadow
   hollow: 0.7,                                         // how much of the sky's light reaches ground the baked shade calls dark
   edge: 0.75,                                          // (pixels) the shoreline is smoothed over this much to either side
@@ -61,8 +61,8 @@ const FRAGMENT = /* glsl */`
   uniform vec4 uMap;                                   // the rectangle: its west and north edges (km), then one over its width and one over its depth
   uniform vec3 uSunDir, uSun, uSkyUp, uSkyDown;        // toward the sun; the sun's light, and the sky's from above and from below (each a colour times its strength)
   uniform vec3 uForest, uCrop, uDry, uOther, uShallow, uDeep, uFoam;
-  uniform vec4 uLook;                                  // beyond, shadow, hollow, edge (GROUND's)
-  uniform vec2 uLine;                                  // the shore's pale line: how far out it reaches (km), and its strength
+  uniform vec4 uLook;                                  // beyond (kept, greyed), shadow, hollow (GROUND's)
+  uniform vec3 uLine;                                  // the shore's pale line: how far out it reaches (km), and its strength; then the shoreline's smoothing (pixels)
   uniform vec3 uShow;                                  // a field is shown; it is laid over the water too; the relief is shaded into it (each 1 or 0)
   uniform float uPixel;                                // the angle one pixel takes up (radians): times how far off a spot is, a pixel's size there
   varying vec3 vWorld;
@@ -70,8 +70,8 @@ const FRAGMENT = /* glsl */`
   // the light on ground that faces n: the sun by how squarely it strikes (less of it in a hill's shadow), and the
   // sky's by how much of the sky the ground faces. Over pi, as three.js has it for a matt surface
   vec3 lightOn(vec3 n, float shade) {
-    float sun = max(dot(n, uSunDir), 0.0) * mix(uLook.y, 1.0, shade);
-    return (uSun * sun + mix(uSkyDown, uSkyUp, 0.5 + 0.5 * n.y) * mix(uLook.z, 1.0, shade)) * 0.3183099;
+    float sun = max(dot(n, uSunDir), 0.0) * mix(uLook.z, 1.0, shade);
+    return (uSun * sun + mix(uSkyDown, uSkyUp, 0.5 + 0.5 * n.y) * mix(uLook.w, 1.0, shade)) * 0.3183099;
   }
   // a colour as a screen takes it -> the same colour as light is added up
   vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -83,10 +83,10 @@ const FRAGMENT = /* glsl */`
     n.y = sqrt(max(1.0 - dot(n, n), 0.0));
 
     vec3 land = uForest * b.r + uCrop * b.g + uDry * b.b + uOther * max(1.0 - b.r - b.g - b.b, 0.0);
-    land *= mix(uLook.x, 1.0, b.a);
+    land = mix(mix(land, vec3(dot(land, vec3(0.2126, 0.7152, 0.0722))), uLook.y) * uLook.x, land, b.a);   // (b.a: how far inside Washington)
 
     float shore = (w.r - 0.5) * 6.0;                                     // (km to the nearest shore: under 0 on the water)
-    float soft = distance(vWorld, cameraPosition) * uPixel * uLook.w;
+    float soft = distance(vWorld, cameraPosition) * uPixel * uLine.z;
     float wet = 1.0 - smoothstep(-soft, soft, shore);
     vec3 water = mix(uShallow, uDeep, w.g);                              // (w.g: the square root of the depth over 400 m)
     water = mix(water, uFoam, uLine.y * (1.0 - smoothstep(0.0, uLine.x, -shore)));
@@ -173,7 +173,7 @@ export function makeGround(app) {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSun: light(), uSkyUp: light(), uSkyDown: light(),
     uForest: colour(GROUND.forest), uCrop: colour(GROUND.crop), uDry: colour(GROUND.dry), uOther: colour(GROUND.other),
     uShallow: colour(GROUND.shallow), uDeep: colour(GROUND.deep), uFoam: colour(GROUND.foam),
-    uLook: { value: new THREE.Vector4(GROUND.beyond, GROUND.shadow, GROUND.hollow, GROUND.edge) }, uLine: { value: new THREE.Vector2(GROUND.line, GROUND.lineMost) },
+    uLook: { value: new THREE.Vector4(...GROUND.beyond, GROUND.shadow, GROUND.hollow) }, uLine: { value: new THREE.Vector3(GROUND.line, GROUND.lineMost, GROUND.edge) },
     uShow: { value: new THREE.Vector3(0, 0, 0) }, uPixel: { value: 0.001 },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT });

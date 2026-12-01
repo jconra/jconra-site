@@ -30,7 +30,7 @@ import { clamp } from './fields.js';
 export const MESH = {
   chunk: 128,                                          // (squares) a chunk's size each way at most: 129 x 129 points, a quarter of what 16 bits can number
   under: -6,                                           // the height the skirt hangs down to: the slab's underside (the sea is 0, Rainier 20)
-  side: 0x2f3b47,                                      // the skirt's colour: slate, lighter than the page behind it
+  side: 0x76808c,                                      // the skirt's colour: a grey slate (the tone curve leaves it dark, but lighter than the page behind it)
 };
 
 export function makeGroundMesh(G, { stride = 1 } = {}) {
