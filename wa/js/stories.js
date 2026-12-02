@@ -266,14 +266,15 @@ export function makeStories(app) {
     const s = byId.get(id);
     if (!s) throw new Error(`The map has no story called "${id}".`);
     if (innerWidth <= PHONE) menu(false);
+    if (!stories.on) { if (app.filters && app.filters.set) app.filters.set('stories', true); else setOn(true); }   // (a story picked from the menu while the pins are switched off: the pins come back)
     select(id); stories.state.hovered = null;
     if (opening) { open(id); }
     const [l, t, r, b] = free(), h = here();
     flyTo(s.x, s.z, { dist: STORY.fly.dist, pitch: STORY.fly.pitch, turn: h.turn }, (l + r) / 2, (t + b) / 2 + STORY.size[1] / 2);
   }
   function setOn(on) {
-    stories.on = !!on; layer.hidden = !stories.on; btn.hidden = !stories.on; dirty = true;
-    if (!stories.on) { close(); select(null); menu(false); }
+    stories.on = !!on; layer.hidden = !stories.on; dirty = true;   // (the Stories button stays: the pins switched off in the Filters should not hide the way to the stories)
+    if (!stories.on) { close(); select(null); }
   }
   function screen(id) { const s = byId.get(id); return s && s.shown ? [s.fx, s.sy] : null; }
   $('storyClose').onclick = close;
