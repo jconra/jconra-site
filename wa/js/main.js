@@ -24,15 +24,17 @@
 //     fit(): the camera's picture fitted to the window again, centred in the part the panel leaves free (ui.covers)
 //     overlay, lines, labels, trees: the districts' picture (overlay.js; null without districts), the lines on the ground
 //       (lines.js), the names (labels.js), the forest's little pines (trees.js)
+//     landmarks: the dams, the orcas, the ferries, the barns and the wind turbines (landmarks.js)
 //     filters, hover: the switches of what the map shows (filters.js, remembered for the visitor), and the card that
 //       says what is under the pointer (hover.js)
+//     stories: the stories' pins, their menu and the panel a story is read in (stories.js), or null without stories.json
 //     debug(name or null): one of the map's fields shown in colours (ground.js's DEBUG), or the map again
 //     onFrame(fn) -> a function that stops it: fn(dt, seconds) is called before every frame is drawn
 //     render(): one frame drawn now
 //
 // In the address: ?q=potato|normal|gaming forces a tier (/src/quality.js), ?gl1 a WebGL1 context, ?style=<id> opens
 // on that range style (ranges/index.js; the first if there is none of that name), ?cut opens the map cut at the state's
-// line (filters.js keeps it there), and ?probe hands the page to a test rig as window.__wa (THE PROBE, below).
+// line (filters.js keeps it there), ?story=<id> opens on that story (stories.js), and ?probe hands the page to a test rig as window.__wa (THE PROBE, below).
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { twoFingers } from './touch.js';
@@ -54,8 +56,10 @@ import { makeLabels } from './labels.js';
 import { makeTrees } from './trees.js';
 import { makeGrass } from './grass.js';
 import { makeTowns } from './towns.js';
+import { makeLandmarks } from './landmarks.js';
 import { makeFilters } from './filters.js';
 import { makeHover } from './hover.js';
+import { makeStories } from './stories.js';
 import { STYLES } from './ranges/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -292,8 +296,10 @@ try {
   app.trees = makeTrees(app);                                         // (the forest's little pines: trees.js)
   app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
   app.towns = makeTowns(app);                                         // (the people as little houses, blocks and towers: towns.js)
+  app.landmarks = makeLandmarks(app);                                 // (the dams, orcas, ferries, barns and wind turbines: landmarks.js)
   app.ui = makeUI(app);
   app.filters = makeFilters(app); app.hover = makeHover(app);          // (what the map shows, and the card for what is pointed at)
+  app.stories = makeStories(app);                                      // (the stories' pins and their menu: stories.js; null without stories.json)
   app.mesh.setMaterial(app.ground.material); scene.add(app.mesh.group);
   const asked = STYLES.find((s) => s.info.id === Q.get('style'));
   if (Q.has('style') && !asked) console.warn(`The map has no range style called "${Q.get('style')}"; it opens on "${STYLES[0].info.id}".`);

@@ -1,6 +1,6 @@
 // THE FILTERS: a button on the map that opens a panel of switches, one for every kind of thing the map can show, in
-// groups (places' names, the mountains', the waters', the highways, the borders and districts, what stands on the
-// land), each group with a way to show all of it or hide all of it. Out of the box little is written on the map: the
+// groups (the stories' pins, places' names, the mountains', the waters', the highways, the borders and districts, what stands on the
+// land, the landmarks), each group with a way to show all of it or hide all of it. Out of the box little is written on the map: the
 // big cities and the capital, the volcanoes (with Mount Olympus) without their heights, the ocean, the Strait and the
 // Sound, the Columbia and the Snake; the rest is a switch away, and every place is told of by pointing at it anyway
 // (hover.js). Jacob: "it would be better if there is less written on the map, but things like city names would be
@@ -15,7 +15,7 @@
 // along the bottom. The key F opens and closes it, Escape closes it.
 //
 //   makeFilters(app) -> filters
-//     app: { labels, lines, overlay, trees, grass, towns, ground, cut, ui } (main.js). The page holds #filtersBtn, #filters
+//     app: { labels, lines, overlay, trees, grass, towns, landmarks, stories, ground, cut, ui } (main.js). The page holds #filtersBtn, #filters
 //       and #filtersBody
 //     filters.on: { [switch id]: true | false } as they stand;   FILTERS: the groups and their switches, with the defaults
 //     filters.set(id, on): one switch turned (and remembered);   filters.setGroup(groupId, on): all of a group's
@@ -29,6 +29,9 @@ const KEY = 'jconra.wa.filters';                       // where the switches are
 
 // every switch: [id, words, on by default, a note under it (or none)]
 export const FILTERS = [
+  { id: 'stories', name: 'Stories', items: [
+    ['stories', "The stories' pins", true, 'demonstration stories for now'],
+  ] },
   { id: 'places', name: "Places' names", items: [
     ['cities', 'The big cities and the capital', true, 'Seattle, Spokane, Tacoma, Vancouver, Bellevue; Olympia'],
     ['centres', "Other cities, and each region's centre", false, 'Yakima, Bellingham, Wenatchee, the Tri-Cities ...'],
@@ -67,6 +70,12 @@ export const FILTERS = [
     ['buildings', "Towns' buildings", true],
     ['clouds', "Clouds' shadows", true],
     ['neighbours', 'The land beyond Washington', true, 'off: the map cut at the state line'],
+  ] },
+  { id: 'landmarks', name: 'Landmarks', items: [
+    ['dams', 'Dams', true],
+    ['orcas', 'Orcas', true, 'in the Sound and the straits'],
+    ['ferries', 'Ferries', true],
+    ['farms', 'Barns and wind turbines', true],
   ] },
 ];
 const NAME_SORTS = ['cities', 'centres', 'towns', 'small', 'beyond', 'volcanoes', 'peaks', 'peakHeights', 'passes', 'passHeights', 'seas', 'bays', 'lakes', 'bigRivers', 'rivers', 'districtNumbers'];
@@ -117,9 +126,11 @@ export function makeFilters(app) {
       case 'districts': if (app.overlay) app.overlay.set({ on: v }); app.lines.setDistricts(v); app.labels.setDistricts(v); break;
       case 'border': app.lines.setBorder(v); break;
       case 'legal': app.lines.setLegal(v); break;
+      case 'stories': if (app.stories) app.stories.setOn(v); break;
       case 'trees': if (app.trees) app.trees.setOn(v); break;
       case 'grass': if (app.grass) app.grass.setOn(v); break;
       case 'buildings': if (app.towns) app.towns.setOn(v); break;
+      case 'dams': case 'orcas': case 'ferries': case 'farms': if (app.landmarks) app.landmarks.setOn(id, v); break;
       case 'clouds': app.ground.setClouds(v ? 1 : 0); break;
       case 'neighbours': if (app.cut.on !== !v) app.cut.set(!v); address(); break;
       default: break;

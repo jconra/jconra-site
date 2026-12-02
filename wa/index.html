@@ -51,9 +51,9 @@
   #legend .chip { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.35); }
   .credits { list-style:none; margin:6px 0 4px; font-size:11px; line-height:1.4; color:#59656f; }
   .credits li { margin:0 0 6px; } .credits b { color:#8494a0; font-weight:600; }
-  #hud { position:fixed; top:36px; left:16px; z-index:6; pointer-events:none; font:11.5px/1.5 ui-monospace,monospace; color:#e8f1f5; text-shadow:0 1px 4px #000; }
+  #hud { position:fixed; top:60px; left:16px; z-index:6; pointer-events:none; font:11.5px/1.5 ui-monospace,monospace; color:#e8f1f5; text-shadow:0 1px 4px #000; }
   #hud b { color:#35e07d; font-weight:600; }
-  #back { position:fixed; top:14px; left:16px; z-index:6; font:11px ui-monospace,monospace; letter-spacing:.14em; color:#e8f1f5; text-decoration:none; text-transform:uppercase; text-shadow:0 1px 4px #000; }
+  #back { position:fixed; top:24px; left:150px; z-index:6; font:11px ui-monospace,monospace; letter-spacing:.14em; color:#e8f1f5; text-decoration:none; text-transform:uppercase; text-shadow:0 1px 4px #000; }
   #loading { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:6; max-width:80vw; text-align:center; font:12px nasa, monospace; letter-spacing:3px; color:#b9c8d2; pointer-events:none; }
   /* THE NAMES over the map (labels.js): page text with a dark halo, so it reads over anything */
   #labels { position:fixed; inset:0; z-index:4; pointer-events:none; overflow:hidden; }
@@ -111,9 +111,71 @@
   #card p.more { color:#aeb9c2; font-size:12px; margin-top:4px; }
   #card .chip { display:inline-block; width:11px; height:11px; border-radius:3px; vertical-align:-1px; margin-right:6px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.35); }
   #labels.noPeakHeights .lab.peak small, #labels.noPassHeights .lab.pass small { display:none; }
+  /* THE STORIES (stories.js): pins standing on the map, the menu of them at the top left, and the panel a story is read in */
+  #pins { position:fixed; inset:0; z-index:4; pointer-events:none; overflow:hidden; }
+  #pins[hidden] { display:none; }
+  .pin { position:absolute; left:0; top:0; width:28px; height:37px; padding:0; border:0; background:none; cursor:pointer; pointer-events:auto; -webkit-tap-highlight-color:transparent;
+         opacity:0; visibility:hidden; transition:opacity .25s, visibility 0s .25s; }
+  .pin.on { opacity:1; visibility:visible; transition:opacity .25s; }
+  .pin::before { content:""; position:absolute; left:5px; bottom:-4px; width:18px; height:7px; border-radius:50%; background:radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,0)); }
+  .pin svg { position:absolute; left:-2px; top:-2px; width:32px; height:42px; overflow:visible; transform-origin:16px 39px; transition:transform .18s; }
+  .pin .edge { fill:none; stroke:rgba(6,9,12,.85); stroke-width:4.6; stroke-linejoin:round; }
+  .pin .fill { fill:var(--c); stroke:#fff; stroke-width:2.2; stroke-linejoin:round; }
+  .pin .dot { fill:#10161c; opacity:.85; }
+  .pin.big svg { transform:scale(1.4); }
+  .pin:focus-visible { outline:none; } .pin:focus-visible .fill { stroke:#35e07d; }
+  .pin .tip { position:absolute; left:36px; top:-26px; width:max-content; max-width:250px; padding:8px 11px 9px; text-align:left; background:rgba(4,8,12,.92); border:1px solid var(--c); border-radius:6px;
+              box-shadow:0 4px 16px rgba(0,0,0,.5); opacity:0; visibility:hidden; transform:translateX(-6px); transition:opacity .15s, transform .15s, visibility 0s .15s; pointer-events:none; }
+  .pin.flip .tip { left:auto; right:36px; transform:translateX(6px); }
+  .pin.above .tip { left:calc(14px - 125px + var(--dx, 0px)); top:auto; bottom:62px; width:250px; transform:translateY(6px); }
+  .pin.big .tip { opacity:1; visibility:visible; transform:none; transition:opacity .15s, transform .15s; pointer-events:auto; }
+  .pin .tip b { display:block; font:600 13.5px/1.3 ui-sans-serif, system-ui, sans-serif; color:#fff; }
+  .pin .tip small { display:block; font:12px/1.4 ui-sans-serif, system-ui, sans-serif; color:#cfd9e0; margin-top:3px; }
+  .pin .tip i { display:block; font:normal 10.5px/1.4 ui-monospace,monospace; letter-spacing:.04em; color:#8494a0; margin-top:6px; }
+  .pin .tip i::after { content:" \00b7  click to read"; color:#35e07d; }
+  @media (hover:none) { .pin .tip i::after { content:" \00b7  tap again to read"; } }
+  .pin.group .dot { display:none; }
+  .pin.group .n { position:absolute; left:0; top:3px; width:28px; text-align:center; font:700 12px/21px ui-sans-serif, system-ui, sans-serif; color:#10161c; pointer-events:none; }
+  .pin.group.mixed .n { color:#fff; }
+  #storiesBtn { position:fixed; left:12px; top:12px; z-index:7; display:flex; align-items:center; gap:8px; font:600 11px ui-monospace,monospace; letter-spacing:.1em; text-transform:uppercase;
+                background:rgba(10,13,17,.92); color:#35e07d; border:1px solid #2f7d55; border-radius:6px; padding:9px 13px; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.45); }
+  #storiesBtn[hidden] { display:none; }
+  #storiesBtn svg { width:11px; height:15px; fill:currentColor; } #storiesBtn svg circle { fill:#0a0d11; }
+  #storiesBtn em { font-style:normal; color:#8494a0; letter-spacing:0; }
+  #storiesBtn:hover, #storiesBtn.on { background:rgba(19,48,33,.95); color:#e8f1f5; }
+  #storiesMenu { position:fixed; left:12px; top:58px; z-index:7; width:300px; max-height:calc(100vh - 140px); overflow-y:auto; overscroll-behavior:contain;
+                 background:rgba(10,13,17,.94); border:1px solid #212a34; border-radius:6px; padding:12px 12px 8px; box-shadow:0 6px 24px rgba(0,0,0,.5); }
+  #storiesMenu[hidden] { display:none; }
+  #storiesMenu h1 { padding:0 2px; }
+  #storiesMenu .note { padding:0 2px; }
+  .shead { width:100%; min-height:38px; display:flex; align-items:center; gap:8px; background:none; border:0; border-radius:4px; padding:6px 4px; cursor:pointer; text-align:left;
+           color:#ccd6de; font:13px/1.3 ui-sans-serif, system-ui, sans-serif; }
+  .shead:hover { background:rgba(53,224,125,.08); } .shead:disabled { cursor:default; color:#59656f; }
+  .shead span { flex:1; } .shead .caret { width:10px; font-style:normal; color:#35e07d; } .shead .caret::before { content:"\25B8"; } .sdist.open > .shead .caret::before { content:"\25BE"; }
+  .shead .chip { display:inline-block; width:12px; height:12px; border-radius:3px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.35); }
+  .shead em { font:600 11px ui-monospace,monospace; font-style:normal; color:#aeb9c2; background:#161e27; border-radius:9px; padding:2px 8px; }
+  .sstories { list-style:none; margin:0 0 6px 21px; padding-left:6px; border-left:1px solid #212a34; }
+  .sstories[hidden] { display:none; }
+  .sstories button { display:block; width:100%; min-height:38px; text-align:left; background:none; border:0; border-radius:4px; padding:6px 8px; cursor:pointer; color:#e8f1f5; font:12.5px/1.35 ui-sans-serif, system-ui, sans-serif; }
+  .sstories button small { display:block; color:#7f8d99; font-size:11px; }
+  .sstories button:hover { background:rgba(53,224,125,.1); } .sstories button.on { background:rgba(53,224,125,.18); color:#35e07d; }
+  #story { position:fixed; left:12px; top:12px; bottom:12px; width:380px; z-index:9; overflow-y:auto; overscroll-behavior:contain; background:rgba(10,13,17,.96); border:1px solid #212a34;
+           border-radius:8px; padding:16px 22px 20px; box-shadow:0 6px 28px rgba(0,0,0,.55); }
+  #story[hidden] { display:none; }
+  #storyClose { float:right; font:600 11px ui-monospace,monospace; background:none; border:1px solid #212a34; color:#aeb9c2; border-radius:4px; padding:6px 10px; cursor:pointer; }
+  #storyClose:hover { color:#35e07d; border-color:#2f7d55; }
+  #storyDemo { display:inline-block; font:600 10px/1 ui-monospace,monospace; letter-spacing:.12em; text-transform:uppercase; color:#ffd479; border:1px solid rgba(255,212,121,.45); border-radius:3px; padding:4px 7px; margin-top:4px; }
+  #storyDemo[hidden] { display:none; }
+  #story h2 { clear:both; font:400 21px/1.3 nasa, ui-sans-serif, sans-serif; letter-spacing:.03em; color:#e8f1f5; margin:14px 0 6px; }
+  #storyWhere { font:12px/1.4 ui-monospace,monospace; color:#8494a0; margin-bottom:16px; }
+  #storyWhere .chip { display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:5px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.35); }
+  #storyBody p { font:15px/1.62 Georgia, 'Iowan Old Style', serif; color:#dbe3e8; margin:0 0 13px; }
+  #story .foot { font-size:11.5px; color:#59656f; border-top:1px solid #1a2129; padding-top:10px; margin-top:18px; }
   @media (max-width:700px) { #panel, #panel.min { width:auto; left:12px; top:auto; bottom:12px; max-height:46vh; }
     #filtersBtn { left:12px; bottom:70px; }
-    #filters { left:12px; right:12px; bottom:12px; width:auto; max-height:78vh; background:#0a0d11; } }
+    #filters { left:12px; right:12px; bottom:12px; width:auto; max-height:78vh; background:#0a0d11; }
+    #storiesMenu { right:12px; width:auto; max-height:58vh; }
+    #story { left:0; right:0; top:auto; bottom:0; width:auto; max-height:64vh; border-radius:14px 14px 0 0; padding:14px 18px 24px; } }
 </style>
 </head>
 <body>
@@ -121,7 +183,22 @@
 <div id="hud"></div>
 <div id="loading">Loading the map</div>
 <div id="labels"></div>
+<div id="pins"></div>
 <div id="card" role="status" aria-live="polite"></div>
+<button id="storiesBtn" type="button" aria-controls="storiesMenu" aria-expanded="false" title="Stories, by congressional district"><svg viewBox="2 1 24 37" aria-hidden="true"><path d="M14 37C11 30 3 23.5 3 13.5a11 11 0 0 1 22 0C25 23.5 17 30 14 37Z"/><circle cx="14" cy="13.5" r="4.5"/></svg>Stories <em id="storiesCount"></em></button>
+<div id="storiesMenu" role="dialog" aria-label="Stories" hidden>
+  <h1>Stories <button id="storiesClose" type="button">close</button></h1>
+  <p class="note">By congressional district. Open a district, then pick a story to fly to its pin. <b>Demonstration stories, made up for now.</b></p>
+  <div id="storiesList"></div>
+</div>
+<aside id="story" role="dialog" aria-labelledby="storyTitle" hidden>
+  <button id="storyClose" type="button" aria-label="Close the story">close &times;</button>
+  <span id="storyDemo">Demonstration story</span>
+  <h2 id="storyTitle"></h2>
+  <p id="storyWhere"></p>
+  <div id="storyBody"></div>
+  <p class="foot">Made up for the map's demonstration: not a real person. A story is pinned to its town, never to an address.</p>
+</aside>
 <button id="filtersBtn" type="button" aria-controls="filters" aria-expanded="false" title="Filters: what the map shows (F)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="5" cy="4" r="1.6"/><circle cx="11" cy="8" r="1.6"/><circle cx="7" cy="12" r="1.6"/></svg>Filters</button>
 <div id="filters" role="dialog" aria-label="Filters" hidden>
   <h1>Filters <button id="filtersClose" type="button">done</button></h1>

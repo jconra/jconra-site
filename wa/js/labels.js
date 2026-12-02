@@ -236,7 +236,7 @@ export function makeLabels(app) {
   const kmPerPx = () => 2 * camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
   const touches = (a, b) => a[0] < b[0] + b[2] + NAMES.pad && b[0] < a[0] + a[2] + NAMES.pad && a[1] < b[1] + b[3] + NAMES.pad && b[1] < a[1] + a[3] + NAMES.pad;
   // the page's own things over the map: no name is put under them
-  const furniture = () => ['panel', 'back', 'hud', 'filtersBtn', 'filters'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+  const furniture = () => ['panel', 'back', 'hud', 'filtersBtn', 'filters', 'storiesBtn', 'storiesMenu', 'story'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
 
   // THE PASS: which names show
   function choose(settled = true) {

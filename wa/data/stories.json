@@ -1,0 +1,422 @@
+{
+  "note": "Demonstration stories: invented for the map's demo, not real people. Every name, event and detail here is made up; any likeness to a real person is chance. A story is pinned to a town, never to an address: the real stories that will take their place are people's own health stories, and a town is as close as the map should ever point.",
+  "about": "How to add a story: add an object to `stories` with these fields. id: a short unique word or two joined by hyphens (it goes in the address, ?story=<id>, so a story can be shared as a link). title: the story's name, a few words. place: the name of a town exactly as places.json spells it (the pin stands on that town). lon, lat: optional, a point near the town in degrees (west is negative) when the pin should stand a little off the town's middle; leave them out and the pin stands on the town's own point. Never an address or a house. summary: one sentence, shown when the pin is pointed at. body: the story itself, a list of paragraphs (plain text). photo: a picture's file name in wa/data, or null. demo: true for a made-up demonstration story; leave it out (or false) for a real one. The story's congressional district is worked out from where its pin stands, so it is not written here.",
+  "stories": [
+    {
+      "id": "arlington-van",
+      "title": "The Tuesday van from Arlington",
+      "place": "Arlington",
+      "summary": "A volunteer driver gets neighbours without cars to their appointments in Everett.",
+      "body": [
+        "Marisol started driving the church's old van after her own father missed two cardiology appointments in a row. The bus to Everett took most of a day each way, and he had stopped asking anyone for a ride.",
+        "Now the van goes out every Tuesday and Thursday. She knows which riders need help with the step, who likes the window, and who needs a reminder call the night before. Last spring she counted: forty-one appointments kept that would otherwise have been missed.",
+        "\"It isn't medicine,\" she says, \"but nobody gets their medicine if they can't get through the door.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "monroe-pantry",
+      "title": "A pantry shelf for diabetes",
+      "place": "Monroe",
+      "summary": "A food bank sets aside a shelf of low-sugar staples after a nurse's suggestion.",
+      "body": [
+        "When Dev volunteered at the food bank, he noticed how many families turned down the boxes of cereal and white bread. Several of them had someone at home with diabetes.",
+        "A nurse who also volunteered there helped him put together a short list: oats, beans, canned fish, frozen vegetables, brown rice. They set aside one shelf and labelled it plainly. Within a month it was the first shelf to empty each week.",
+        "The food bank now plans its orders around that shelf, and the nurse holds a short drop-in table once a month to talk about meals on a tight budget."
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "kirkland-sitter",
+      "title": "Grandparents raising grandchildren",
+      "place": "Kirkland",
+      "summary": "A support group for grandparents who became parents again in their sixties.",
+      "body": [
+        "Ruth was sixty-four when her two grandsons came to live with her. She knew how to cook for them and get them to school. What she did not know was how to keep up with her own blood pressure checks while doing it.",
+        "A small group now meets in a library meeting room every other week. They swap babysitting so each of them can get to their own appointments, and they share what they have learnt about school forms, health insurance and sleep.",
+        "\"We laugh more than we cry,\" Ruth says. \"Most weeks.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "bellingham-dental",
+      "title": "The line for free dental day",
+      "place": "Bellingham",
+      "summary": "People queued before dawn for one day of free dental care at the fairgrounds.",
+      "body": [
+        "The line started at four in the morning. Tomas had driven down from near the border with a toothache he had been ignoring for most of a year.",
+        "Volunteer dentists and students worked through the day in rows of folding chairs. Some people had fillings; many had teeth pulled that could have been saved a few years earlier.",
+        "Tomas left with a clean mouth, a prescription and a card for a sliding-scale clinic. \"I didn't know there was anywhere I could afford,\" he said. \"Now I do.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "friday-harbor-ferry",
+      "title": "Two ferries to the specialist",
+      "place": "Friday Harbor",
+      "summary": "An island mother plans a whole day around a child's half-hour appointment.",
+      "body": [
+        "For Leah, a thirty-minute visit to her daughter's specialist means the early boat, a drive across Fidalgo Island, the appointment, and a long wait for the boat home.",
+        "She keeps a bag packed with snacks, homework and a spare phone charger. When a sailing is cancelled, the whole day slides, and once they spent the night with a friend on the mainland.",
+        "A video visit now replaces every second check-up. \"The doctor still needs to see her in person sometimes,\" Leah says. \"But half the ferries is a big half.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "mount-vernon-promotora",
+      "title": "A community health worker's notebook",
+      "place": "Mount Vernon",
+      "summary": "A health worker who speaks her neighbours' languages keeps track of who needs a follow-up.",
+      "body": [
+        "Ana keeps a paper notebook as well as the clinic's computer. In it are the things the computer does not ask about: who works the early shift in the fields, whose phone is shared with a cousin, who prefers a visit to a call.",
+        "She helps families fill in forms, explains test results in Spanish or Mixteco, and walks people to the pharmacy counter when they are unsure. Much of her work happens in kitchens and car parks rather than exam rooms.",
+        "\"People trust a face they know,\" she says. \"That is most of the job.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "lynden-dairy",
+      "title": "Hearing tests at the dairy",
+      "place": "Lynden",
+      "summary": "A mobile van brings hearing checks to farm workers who live with loud machines.",
+      "body": [
+        "Pieter had worked around milking machines and tractors for thirty years before anyone tested his hearing. His wife noticed first: he had stopped answering the phone.",
+        "A hearing van now visits several farms each summer. Workers are tested during their break, given earplugs that actually fit, and shown how to read the noise warnings on new equipment.",
+        "Pieter wears his hearing aids most days now. \"I didn't know the birds were still there,\" he says."
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "longview-recovery",
+      "title": "Coffee after the meeting",
+      "place": "Longview",
+      "summary": "A recovery group finds that the half hour after the meeting matters most.",
+      "body": [
+        "The meetings run for an hour in a church hall near the river. Jo says the real work happens afterwards, over bad coffee, when people stay to talk.",
+        "That is where someone mentions they have lost their housing, or that a prescription has run out, or that they are scared of the weekend. A peer counsellor now stays every week for that half hour with a list of local services in her pocket.",
+        "\"Nobody fills in a form at the coffee urn,\" Jo says. \"They just talk. You have to be there when they do.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "raymond-clinic",
+      "title": "When the clinic is open three days",
+      "place": "Raymond",
+      "summary": "A small-town clinic shares one doctor with two other towns along the coast.",
+      "body": [
+        "In a town of three thousand, the clinic opens Monday, Wednesday and Friday. On the other days, the doctor is in the next town along the coast.",
+        "Beth, the receptionist, keeps a list of patients who should not wait two days. She calls them on Tuesday mornings to check in, and arranges rides when someone needs to be seen elsewhere.",
+        "It is not how anyone would design a health system, she says, but it is what they have, and they make it stretch."
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "battle-ground-nurse",
+      "title": "The school nurse's busiest hour",
+      "place": "Battle Ground",
+      "summary": "One nurse covers three schools, and lunchtime is when the inhalers come out.",
+      "body": [
+        "Kerry is the nurse for three schools. She spends lunch hour at the middle school, where more than a dozen students come by for inhalers, insulin checks and the occasional scraped knee.",
+        "She has taught several students to manage their own asthma plans, and teachers to spot the early signs of an attack. The number of calls home for breathing trouble has fallen by half in two years.",
+        "\"The kids are the experts on themselves,\" Kerry says. \"I just help them believe it.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "toppenish-tribal",
+      "title": "A grandmother's walking group",
+      "place": "Toppenish",
+      "summary": "A tribal health program's walking group grew from three elders to forty walkers.",
+      "body": [
+        "It started with three elders who wanted company on their morning walk. The tribal health program offered a van, water and a nurse to check blood pressure at the start.",
+        "Now around forty people come, from grandchildren in pushchairs to great-grandparents with walking sticks. The route changes with the seasons, and the walks often end with stories told in the language.",
+        "The program's staff say the numbers matter, but so does something harder to count: people who were alone in the mornings now are not."
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "sunnyside-heat",
+      "title": "Water, rest and shade in the orchards",
+      "place": "Sunnyside",
+      "summary": "A farmworker clinic teaches crews the signs of heat illness before the summer harvest.",
+      "body": [
+        "Each June, before the cherry harvest, a nurse from the farmworker clinic visits crews at the edge of the orchards. She brings cold water, electrolyte packets and laminated cards in Spanish and English.",
+        "The cards show the signs of heat illness in pictures: dizziness, cramps, confusion. Crew leaders keep one in their trucks. Rafael, who has picked for twenty summers, says it changed how his crew talks about taking breaks.",
+        "\"Before, resting looked lazy,\" he says. \"Now everyone knows the card. Resting is part of the work.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "twisp-smoke",
+      "title": "Clean air rooms in smoke season",
+      "place": "Twisp",
+      "summary": "A valley sets up filtered rooms for people with asthma during wildfire smoke.",
+      "body": [
+        "Some summers the smoke settles in the valley for weeks. For Hannah, who has had asthma since childhood, it means staying indoors with the windows shut and still feeling it in her chest.",
+        "The community hall now becomes a clean air room on the worst days, with box-fan filters built by volunteers and a nurse who checks in each afternoon. Families come to read, play cards and breathe more easily.",
+        "Hannah built six of the filters herself last year. \"It's a fan and some tape,\" she says. \"And it means I can sleep.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "moses-lake-pharmacy",
+      "title": "The pharmacist who knew everyone",
+      "place": "Moses Lake",
+      "summary": "A pharmacist becomes the first person many families ask about their health.",
+      "body": [
+        "Omar has worked behind the same pharmacy counter for twelve years. In that time he has become the person many families ask first, before a doctor, often before anyone.",
+        "He checks for medicines that should not be taken together, explains new prescriptions slowly, and has a list of clinics with evening hours for people who work days in the fields and warehouses.",
+        "\"Sometimes I am the only health worker someone sees all year,\" he says. \"So I try to make it count.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "colville-telehealth",
+      "title": "Counselling over a kitchen table",
+      "place": "Colville",
+      "summary": "Video counselling reaches a rancher who would never have driven two hours to talk.",
+      "body": [
+        "The nearest counsellor Gus could have seen in person was a two-hour drive away. He would not have gone, he says, and he did not tell anyone how bad the winter had been.",
+        "His daughter set up a video visit on the kitchen tablet. The first call was short and awkward. The fourth was an hour long.",
+        "He still does not like talking about it much. But he keeps the appointments, and he has told two neighbours how to book one."
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "pullman-students",
+      "title": "A food pantry for students",
+      "place": "Pullman",
+      "summary": "Students start a pantry after finding classmates skipping meals to pay for books.",
+      "body": [
+        "Priya noticed it in her study group: friends who said they weren't hungry, every day, at lunch. One admitted she was choosing between textbooks and groceries.",
+        "With a few classmates, Priya started a small pantry in a borrowed storeroom. It now opens four days a week, with no questions asked and no forms to fill in.",
+        "\"Nobody can learn on an empty stomach,\" she says. \"That isn't a slogan, it's biology.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "walla-walla-vaccines",
+      "title": "Shots at the farmers market",
+      "place": "Walla Walla",
+      "summary": "A nurse sets up a vaccine table between the onions and the bread.",
+      "body": [
+        "On Saturday mornings in the autumn, Grace sets up a folding table at the farmers market, between a stall of sweet onions and one of bread.",
+        "People who would never make an appointment stop by for a flu shot while their children eat a pastry. She keeps the questions short, and the line moves quickly.",
+        "Last season she gave more vaccines at the market than in a month at the clinic. \"Go where people already are,\" she says. \"That's the whole trick.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "forks-birth",
+      "title": "Ninety minutes to the delivery room",
+      "place": "Forks",
+      "summary": "An expecting mother on the coast plans for a hospital an hour and a half away.",
+      "body": [
+        "When Kayla was pregnant with her first child, her birth plan began with a map. The nearest hospital that delivered babies was an hour and a half away, along a road that floods some winters.",
+        "Her midwife helped her make a plan: a bag by the door from thirty-six weeks, a list of friends with cars, and a place to stay near the hospital if the weather turned.",
+        "Her son arrived on a clear day, with an hour to spare. \"We were lucky,\" she says. \"Not everyone out here is.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "bremerton-ferry",
+      "title": "Chemotherapy by ferry",
+      "place": "Bremerton",
+      "summary": "A man crosses the Sound every week for treatment, and the crew learns his name.",
+      "body": [
+        "Every Thursday for six months, Ray took the ferry across the Sound to his chemotherapy, then walked up the hill to the hospital.",
+        "The crossing became part of the treatment. He sat by the same window, and some of the crew came to know him. One brought him ginger sweets for the nausea.",
+        "\"The ferry was the easy part,\" Ray says. \"It was the hour where nothing was asked of me.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "aberdeen-outreach",
+      "title": "Socks, soup and blood pressure",
+      "place": "Aberdeen",
+      "summary": "An outreach team checks on people living outdoors along the river.",
+      "body": [
+        "Twice a week an outreach team walks along the river with a backpack of socks, soup and a blood pressure cuff. Kim has done it for four years.",
+        "Many of the people they meet have not seen a doctor in a long time. The team treats small wounds, helps people refill prescriptions, and, slowly, earns enough trust to talk about housing.",
+        "\"The socks open the door,\" Kim says. \"Dry feet are the start of everything.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "seattle-interpreter",
+      "title": "An interpreter's long day",
+      "place": "Seattle",
+      "summary": "A medical interpreter helps families through appointments in a language they trust.",
+      "body": [
+        "Abdi interprets for families in hospitals and clinics across the city. Some days he is in five places, explaining surgery consent forms, test results and medicine schedules.",
+        "He says the hardest part is not the vocabulary but the silences: knowing when a patient has not understood but is too polite to say so.",
+        "\"I am not there to speak for them,\" he says. \"I am there so they can speak for themselves.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "vashon-island",
+      "title": "The island's night-time question",
+      "place": "Vashon",
+      "summary": "On an island with no hospital, a family learns what to do when the last ferry has gone.",
+      "body": [
+        "When Elise's son had a high fever late one night, the first question was not what to do but how to get off the island. The last ferry had left.",
+        "The island's volunteer emergency team came within minutes, and a nurse line talked her through the hours until morning. He was fine. But the night changed how she thinks about living there.",
+        "She now helps run a neighbourhood list: who has first-aid training, who has a car with a full tank, and who to call before the ferries stop."
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "burien-garden",
+      "title": "A garden by the flight path",
+      "place": "Burien",
+      "summary": "Neighbours turn an empty lot into a vegetable garden for families without yards.",
+      "body": [
+        "The lot sat empty for years beside the apartment blocks, under the planes coming in to land. Lucia and her neighbours asked whether they could grow vegetables there.",
+        "Now there are thirty raised beds, tended by families from a dozen countries. Children learn which plants are which; grandparents teach recipes from home.",
+        "\"Fresh food was a bus ride away,\" Lucia says. \"Now it's a walk across the street.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "wenatchee-orchard",
+      "title": "Smoke over the orchards",
+      "place": "Wenatchee",
+      "summary": "An orchard family learns to read air-quality maps the way they read the weather.",
+      "body": [
+        "For Lupe's family, smoke season used to mean working through it. Lupe's asthma got worse each summer, and she thought that was simply the price of the harvest.",
+        "A community health worker showed the family how to check the air-quality map each morning and what each colour means. They now keep fitted masks in the truck and plan the heaviest work for the cleanest hours.",
+        "\"The smoke hasn't changed,\" Lupe says. \"We just stopped pretending it wasn't there.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "ellensburg-rodeo",
+      "title": "Blood pressure at the rodeo",
+      "place": "Ellensburg",
+      "summary": "Nursing students check blood pressure for ranchers between the events.",
+      "body": [
+        "Each Labor Day weekend a group of nursing students sets up a tent near the rodeo grandstand. Ranchers who have not seen a doctor in years stop by between events.",
+        "Sam, a student in her final year, took blood pressures for six hours straight. Several people learned for the first time that their numbers were high, and left with the name of a clinic.",
+        "\"They came for the rodeo,\" Sam says. \"We were just in the way, in a good way.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "darrington-mail",
+      "title": "Prescriptions by post",
+      "place": "Darrington",
+      "summary": "In a mountain town without a pharmacy, medicine comes in the mail.",
+      "body": [
+        "Darrington has no pharmacy. For Walt, who takes four medicines every day, that used to mean a long drive down the valley each month.",
+        "His clinic now sends his prescriptions by post, and a nurse calls once a month to check that everything arrived and that he is taking it as he should.",
+        "\"The postmistress knows my medicine better than I do,\" Walt says, laughing. \"She tells me when it's late.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "kent-warehouse",
+      "title": "Back pain on the night shift",
+      "place": "Kent",
+      "summary": "Warehouse workers start a stretching break that the managers now join.",
+      "body": [
+        "Luis works nights in a warehouse in the valley. After two years of lifting, his back hurt every morning, and so did his co-workers'.",
+        "A physical therapist who volunteers with a workers' group showed them a ten-minute stretching routine. They started doing it at the start of each shift, at first on their own, then with a supervisor's blessing.",
+        "Now the whole floor stops at ten past ten. \"Even the managers do it,\" Luis says. \"Badly, but they do it.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "renton-new-arrivals",
+      "title": "A first check-up in a new country",
+      "place": "Renton",
+      "summary": "A newly arrived family meets a doctor who speaks slowly and listens longer.",
+      "body": [
+        "Amina's family arrived in the autumn with two suitcases and a folder of papers. Within a month a caseworker had booked them all a first check-up.",
+        "The clinic set aside a longer appointment, with an interpreter on the phone. The doctor drew pictures to explain vaccines, and Amina's youngest was given a sticker for every one.",
+        "\"Nobody rushed us,\" Amina says. \"That was the first time since we left home that nobody rushed us.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "federal-way-elders",
+      "title": "Lunch club for elders",
+      "place": "Federal Way",
+      "summary": "A weekly lunch helps isolated elders eat well and see friends.",
+      "body": [
+        "Every Wednesday, Mei-Ling cooks lunch for around twenty elders in a community centre kitchen. Many of them live alone, and for some it is the only hot meal of the week they share with anyone.",
+        "A nurse comes by once a month to check medicines and blood pressure. But Mei-Ling says the real medicine is the conversation.",
+        "\"When someone doesn't come, we notice,\" she says. \"Then someone calls. That's how we look after each other.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "yelm-veteran",
+      "title": "Home from deployment",
+      "place": "Yelm",
+      "summary": "A veteran's wife finds help for both of them after he comes home changed.",
+      "body": [
+        "When Josh came home from his last deployment, his wife Tara noticed that he did not sleep, and that loud noises sent him to the window.",
+        "A peer group for military families met in a church near the base. Tara went first, alone. Months later, Josh came with her.",
+        "\"Getting help was the brave part,\" Tara says. \"Not the deployment. The asking.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "olympia-mobile",
+      "title": "The clinic on wheels",
+      "place": "Olympia",
+      "summary": "A mobile clinic parks where people need it most, a different place each day.",
+      "body": [
+        "The mobile clinic is an old bus with an exam room in the back. On Mondays it parks by the shelter, on Wednesdays at a trailer park, on Fridays in a church car park.",
+        "Nell, its nurse, treats infections, checks blood sugar, and refers people on when they need more. She says about half of her patients have no other place to go for care.",
+        "\"The bus breaks down more than I'd like,\" she says. \"But so do the people we see, and we keep both running.\""
+      ],
+      "photo": null,
+      "demo": true
+    },
+    {
+      "id": "lakewood-moms",
+      "title": "New mothers' walking group",
+      "place": "Lakewood",
+      "summary": "New mothers find company, and someone to notice when they are struggling.",
+      "body": [
+        "After her daughter was born, Jasmine did not leave the apartment for three weeks. A visiting nurse suggested a walking group for new mothers that met by the lake.",
+        "The group walks slowly, pushes prams and talks. One of the leaders is trained to notice the signs of postpartum depression, and gently offers help when she sees them.",
+        "\"I didn't know I was struggling until someone asked,\" Jasmine says. \"Now I'm the one who asks.\""
+      ],
+      "photo": null,
+      "demo": true
+    }
+  ]
+}

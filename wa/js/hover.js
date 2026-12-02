@@ -2,12 +2,13 @@
 // it is. A town or a city: its name, what kind of place it is (a city, a town, or a census-designated place, which
 // has no government of its own), the people counted there in 2020 and the latest estimate, its county, and its
 // congressional district (with the second district's share where a place straddles two). A peak: its height in metres
-// and feet, its range, and its note when that is short. A pass: its highway and height. A lake, a river, a sea: its
+// and feet, its range, and its note when that is short. A dam: its river, its lake and its note; a ferry: its run. A pass: its highway and height. A lake, a river, a sea: its
 // name, and for a lake its area and whether it is a reservoir. And with the districts on, a district: its number and
 // the people counted in it. A name written on the map gives the card of what it names.
 //
 // HOW WHAT IS UNDER THE POINTER IS FOUND, CHEAPLY. First the names showing on the map (labels.js keeps each one's box
-// on the screen), then the peaks and passes by their marks on the screen (a hundred or so points projected). Then the
+// on the screen), then the peaks and passes by their marks on the screen (a hundred or so points projected), and the
+// dams and ferries by theirs (landmarks.js: some fifty more). Then the
 // ground: the ray from the camera through the pointer is marched down onto the drawn ground (mesh.heightAt, or the
 // water's level where there is water), a step that grows with the distance, then halved to the spot. At that spot the
 // water says whose it is (water.kindAt, lakeOf); a river is the nearest river line, a sea the nearest named sea's
@@ -21,7 +22,7 @@
 // room above), never over it, and it follows that spot as the map moves; a tap on nothing, or Escape, hides it.
 //
 //   makeHover(app) -> hover
-//     app: { camera, renderer, data, water, land, mesh, labels, towns, overlay, cut, onFrame } (main.js). The page holds #card
+//     app: { camera, renderer, data, water, land, mesh, labels, towns, landmarks, overlay, cut, onFrame } (main.js). The page holds #card
 //     hover.at(x, y, touch = false) -> { what, name } or null: the card for whatever is at that point of the window
 //       (CSS px) put up now, as a pointer or a tap there would (for the probe);   hover.hide()
 //     hover.shown: { what, name } of the card up now, or null;   CARD: every number of how it behaves
@@ -152,6 +153,14 @@ export function makeHover(app) {
       const d = far((v.x * 0.5 + 0.5) * innerWidth - sx, (-v.y * 0.5 + 0.5) * innerHeight - sy);
       if (d < bd) { bd = d; best = m; }
     }
+    // a dam's or a ferry's (landmarks.js keeps where each is, and whether it is showing)
+    for (const m of (app.landmarks && app.landmarks.marks) || []) {
+      if (!m.on) continue;
+      v.set(m.x, m.y, m.z).project(camera);
+      if (v.z > 1 || v.z < -1) continue;
+      const d = far((v.x * 0.5 + 0.5) * innerWidth - sx, (-v.y * 0.5 + 0.5) * innerHeight - sy);
+      if (d < bd) { bd = d; best = m; }
+    }
     if (best) return best;
     // the ground
     const g = ground(sx, sy);
@@ -209,6 +218,8 @@ export function makeHover(app) {
       case 'lake': return [it.name, `${it.kind === 'reservoir' ? 'Reservoir' : 'Lake'}${it.out ? ', over the border' : ''}`, p(`<em>${fmt(it.area)} km²</em> · ${fmt(it.area / 2.58999)} sq mi`)];
       case 'river': return [it.name, 'River', it.into ? p(`Runs into ${/River|Ocean|Strait|Bar$/.test(it.into) ? 'the ' : ''}${esc(it.into)}`) : ''];
       case 'sea': return [it.name, 'Salt water', ''];
+      case 'dam': return [it.name, `Dam${it.river ? ` on the ${it.river}` : ''}${it.lake ? `, holding ${/^Lake /.test(it.lake) ? '' : 'the '}${it.lake}` : ''}`, it.note ? p(esc(it.note), 'more') : ''];
+      case 'ferry': return [it.name, 'Washington State Ferries', it.note ? p(esc(it.note), 'more') : ''];
       case 'district': {
         const colour = app.overlay && app.overlay.colours[it.id];
         return [`District ${it.id}`, 'Congressional district, as drawn since 2022', p(`${colour ? `<i class="chip" style="background:${colour}"></i>` : ''}<em>${pops[it.id] != null ? fmt(pops[it.id]) : '?'}</em> people in ${year}`)];
