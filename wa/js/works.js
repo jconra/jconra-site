@@ -244,7 +244,7 @@ export const WORKS = {
     band: 0.25,                                        // a piece grows over this share of its rank's line
     px: 2.5,                                           // (CSS px) a thing smaller than this on screen is not drawn (it grows in from here to 1.6 times it)
     lift: [2.5, 5],                                    // a thing smaller on screen than the second (CSS px) is drawn bigger, up to the first times
-    port: [1.6, 4],                                    // and so for the cranes and the ships, but only a little: blown up 8 times from far off they stood like giants over Seattle (2026-12-02, to Jacob's eye); now they shrink with the map and go
+    port: [8, 20],                                     // and so for the container ships, the waterfronts' landmarks: they stay big from far off (2026-12-02, Jacob: the ships may stay big, the cranes shrink as the buildings do)
     ease: 0.35,                                        // (s) how quickly the share kept follows the camera
   },
   move: { taxi: 0.06, roll: 0.42, fly: 0.5, climb: 3, away: 9, gate: 25 },   // the planes that come and go: taxiing (km a second), at take-off and landing, in the air; how high they climb (map units) and how far out they go and come from (km); how long they wait at the gate (s)
@@ -961,7 +961,7 @@ export function makeWorks(app) {
     const g = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(geos[kind].attributes)) g.setAttribute(name, a);
     for (const [name, size] of [['aWall', 3], ['aRoof', 3], ['aBand', 3], ['aInfo', 4]]) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(size * Math.max(1, n)), size));
-    const im = new THREE.InstancedMesh(g, pieceMat[kind === 'crane' || kind === 'ship' ? 'ports' : 'all'], Math.max(1, n));
+    const im = new THREE.InstancedMesh(g, pieceMat[kind === 'ship' ? 'ports' : 'all'], Math.max(1, n));   // (the ships stay big from far off; the cranes shrink as the buildings do)
     im.frustumCulled = false; im.count = n; im.name = `works ${kind}`;
     group.add(im);
     return im;
@@ -1053,7 +1053,7 @@ export function makeWorks(app) {
       for (const t of tiles) {
         t.inSight = shownAny(t) && !(works.cut && cutT >= 1 && t.beyond) && frustum.intersectsBox(t.box);
         // (and only if its biggest piece, at its nearest, lifted as far as it goes, is big enough on screen to be drawn)
-        if (t.inSight) t.inSight = (t.big * (t.kind === 'crane' || t.kind === 'ship' ? W.far.port[0] : W.far.lift[0]) * px) / Math.max(0.5, t.box.distanceToPoint(camera.position)) >= W.far.px;
+        if (t.inSight) t.inSight = (t.big * (t.kind === 'ship' ? W.far.port[0] : W.far.lift[0]) * px) / Math.max(0.5, t.box.distanceToPoint(camera.position)) >= W.far.px;
         t.dist = t.inSight ? Math.max(0.5, near, t.box.distanceToPoint(camera.position)) : 0;
       }
       let lo = 1, hi = 4000;
