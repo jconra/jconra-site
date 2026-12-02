@@ -21,7 +21,7 @@ export const STADIUMS = {
   places: [
     { name: 'Lumen Field', kind: 'football', at: [-122.3317, 47.5952], turn: 0, note: 'Home of the Seahawks and the Sounders' },
     { name: 'T-Mobile Park', kind: 'baseball', at: [-122.3325, 47.5914], turn: 45, note: 'Home of the Mariners, under its retractable roof' },
-    { name: 'Pike Place Market', kind: 'market', at: [-122.3428, 47.6094], turn: 140, note: 'The public market on the waterfront, since 1907' },
+    { name: 'Pike Place Market', kind: 'market', at: [-122.3428, 47.6094], turn: 50, note: 'The public market on the waterfront, since 1907' },
   ],
   colour: { stands: '#9aa0a8', seats: '#2f4f7a', field: '#3f9a3c', stripe: '#4fae49', dirt: '#b07a4a', white: '#f2f2ee', roof: '#d8dadc', truss: '#55595f', brick: '#8a4a3a', glass: '#4d6a86', marketWall: '#c8b59a', marketRoof: '#6a6560', sign: '#e8692a', signPost: '#3a3a3a', pier: '#8a7a66', water: '#3a6f86' },
 };
@@ -104,7 +104,7 @@ function baseball(C, H) {
   });
 }
 
-// Pike Place Market: a long low market hall stepping down the bluff toward the water, the orange sign standing on its
+// Pike Place Market: one long low market hall along the bluff, the orange sign standing on its
 // roof at the corner, and below it piers reaching out into Elliott Bay (the sign's words are too small to read here)
 function market(C) {
   return faces(({ quad }) => {
@@ -113,10 +113,8 @@ function market(C) {
       quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], wall); quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], wall);
       quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], top);
     };
-    // the hall in three blocks along the street (x), each a little lower toward the water (+z)
-    box(-0.09, 0.09, -0.1, 0.05, -0.035, 0.0, C.marketWall, C.marketRoof);
-    box(-0.08, 0.08, -0.2, 0.04, 0.0, 0.03, C.marketWall, C.marketRoof);
-    box(-0.07, 0.07, -0.3, 0.03, 0.03, 0.055, C.marketWall, C.marketRoof);
+    // the hall: one long low building along the street (x), the water on its +z side
+    box(-0.09, 0.09, -0.3, 0.05, -0.035, 0.05, C.marketWall, C.marketRoof);
     // the sign on the roof at the corner: two posts and a wide orange board facing the street (-z)
     for (const x of [-0.06, -0.02]) box(x - 0.002, x + 0.002, 0.05, 0.075, -0.02, -0.016, C.signPost, C.signPost);
     box(-0.08, 0.0, 0.068, 0.1, -0.024, -0.014, C.sign, C.sign);
@@ -136,7 +134,8 @@ export function makeStadiums(app) {
   const pieces = S.places.map((p) => {
     const [x, z] = toMap(...p.at), geo = p.kind === 'football' ? football(C, S.height) : p.kind === 'market' ? market(C) : baseball(C, S.height);
     const m = new THREE.Mesh(geo, material);
-    const k = p.kind === 'market' ? 2.2 : 1; m.scale.set(S.scale * k, p.kind === 'market' ? 3 : 1, S.scale * k);   // (the market is small: drawn bigger again, and taller, to stand among the towers) m.rotation.y = -THREE.MathUtils.degToRad(p.turn);
+    const k = p.kind === 'market' ? 2.2 : 1; m.scale.set(S.scale * k, p.kind === 'market' ? 3 : 1, S.scale * k);   // (the market is small: drawn bigger again, and taller, to stand among the towers)
+    m.rotation.y = -THREE.MathUtils.degToRad(p.turn);
     m.name = p.name; group.add(m);
     marks.push({ what: 'works', it: { name: p.name, kind: p.kind === 'football' ? 'Stadium' : p.kind === 'market' ? 'Market' : 'Ballpark', note: p.note }, x, y: S.height, z, on: true, group: 'industry' });
     rects.push({ x, z, r: (p.kind === 'market' ? 0.12 : 0.17) * S.scale });   // (a circle round each that houses and trees keep off)
