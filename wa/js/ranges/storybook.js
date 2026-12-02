@@ -127,10 +127,11 @@ export const paint = {
       float away = smoothstep(0.05, 0.42, -dot(n.xz, sun));
       // the bands, each under the last: snow (reaching down the buttresses, its edge waved a little), rock, meadow
       float snowAt = line - kLine.x * rise * sqrt(lobe) + kLine.y * (vnoise(p * 1.7) - 0.5);
+      float wanderS = kCrag.z * (fbm(p * 0.6) - 0.5) + 0.8 * kCrag.z * (vnoise(p * 1.25) - 0.5);
       float rockAt = snowAt - kLine.z * rise, meadowAt = rockAt - kLine.w * rise, soft = 25.0 + 0.03 * rise;
-      float snow = storyEdge(metres - snowAt);
+      float snow = storyEdge(metres - snowAt + kSpeck.x * rise * wanderS);   // (its lower edge broken by the speckle, so the snow ends in patches, not a clean white rim: 2026-12-02, to Jacob's eye)
       // the speckle of bare rock, about a km across, broken by noise at two sizes; steeper ground shows more of it
-      float wander = kCrag.z * (fbm(p * 0.6) - 0.5) + 0.8 * kCrag.z * (vnoise(p * 1.25) - 0.5);
+      float wander = wanderS;
       // the rock band's lower edge is broken by the same speckle (no ruled line), and under it, on every peak, big
       // or small, the speckle reaches on down the upper slopes, thinning out through the meadow into the forest
       // (2026-12-01, to Jacob's eye: rock specks on the smaller mountains too, in the band's own grey)
@@ -154,7 +155,6 @@ export const paint = {
       // (a little more along the ribs between the buttresses, as on a volcano's ridges; mostly chaos: 2026-12-01, to Jacob's
       // eye, ribs alone read as an umbrella, the speckle as rock and snow; the speckle about a km across, not a few hundred m)
       float bare = smoothstep(kCrag.x, kCrag.y, slope + 0.12 * (1.0 - lobe) + wander) * kCrag.w * smoothstep(kCragRise.x, kCragRise.y, rise);
-      bare *= smoothstep(snowAt, snowAt + 0.12 * rise, metres + 0.06 * rise * (gGrain.a - 0.5));   // (not at the snow's foot, where the rock band already is)
       vec3 cliff = mix(kRock, kRockShade, 0.3 + 0.55 * away) * (0.88 + 0.24 * gGrain.a);   // (the rock band's own grey, so the crags in the snow and the band below are one rock)
       vec3 ice = mix(kSnow, kSnowShade, 0.8 * away);
       return mix(c, mix(ice, cliff, bare), snow);
