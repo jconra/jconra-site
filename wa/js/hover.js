@@ -3,7 +3,8 @@
 // has no government of its own), the people counted there in 2020 and the latest estimate, its county, and its
 // congressional district (with the second district's share where a place straddles two). A peak: its height in metres
 // and feet, its range, and its note when that is short. A pass: its highway and height. A dam: its river, its lake
-// and its note; a waterfall: its note; a ferry: its run. A lake, a river, a sea: its name, and for a lake its area
+// and its note; a waterfall: its note; a ferry: its run. An airport: its IATA code and the city it serves; a port, a
+// plant or a refinery: what it is (works.js). A lake, a river, a sea: its name, and for a lake its area
 // and whether it is a reservoir. And with the districts on, a district: its number and the people counted in it. A
 // name written on the map gives the card of what it names. With a data map on (maps.js), every card on the land also
 // gives the value of the census tract under the pointer ("Median household income, 2018-2022: $84,250"), and
@@ -25,7 +26,7 @@
 // room above), never over it, and it follows that spot as the map moves; a tap on nothing, or Escape, hides it.
 //
 //   makeHover(app) -> hover
-//     app: { camera, renderer, data, water, land, mesh, labels, towns, landmarks, overlay, maps, cut, onFrame } (main.js). The page holds #card
+//     app: { camera, renderer, data, water, land, mesh, labels, towns, landmarks, works, overlay, maps, cut, onFrame } (main.js). The page holds #card
 //     hover.at(x, y, touch = false) -> { what, name } or null: the card for whatever is at that point of the window
 //       (CSS px) put up now, as a pointer or a tap there would (for the probe);   hover.hide()
 //     hover.shown: { what, name } of the card up now, or null;   CARD: every number of how it behaves
@@ -156,8 +157,8 @@ export function makeHover(app) {
       const d = far((v.x * 0.5 + 0.5) * innerWidth - sx, (-v.y * 0.5 + 0.5) * innerHeight - sy);
       if (d < bd) { bd = d; best = m; }
     }
-    // a dam's or a ferry's (landmarks.js keeps where each is, and whether it is showing)
-    for (const m of (app.landmarks && app.landmarks.marks) || []) {
+    // a dam's or a ferry's (landmarks.js keeps where each is, and whether it is showing), an airport's or a port's (works.js)
+    for (const m of [...((app.landmarks && app.landmarks.marks) || []), ...((app.works && app.works.marks) || [])]) {
       if (!m.on) continue;
       v.set(m.x, m.y, m.z).project(camera);
       if (v.z > 1 || v.z < -1) continue;
@@ -168,6 +169,8 @@ export function makeHover(app) {
     // the ground
     const g = ground(sx, sy);
     if (!g || gone(g.x, g.z)) return null;
+    const works = app.works && app.works.at(g.x, g.z);   // (the ground of an airport, a plant, a port or a refinery)
+    if (works) return works;
     const kind = water.kindAt(g.x, g.z);
     if (kind === KIND.lake) { const id = water.lakeOf[water.answering(g.x, g.z)]; if (id && water.lakes[id - 1]) return { what: 'lake', it: water.lakes[id - 1] }; }
     if (kind === KIND.river) {
@@ -224,6 +227,8 @@ export function makeHover(app) {
       case 'dam': return [it.name, `Dam${it.river ? ` on the ${it.river}` : ''}${it.lake ? `, holding ${/^Lake /.test(it.lake) ? '' : 'the '}${it.lake}` : ''}`, it.note ? p(esc(it.note), 'more') : ''];
       case 'falls': return [it.name, 'Waterfall', it.note ? p(esc(it.note), 'more') : ''];
       case 'ferry': return [it.name, 'Washington State Ferries', it.note ? p(esc(it.note), 'more') : ''];
+      case 'airport': return [it.name, `${it.kind}${it.iata ? ` · ${it.iata}` : ''}`, p(`Serves ${esc(it.serves)}`) + (it.note ? p(esc(it.note), 'more') : '')];
+      case 'works': return [it.name, it.kind, it.note ? p(esc(it.note), 'more') : ''];
       case 'tract': return [it.name, 'Census tract, 2020 lines', ''];
       case 'district': {
         const colour = app.overlay && app.overlay.colours[it.id];

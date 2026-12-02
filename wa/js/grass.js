@@ -43,6 +43,7 @@
 //     group: the THREE.Group holding its four meshes (the grass, the sagebrush and the shadows of each: one draw each)
 //     on: whether it is shown;   setOn(on): grown up out of the ground, or shrunk back into it, over GRASS.rise
 //     setCut(on): the map cut at Washington's line (cut.js): the tufts beyond it go
+//     keepOut: null, or a function (x, z) -> true where no tuft may stand (works.js sets it: the airports' ground)
 //     count: the tufts in the patch now;   tris: their triangles and their shadows' (what a frame draws at most);   ms: how
 //       long the patch last took to fill (all told, over the frames it was spread over)
 import * as THREE from 'three';
@@ -314,6 +315,7 @@ export function makeGrass(app) {
       f *= (1 - smooth(R.high[0], R.high[1], guide[k])) * (1 - smooth(R.mtn[0], R.mtn[1], mtn[k])) * (1 - smooth(R.slope[0], R.slope[1], 1 - normal[3 * k + 1]));
       f *= smooth(R.road[0], R.road[1], road.d[k]) * smooth(R.water[0], R.water[1], shore.d[k]);
       if (f > 0) f *= 1 - smooth(R.wet[0], R.wet[1], wetAt(x, z));
+      if (f > 0 && grass.keepOut && grass.keepOut(x, z)) f = 0;   // (the airports' ground: works.js)
       room[k] = f; sageShare[k] = dry > 0.01 ? C.shrub[k] / dry : 0;
     }
   };
@@ -323,7 +325,7 @@ export function makeGrass(app) {
 
   // ── filling the patch: a few ms a frame (GRASS.work), into arrays of its own, handed over when it is done; the
   // patch already drawn stays until then (doing it all at once stalls a phone for a tenth of a second) ──
-  const grass = { group, on: true, cut: false, setOn, setCut, count: 0, tris: 0, ms: 0 };
+  const grass = { group, on: true, cut: false, setOn, setCut, count: 0, tris: 0, ms: 0, keepOut: null };
   const built = { L: -1, x: 0, z: 0, R: 0, reach: 0, wide: 1, version: -1, cut: false };
   const stage = {};
   for (const kind of ['grass', 'sage']) { stage[kind] = {}; for (const [name, b] of Object.entries(attrs[kind])) stage[kind][name] = new Float32Array(b.array.length); }

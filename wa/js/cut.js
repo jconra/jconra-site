@@ -55,6 +55,7 @@ export function makeCut(app) {
     if (app.grass) app.grass.setCut(cut.on);
     if (app.towns) app.towns.setCut(cut.on);
     if (app.landmarks) app.landmarks.setCut(cut.on);
+    if (app.works) app.works.setCut(cut.on);
     const box = document.getElementById('lCut'); if (box) box.checked = cut.on;   // (the panel's switch says so, however it was set)
   }
   return cut;

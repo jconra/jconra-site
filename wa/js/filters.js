@@ -15,7 +15,7 @@
 // across the top); the bar keeps one menu open at a time. The key F opens and closes it, Escape closes it.
 //
 //   makeFilters(app) -> filters
-//     app: { labels, lines, overlay, trees, grass, towns, landmarks, stories, ground, cut, ui, bar, maps } (main.js). The page
+//     app: { labels, lines, overlay, trees, grass, towns, landmarks, works, stories, ground, cut, ui, bar, maps } (main.js). The page
 //       holds #filtersBtn, #filters and #filtersBody
 //     filters.on: { [switch id]: true | false } as they stand;   FILTERS: the groups and their switches, with the defaults
 //     filters.set(id, on): one switch turned (and remembered);   filters.setGroup(groupId, on): all of a group's
@@ -66,6 +66,8 @@ export const FILTERS = [
     ['trees', 'Trees', true],
     ['grass', 'Grass', true],
     ['buildings', "Towns' buildings", true],
+    ['airports', 'Airports', true, 'SeaTac, Boeing Field, Paine Field, Spokane ...'],
+    ['industry', 'Industry and ports', true, 'warehouses, the Boeing plants, the docks, refineries, rail yards'],
     ['storybook', 'Storybook peaks', true, 'off: plain relief, the mountains as they truly stand, made toy-tall'],
     ['clouds', "Clouds' shadows", true],
     ['neighbours', 'The land beyond Washington', true, 'off: the map cut at the state line'],
@@ -132,6 +134,7 @@ export function makeFilters(app) {
       case 'grass': if (app.grass) app.grass.setOn(v); break;
       case 'buildings': if (app.towns) app.towns.setOn(v); break;
       case 'dams': case 'orcas': case 'ferries': case 'farms': if (app.landmarks) app.landmarks.setOn(id, v); break;
+      case 'airports': case 'industry': if (app.works) app.works.setOn(id, v); break;
       case 'storybook': if (app.ui) app.ui.choose(v ? 'storybook' : 'plain'); break;
       case 'clouds': app.ground.setClouds(v ? 1 : 0); break;
       case 'neighbours': if (app.cut.on !== !v) app.cut.set(!v); address(); break;

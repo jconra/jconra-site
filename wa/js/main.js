@@ -25,6 +25,7 @@
 //     overlay, lines, labels, trees: the districts' picture (overlay.js; null without districts), the lines on the ground
 //       (lines.js), the names (labels.js), the forest's little pines (trees.js)
 //     landmarks: the dams, the orcas, the ferries, the barns and the wind turbines (landmarks.js)
+//     works: the airports, and the industry and ports in the built-up land the towns leave empty (works.js)
 //     filters, hover: the switches of what the map shows (filters.js, remembered for the visitor), and the card that
 //       says what is under the pointer (hover.js)
 //     stories: the stories' pins, their menu and the panel a story is read in (stories.js), or null without stories.json
@@ -58,6 +59,7 @@ import { makeTrees } from './trees.js';
 import { makeGrass } from './grass.js';
 import { makeTowns } from './towns.js';
 import { makeLandmarks } from './landmarks.js';
+import { makeWorks } from './works.js';
 import { makeFilters } from './filters.js';
 import { makeHover } from './hover.js';
 import { makeStories } from './stories.js';
@@ -300,6 +302,7 @@ try {
   app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
   app.towns = makeTowns(app);                                         // (the people as little houses, blocks and towers: towns.js)
   app.landmarks = makeLandmarks(app);                                 // (the dams, orcas, ferries, barns and wind turbines: landmarks.js)
+  app.works = makeWorks(app);                                         // (the airports, the industry and the ports: works.js)
   app.bar = makeBar(app);                                              // (the menus along the top, and the Views: bar.js)
   app.ui = makeUI(app);
   app.maps = makeMaps(app);                                            // (the Maps menu, and a data map over the land: maps.js)

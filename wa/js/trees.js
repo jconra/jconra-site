@@ -39,6 +39,7 @@
 //   trees.setCut(on): the trees beyond Washington's line go (the map cut at the state's line: cut.js) or come back
 //   trees.count, trees.tris: how many trees, and triangles, the last frame drew;   trees.placed: how many there are
 //   trees.ms: how long the last placing took (ms);   trees.cpu: how long the last frame's choosing took (ms)
+//   trees.keepOut: null, or a function (x, z) -> true where no tree may stand (works.js sets it: the airports' ground)
 //   TREES: every number of the look and the cost
 import * as THREE from 'three';
 import { makeLowPine, lowPineTris, PINE_DEFAULTS } from '../../src/objects/lowTrees/stars.js';
@@ -160,7 +161,7 @@ export function makeTrees(app) {
   const leafMat = patch(leavesSrc.material, 'leaves'), barkMat = patch(trunkSrc.material, 'bark');
 
   const group = new THREE.Group(); group.name = 'trees'; scene.add(group);
-  const trees = { group, uniforms, on: true, cut: false, count: 0, tris: 0, placed: 0, ms: 0, cpu: 0, setOn, setCut };
+  const trees = { group, uniforms, on: true, cut: false, count: 0, tris: 0, placed: 0, ms: 0, cpu: 0, setOn, setCut, keepOut: null };
   const nx = Math.ceil((X1 - X0) / TILE), nz = Math.ceil((Z1 - Z0) / TILE), PATCH = T.patch, v3 = new THREE.Vector3();
   let tiles = [], placedFor = -1;
 
@@ -202,7 +203,7 @@ export function makeTrees(app) {
         const i = clamp(Math.round((x - X0) / G.cell - 0.5), 0, G.w - 1), j = clamp(Math.round((z - Z0) / G.cell - 0.5), 0, G.h - 1), k = j * G.w + i;
         const wet = 1 - smooth(-10, 30, x - ridge), chance = smooth(P.forest[0], P.forest[1], cover.tree[k]) * lerp(P.dry, 1, wet);
         if (hash(ci, cj, 3) >= chance) continue;
-        if (land.shore.d[k] < P.water || land.road.d[k] < P.road || cover.built[k] > P.town || field(x, z) || cover.snow[k] > P.snow || cover.bare[k] > P.bare) continue;
+        if (land.shore.d[k] < P.water || land.road.d[k] < P.road || cover.built[k] > P.town || field(x, z) || cover.snow[k] > P.snow || cover.bare[k] > P.bare || (trees.keepOut && trees.keepOut(x, z))) continue;   // (keepOut: the airports' ground, works.js)
         if (1 - land.normal[3 * k + 1] > P.cliff) continue;
         const y = mesh.heightAt(x, z);
         if (land.mtn[k] > 0.02 && unlift(y) > line(x, z, wet) - P.line) continue;
