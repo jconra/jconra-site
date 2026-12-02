@@ -244,7 +244,7 @@ export const WORKS = {
     band: 0.25,                                        // a piece grows over this share of its rank's line
     px: 2.5,                                           // (CSS px) a thing smaller than this on screen is not drawn (it grows in from here to 1.6 times it)
     lift: [2.5, 5],                                    // a thing smaller on screen than the second (CSS px) is drawn bigger, up to the first times
-    port: [8, 20],                                     // and so for the cranes and the ships: the waterfronts' landmarks
+    port: [1.6, 4],                                    // and so for the cranes and the ships, but only a little: blown up 8 times from far off they stood like giants over Seattle (2026-12-02, to Jacob's eye); now they shrink with the map and go
     ease: 0.35,                                        // (s) how quickly the share kept follows the camera
   },
   move: { taxi: 0.06, roll: 0.42, fly: 0.5, climb: 3, away: 9, gate: 25 },   // the planes that come and go: taxiing (km a second), at take-off and landing, in the air; how high they climb (map units) and how far out they go and come from (km); how long they wait at the gate (s)

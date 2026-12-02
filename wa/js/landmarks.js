@@ -114,7 +114,8 @@ export const LANDMARKS = {
   far: {
     fall: 2.5,                                         // how fast the barns thin with distance past `keep`
     px: 2,                                             // (CSS px) a thing shorter than this on screen is not drawn (it grows in from here to 1.6 times it)
-    lift: { dams: [1, 0], orcas: [2.2, 26], ferries: [2.6, 30], farms: [1.8, 8] },   // a thing lower on screen than the second (CSS px) is drawn bigger, up to the first times
+    lift: { dams: [1, 0], orcas: [1.5, 10], ferries: [1.6, 12], farms: [1.8, 8] },   // (2026-12-02: orcas and ferries were 2.2 and 2.6 times from far off and read as giants beside the cranes)
+      // a thing lower on screen than the second (CSS px) is drawn bigger, up to the first times
     ease: 0.35,                                        // (s) how quickly the share of barns kept follows the camera
   },
   grow: { time: 0.9, stagger: 1, sink: 0.12 },         // (s) how long a kind takes to grow in or go; how much each piece is staggered; how far a growing piece starts under the ground (map units)
