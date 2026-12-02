@@ -39,7 +39,7 @@
 //   landmarks.on: { dams, orcas, ferries, farms } as switched;   landmarks.setOn(on): all of them on or off, or
 //     setOn(kind, on): one kind (they grow in or sink away)
 //   landmarks.setCut(on): what stands beyond Washington goes (the map cut at the state's line: cut.js), or comes back
-//   landmarks.marks: [{ what: 'dam' | 'ferry', it: { name, ... }, x, y, z, on }] the places a pointer can find (hover.js)
+//   landmarks.marks: [{ what: 'dam' | 'falls' | 'ferry', it: { name, ... }, x, y, z, on }] the places a pointer can find (hover.js)
 //   landmarks.time: the seconds the moving things go by (moved on each frame; set it to see a moment)
 //   landmarks.placed: how many of each shape;   landmarks.tris: the triangles the last frame drew (as counted)
 //   landmarks.ms: how long the placing took (ms);   landmarks.odd: [{ what, text }] what did not fit (a path that
@@ -62,9 +62,10 @@ export const LANDMARKS = {
     step: 1.5,                                         // (km) the water's step is looked for this far up and down the river from the dam's own place
     over: 0.35,                                        // (km) a wall runs this far into each bank
     lake: 6,                                           // (km) a dam on a lake's end is looked for this far round its place
-    rise: { grand: 0.45, main: 0.2, arch: 0.26, earth: 0.16 },   // (map units) a wall's top stands this far over the water behind it
+    falls: ['Palouse Falls', 'Snoqualmie Falls'],     // the waterfalls (landmarks.json's features) drawn as a lip of rock across their river with white water pouring over it
+    rise: { grand: 0.45, main: 0.2, arch: 0.26, earth: 0.16, falls: 0.4 },   // (map units) a wall's top stands this far over the water behind it
     under: 0.2,                                        // (map units) and its foot this far under the water below it
-    thick: { grand: 0.9, main: 0.6, arch: 0.4, earth: 0.75 },    // (km) a wall's thickness, up and down the river
+    thick: { grand: 0.9, main: 0.6, arch: 0.4, earth: 0.75, falls: 0.7 },    // (km) a wall's thickness, up and down the river
     long: { arch: 0.9, earth: 1.4, "O'Sullivan Dam": 3.2, 'Dry Falls Dam': 1.6 },   // (km) a wall on a lake's shore is this long (a dam by its name, or by its kind)
     foam: { length: 0.8, height: 0.07 },               // (km, map units) the white water below a dam: how far down the river, how high its lumps
     lock: { width: 0.3, length: 1.7 },                 // (km) a navigation lock beside a main-stem dam
@@ -93,7 +94,8 @@ export const LANDMARKS = {
     keep: { water: 0.35, road: 0.3, town: 0.08, cliff: 0.25 },   // (km) none nearer water or a highway than this; nor where a town covers this share of the cell; nor on ground this steep (0 level, 1 sheer)
     yard: 0.22,                                        // (km) the barn stands this far off the corner, into one field's corner
     barn: { l: [0.44, 0.56], w: [0.28, 0.34], h: [0.3, 0.38] },   // (map units) a barn's length, width and height to its ridge
-    silo: { r: [0.055, 0.075], h: [0.4, 0.56], two: 0.25, none: 0.2, off: 0.3 },   // a silo's radius and height; the share of farms with two, and with none; (km) how far from the barn's middle
+    silo: { r: [0.055, 0.075], h: [0.4, 0.56], two: 0.25, none: 0.2, off: 0.3 },
+    tile: { potato: 128, normal: 64, gaming: 64 },     // (km) the barns are drawn in square tiles this big: a tile is thinned all at once, by its nearest point (two draws a tile: fewer, bigger ones on the lowest tier)   // a silo's radius and height; the share of farms with two, and with none; (km) how far from the barn's middle
   },
   turbines: {
     height: 1.5,                                       // (map units) a turbine's tower
@@ -111,24 +113,24 @@ export const LANDMARKS = {
   far: {
     fall: 2.5,                                         // how fast the barns thin with distance past `keep`
     px: 2,                                             // (CSS px) a thing shorter than this on screen is not drawn (it grows in from here to 1.6 times it)
-    lift: { dams: [1, 0], orcas: [1.6, 6], ferries: [1.6, 6], farms: [1.8, 5], turbines: [1.5, 8] },   // a thing lower on screen than the second (CSS px) is drawn bigger, up to the first times
+    lift: { dams: [1, 0], orcas: [2.2, 26], ferries: [2.6, 30], farms: [1.8, 8] },   // a thing lower on screen than the second (CSS px) is drawn bigger, up to the first times
     ease: 0.35,                                        // (s) how quickly the share of barns kept follows the camera
   },
   grow: { time: 0.9, stagger: 1, sink: 0.12 },         // (s) how long a kind takes to grow in or go; how much each piece is staggered; how far a growing piece starts under the ground (map units)
   colour: {
-    concrete: '#d8d4c8', crest: '#8d8b86', spill: '#f3f8fa', power: '#c8bea8', roof: '#6f6c68', windows: '#4a5866',
-    earth: '#9a9670', riprap: '#a29d90', grass: '#8fa25c',
+    concrete: '#dedad0', crest: '#b3b0a8', spill: '#f3f8fa', power: '#c8bea8', roof: '#6f6c68', windows: '#4a5866',
+    basalt: '#5d544c', earth: '#9a9670', riprap: '#a29d90', grass: '#8fa25c',
     foam: '#f6fbfb',
     orca: '#16181c', belly: '#f4f4f0', saddle: '#9aa0a6',
-    hull: '#1d6b4b', white: '#f4f4ee', deck: '#c9cdd0', glass: '#2c3e52', funnel: '#1b1b1b',
-    barn: '#b8382b', trim: '#f4f0e6', barnRoof: '#55585c', silo: ['#d6d8d8', '#c2c7c9', '#3f5f86'],
+    hull: '#1d6b4b', white: '#f4f4ee', deck: '#d5dadb', rim: '#16242c', glass: '#2c3e52', funnel: '#1b1b1b',
+    barn: '#b8382b', trim: '#f4f0e6', barnRoof: '#8a2d24', silo: ['#d6d8d8', '#c2c7c9', '#3f5f86'],
     tower: '#f2f2ee',
     shadow: 0.6,                                       // what a thing in a hill's shadow keeps of its light
     beyond: 0.6,                                       // outside Washington colours are greyed this much, as the land there is
   },
   // THE PODS: each a loop (longitude, latitude), its whales' number and a name for the code's own sake
   pods: [
-    { name: 'Haro Strait', n: 5, loop: [[-123.24, 48.68], [-123.24, 48.58], [-123.225, 48.50], [-123.195, 48.48], [-123.19, 48.56], [-123.205, 48.66]] },
+    { name: 'Cattle Point', n: 5, loop: [[-123.105, 48.405], [-123.060, 48.358], [-122.928, 48.322], [-122.809, 48.340], [-122.862, 48.376], [-122.994, 48.394], [-123.070, 48.420]] },   // (south of the San Juans, where the Haro Strait opens into the Strait: on this map the US half of the Haro Strait itself is too narrow for a pod)
     { name: 'Strait of Juan de Fuca', n: 4, loop: [[-123.75, 48.20], [-123.45, 48.165], [-123.20, 48.19], [-123.0, 48.235], [-123.20, 48.225], [-123.50, 48.205], [-123.78, 48.23]] },
     { name: 'Puget Sound', n: 6, loop: [[-122.455, 47.88], [-122.47, 47.76], [-122.465, 47.66], [-122.45, 47.57], [-122.43, 47.55], [-122.43, 47.64], [-122.435, 47.74], [-122.43, 47.86]] },
     { name: 'Admiralty Inlet', n: 3, loop: [[-122.70, 48.12], [-122.64, 48.04], [-122.57, 47.96], [-122.52, 47.92], [-122.58, 47.98], [-122.66, 48.06]] },
@@ -252,14 +254,30 @@ function makeShapes() {
         if (k === n / 2 - 1 || k === n / 2) quad(V(xa, ya * 0.97, zc(xa) + half + 0.004), V(xb, yb * 0.97, zc(xb) + half + 0.004), V(xb, 0.25, zc(xb) + half + 0.004), V(xa, 0.25, zc(xa) + half + 0.004), P.spill);
       }
     }),
+    // a waterfall: a lip of dark basalt across the river, white water pouring over the middle of its face in a
+    // curtain bowed out downstream, and a white crest where it goes over
+    falls: shape(({ prism, quad, V }) => {
+      const rock = [[-0.5, 0], [-0.5, 0.85], [-0.2, 1], [0.1, 1], [0.15, 0.4], [0.2, 0]];
+      prism(-0.5, -0.3, rock, P.basalt, P.basalt); prism(0.3, 0.5, rock, P.basalt, P.basalt);
+      prism(-0.3, 0.3, [[-0.5, 0], [-0.5, 0.8], [-0.2, 0.93], [0.1, 0.93], [0.15, 0.4], [0.2, 0]], [P.basalt, P.foam, P.foam, P.foam, P.basalt, P.basalt], P.basalt);
+      const n = 8, bow = (x) => 0.12 * (1 - Math.pow(x / 0.3, 2));
+      for (let k = 0; k < n; k++) {
+        const xa = -0.3 + (0.6 * k) / n, xb = xa + 0.6 / n;
+        quad(V(xa, 0.93, 0.1), V(xa, 0.45, 0.16 + bow(xa)), V(xb, 0.45, 0.16 + bow(xb)), V(xb, 0.93, 0.1), P.foam);
+        quad(V(xa, 0.45, 0.16 + bow(xa)), V(xa, 0, 0.24 + bow(xa)), V(xb, 0, 0.24 + bow(xb)), V(xb, 0.45, 0.16 + bow(xb)), P.spill);
+      }
+    }),
     // an earth embankment: stone on its upstream slope, grass on its downstream, a road along its crest
     earth: shape(({ prism }) => prism(-0.5, 0.5, [[-0.5, 0], [-0.07, 1], [0.07, 1], [0.5, 0]], [P.riprap, P.crest, P.grass, P.earth], P.earth)),
     // a navigation lock: its two long walls (1 wide, 1 long along the river, 1 high)
     lock: shape(({ box }) => { box(-0.5, -0.38, 0, 1, -0.5, 0.5, P.concrete, P.crest); box(0.38, 0.5, 0, 1, -0.5, 0.5, P.concrete, P.crest); }),
-    // the white water below a dam: lumps of foam over a strip 1 across, 1 down the river (from z = 0), 1 high
-    foam: shape(({ tri, V }) => {
-      for (let k = 0; k < 40; k++) {
-        const x = -0.48 + 0.96 * hash(k, 1, 90), z = Math.pow(hash(k, 2, 90), 1.4) * 0.9, r = 0.03 + 0.05 * hash(k, 3, 90), h = 0.5 + 0.5 * hash(k, 4, 90), rz = r * 2.5;
+    // the white water below a dam: a low sheet of foam over a strip 1 across, 1 down the river (from z = 0), 1 high,
+    // ragged at its far edge, with lumps of foam churning on it, thickest at the dam's foot
+    foam: shape(({ tri, quad, V }) => {
+      const n = 12, edge = (k) => 0.45 + 0.35 * hash(k, 5, 90);
+      for (let k = 0; k < n; k++) { const xa = -0.5 + k / n, xb = xa + 1 / n; quad(V(xa, 0.15, 0), V(xa, 0.05, edge(k)), V(xb, 0.05, edge(k + 1)), V(xb, 0.15, 0), P.foam); }
+      for (let k = 0; k < 90; k++) {
+        const x = -0.49 + 0.98 * hash(k, 1, 90), z = Math.pow(hash(k, 2, 90), 1.8) * 0.85, r = 0.012 + 0.025 * hash(k, 3, 90), h = (0.5 + 0.5 * hash(k, 4, 90)) * (1 - 0.6 * z), rz = r * 3;
         const top = V(x, h, z + rz * 0.3), ring = [V(x - r, 0, z), V(x, 0, z - rz * 0.4), V(x + r, 0, z), V(x, 0, z + rz)];
         for (let m = 0; m < 4; m++) tri(ring[m], ring[(m + 1) % 4], top, P.foam);
       }
@@ -288,29 +306,27 @@ function makeShapes() {
       const hull = [[0.5, 0], [0.36, 0.13], [-0.36, 0.13], [-0.5, 0], [-0.36, -0.13], [0.36, -0.13]];
       const band = (y0, y1, c, inset = 0) => { for (let m = 0; m < 6; m++) { const [ax, az] = hull[m], [bx, bz] = hull[(m + 1) % 6], k = 1 - inset; quad(V(bx * k, y0, bz * k), V(ax * k, y0, az * k), V(ax * k, y1, az * k), V(bx * k, y1, bz * k), c); } };
       band(-0.05, 0.025, P.hull); band(0.025, 0.07, P.white);
+      // (a dark rim on the water round it, as a board game outlines its pieces, so it reads on a bright sea)
+      for (let m = 0; m < 6; m++) { const a = hull[m], b = hull[(m + 1) % 6]; tri(V(0, 0.004, 0), V(b[0] * 1.14, 0.004, b[1] * 1.5), V(a[0] * 1.14, 0.004, a[1] * 1.5), P.rim); }
       for (let m = 1; m < 5; m++) tri(V(hull[0][0], 0.07, hull[0][1]), V(hull[m + 1][0], 0.07, hull[m + 1][1]), V(hull[m][0], 0.07, hull[m][1]), P.deck);
       box(-0.4, 0.4, 0.07, 0.085, -0.125, 0.125, P.white); box(-0.4, 0.4, 0.085, 0.12, -0.118, 0.118, P.glass); box(-0.4, 0.4, 0.12, 0.135, -0.125, 0.125, P.white, P.deck);
       box(-0.28, 0.28, 0.135, 0.158, -0.12, 0.12, P.white); box(-0.28, 0.28, 0.158, 0.178, -0.118, 0.118, P.glass); box(-0.28, 0.28, 0.178, 0.2, -0.12, 0.12, P.white, P.deck);
       for (const s of [-1, 1]) { box(s > 0 ? 0.25 : -0.32, s > 0 ? 0.32 : -0.25, 0.2, 0.215, -0.06, 0.06, P.white); box(s > 0 ? 0.25 : -0.32, s > 0 ? 0.32 : -0.25, 0.215, 0.235, -0.058, 0.058, P.glass); box(s > 0 ? 0.25 : -0.32, s > 0 ? 0.32 : -0.25, 0.235, 0.245, -0.062, 0.062, P.white); }
       box(-0.035, 0.035, 0.2, 0.25, -0.045, 0.045, P.white); box(-0.035, 0.035, 0.25, 0.27, -0.045, 0.045, P.hull); box(-0.035, 0.035, 0.27, 0.29, -0.045, 0.045, P.funnel);
     }),
-    // a barn: red walls, a gambrel roof, white trim at its eaves and corners and round its big doors at both ends.
-    // 1 long (x), 1 wide, 1 high to its ridge
-    barn: shape(({ prism, box }) => {
-      const roof = [[-0.5, 0.55], [-0.36, 0.84], [0, 1], [0.36, 0.84], [0.5, 0.55]];
-      prism(-0.5, 0.5, [[-0.5, 0], [-0.5, 0.55], [0.5, 0.55], [0.5, 0]], [P.barn, P.barn, P.barn, P.barn], P.barn);
-      prism(-0.5, 0.5, roof, [P.barnRoof, P.barnRoof, P.barnRoof, P.barnRoof, P.barn], P.barn);
-      prism(-0.52, 0.52, [[-0.54, 0.53], [-0.54, 0.57], [-0.5, 0.57], [-0.5, 0.53]], P.trim, P.trim);
-      prism(-0.52, 0.52, [[0.5, 0.53], [0.5, 0.57], [0.54, 0.57], [0.54, 0.53]], P.trim, P.trim);
+    // a barn: red walls, a gambrel roof, white trim along its eaves, at its corners and round its big doors at both
+    // ends, and a white loft door. 1 long (x), 1 wide, 1 high to its ridge
+    barn: shape(({ prism, quad, V }) => {
+      prism(-0.5, 0.5, [[-0.5, 0], [-0.5, 0.55], [-0.36, 0.84], [0, 1], [0.36, 0.84], [0.5, 0.55], [0.5, 0]], [P.barn, P.barnRoof, P.barnRoof, P.barnRoof, P.barnRoof, P.barn, P.barn], P.barn);
       for (const s of [-1, 1]) {
-        const x0 = s > 0 ? 0.5 : -0.512, x1 = s > 0 ? 0.512 : -0.5;
-        box(x0, x1, 0, 0.44, -0.2, 0.2, P.trim); box(s > 0 ? 0.511 : -0.517, s > 0 ? 0.517 : -0.511, 0, 0.4, -0.16, 0.16, P.barn);
-        box(x0, x1, 0, 0.55, 0.47, 0.51, P.trim); box(x0, x1, 0, 0.55, -0.51, -0.47, P.trim);
-        box(s > 0 ? 0.512 : -0.52, s > 0 ? 0.52 : -0.512, 0.62, 0.74, -0.07, 0.07, P.trim);
+        const e = s * 0.505, f = (y0, y1, z0, z1, c) => (s > 0 ? quad(V(e, y0, z1), V(e, y0, z0), V(e, y1, z0), V(e, y1, z1), c) : quad(V(e, y0, z0), V(e, y0, z1), V(e, y1, z1), V(e, y1, z0), c));
+        f(0, 0.44, -0.22, 0.22, P.trim); f(0.04, 0.4, -0.17, 0.17, P.barn); f(0.62, 0.76, -0.08, 0.08, P.trim);
+        f(0, 0.55, 0.44, 0.5, P.trim); f(0, 0.55, -0.5, -0.44, P.trim);
+        quad(V(-0.51, 0.53, s * 0.505), V(0.51, 0.53, s * 0.505), V(0.51, 0.59, s * 0.505), V(-0.51, 0.59, s * 0.505), P.trim);
       }
     }),
     // a silo: a cylinder under a dome (white: its colour is the instance's). 1 across, 1 high
-    silo: shape(({ lathe }) => lathe([[0, 0.5, P.trim], [0.86, 0.5, P.trim], [0.94, 0.4, P.trim], [1, 0.12, P.trim], [1.0, 0, P.trim]], 8)),
+    silo: shape(({ lathe }) => lathe([[0, 0.5, P.trim], [0.88, 0.5, P.trim], [0.97, 0.3, P.trim], [1, 0, P.trim]], 6)),
     // a wind turbine's tower and nacelle (1 high; the rotor's hub at (0.06, 1, 0) toward +x, the way it faces)
     tower: shape(({ lathe, box }) => { lathe([[0, 0.035, P.tower], [0.97, 0.018, P.tower], [0.98, 0, P.tower]], 6); box(-0.06, 0.06, 0.975, 1.02, -0.022, 0.022, P.tower); }),
     // the rotor: three blades round its hub, in the y-z plane, turning about x (1 is a blade's length)
@@ -499,12 +515,12 @@ export function makeLandmarks(app) {
   const D = L.dams, dams = [];
   function placeDams() {
     dams.length = 0;
-    const list = (data.landmarks && data.landmarks.dams) || [];
-    for (const d of list) {
-      const kind = d.name === D.grand ? 'grand' : D.main.includes(d.river) ? 'main' : /earth/i.test(d.note || '') ? 'earth' : 'arch';
-      // on its river's line: the nearest point of the river of its name, then the biggest step near it
+    const lms = data.landmarks || {}, falls = (lms.features || []).filter((f) => D.falls.includes(f.name));
+    for (const d of [...(lms.dams || []), ...falls]) {
+      const kind = falls.includes(d) ? 'falls' : d.name === D.grand ? 'grand' : D.main.includes(d.river) ? 'main' : /earth/i.test(d.note || '') ? 'earth' : 'arch';
+      // on its river's line: the nearest point of the river of its name (a waterfall: of any river), then the biggest step near it
       let best = null, bd = D.river;
-      if (d.river) water.rivers.forEach((r) => { if (r.name !== d.river && !r.name.startsWith(d.river.split(' ')[0] + ' ')) return; r.pts.forEach((p, i) => { const q = far(p[0] - d.x, p[1] - d.z); if (q < bd) { bd = q; best = [r, i]; } }); });
+      if (d.river || kind === 'falls') water.rivers.forEach((r) => { if (d.river && r.name !== d.river && !r.name.startsWith(d.river.split(' ')[0] + ' ')) return; r.pts.forEach((p, i) => { const q = far(p[0] - d.x, p[1] - d.z); if (q < bd) { bd = q; best = [r, i]; } }); });
       let x, z, dx, dz, up, down, across = null;
       if (best) {
         const [r, i] = best, reach = Math.round(D.step / 0.25), n = r.pts.length;
@@ -542,7 +558,7 @@ export function makeLandmarks(app) {
       dams.push({ d, kind, x, z, dx, dz, top, foot, across, onRiver: !!best, lock: kind === 'main' && /lock/i.test(d.note || '') });
     }
   }
-  const DAM_SHAPES = ['grand', 'main', 'arch', 'earth'], damMat = material('dams'), foamMat = material('dams', 1);
+  const DAM_SHAPES = ['grand', 'main', 'arch', 'earth', 'falls'], damMat = material('dams'), foamMat = material('dams', 1);
   const damMesh = {};
   function buildDams() {
     for (const k of [...DAM_SHAPES, 'lock', 'foam']) if (damMesh[k]) { group.remove(damMesh[k]); damMesh[k].geometry.dispose(); }
@@ -553,7 +569,7 @@ export function makeLandmarks(app) {
       if (m.onRiver && m.kind !== 'earth') by.foam.push(m);
     }
     for (const k of Object.keys(by)) damMesh[k] = instanced(S[k], k === 'foam' ? foamMat : damMat, by[k].length, `dams ${k}`);
-    landmarks.marks = landmarks.marks.filter((mk) => mk.what !== 'dam');
+    landmarks.marks = landmarks.marks.filter((mk) => mk.what !== 'dam' && mk.what !== 'falls');
     for (const k of Object.keys(by)) by[k].forEach((m, i) => {
       const yaw = Math.atan2(m.dx, m.dz), out = m.d.out ? 1 : 0, seed = hash(i, 3, k.length), T = D.thick[m.kind], H = m.top - m.foot;
       const info = [out, seed, 0, shadeAt(m.x, m.z)];
@@ -564,7 +580,7 @@ export function makeLandmarks(app) {
         const o = T * 0.5;
         setPiece(damMesh[k], i, m.x + m.dx * o, (m.foot + D.under) - 0.01, m.z + m.dz * o, yaw, Math.max(0.3, m.across - 2 * D.over), D.foam.height, D.foam.length, info);
       } else setPiece(damMesh[k], i, m.x, m.foot, m.z, yaw, m.across, H, T, info);
-      if (k !== 'lock' && k !== 'foam') landmarks.marks.push({ what: 'dam', it: m.d, x: m.x, y: m.top, z: m.z, on: true, out: !!m.d.out });
+      if (k !== 'lock' && k !== 'foam') landmarks.marks.push({ what: m.kind === 'falls' ? 'falls' : 'dam', it: m.d, x: m.x, y: m.top, z: m.z, on: true, out: !!m.d.out });
     });
     for (const k of Object.keys(by)) { damMesh[k].instanceMatrix.needsUpdate = true; damMesh[k].geometry.attributes.aLm.needsUpdate = true; }
     landmarks.placed.dams = dams.length;
@@ -725,36 +741,57 @@ export function makeLandmarks(app) {
       }
     }
   }
-  const farmMat = material('farms'), barnMesh = {}, turbMat = material('farms'), rotorMat = material('farms');
+  // the barns and silos are kept in square tiles (two draws each), each tile's farms sorted by rank, so a tile draws
+  // just the farms its distance keeps; the turbines are few, and drawn all together
+  const farmMat = material('farms'), turbMat = material('farms'), rotorMat = material('farms'), barnMesh = {};
   const barnTris = trisOf(S.barn), siloTris = trisOf(S.silo);
-  let barnRanks = null, perFarm = null;                // (each farm's rank, and its triangles: its barn's and its silos')
+  let tiles = [];
+  const pt = new THREE.Vector3();
+  const dropMesh = (im) => { if (im) { group.remove(im); im.geometry.dispose(); } };
   function buildFarms() {
-    for (const k of ['barn', 'silo', 'tower', 'rotor']) if (barnMesh[k]) { group.remove(barnMesh[k]); barnMesh[k].geometry.dispose(); }
-    // the silos beside their barns
-    const silos = [];
-    farms.forEach((f, n) => {
-      const u = hash(f.i, f.j, 65), count = u < A.silo.none ? 0 : u < A.silo.none + A.silo.two ? 2 : 1;
-      for (let s = 0; s < count; s++) {
-        // (beside the barn's long side, on the side toward the corner of the fields, one along from the other)
-        const along = (hash(f.i, f.j, 68) < 0.5 ? -1 : 1) * (0.08 + 0.16 * s), [ox, oz] = f.turn ? [-f.sx * A.silo.off, along] : [along, -f.sz * A.silo.off];
-        silos.push({ x: f.x + ox, z: f.z + oz, r: range(A.silo.r, hash(f.i, f.j, 66 + s)), h: range(A.silo.h, hash(f.i, f.j, 69 + s)), farm: n, colour: S.silos[Math.floor(hash(f.i, f.j, 72 + s) * S.silos.length)] });
-      }
-    });
-    barnMesh.barn = instanced(S.barn, farmMat, farms.length, 'barns');
-    barnMesh.silo = instanced(S.silo, farmMat, silos.length, 'silos');
-    barnMesh.silo.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * Math.max(1, silos.length)), 3);
+    for (const t of tiles) { dropMesh(t.barns); dropMesh(t.silos); }
+    dropMesh(barnMesh.tower); dropMesh(barnMesh.rotor);
     const ground = (x, z, r) => Math.min(mesh.heightAt(x - r, z - r), mesh.heightAt(x + r, z - r), mesh.heightAt(x - r, z + r), mesh.heightAt(x + r, z + r)) - 0.01;
-    barnRanks = new Float32Array(farms.length); perFarm = new Float32Array(farms.length).fill(barnTris); dists = null;
-    farms.forEach((f, n) => {
-      const l = range(A.barn.l, hash(f.i, f.j, 73)), w = range(A.barn.w, hash(f.i, f.j, 74)), h = range(A.barn.h, hash(f.i, f.j, 75)), rank = hash(f.i, f.j, 76);
-      barnRanks[n] = rank; f.y = ground(f.x, f.z, l / 2);
-      setPiece(barnMesh.barn, n, f.x, f.y, f.z, f.turn, l, h, w, [beyondAt(f.x, f.z), hash(f.i, f.j, 77), rank, shadeAt(f.x, f.z)]);
-    });
-    for (const sl of silos) perFarm[sl.farm] += siloTris;
-    silos.forEach((s, n) => {
-      setPiece(barnMesh.silo, n, s.x, ground(s.x, s.z, s.r), s.z, 0, 2 * s.r, s.h, 2 * s.r, [beyondAt(s.x, s.z), hash(n, 1, 78), barnRanks[s.farm], shadeAt(s.x, s.z)]);
-      barnMesh.silo.setColorAt(n, s.colour);
-    });
+    const TILE = A.tile[tier] || A.tile.normal, nx = Math.ceil((X1 - X0) / TILE), lists = new Map();
+    let siloCount = 0;
+    for (const f of farms) {
+      f.rank = hash(f.i, f.j, 76); f.l = range(A.barn.l, hash(f.i, f.j, 73)); f.y = ground(f.x, f.z, f.l / 2);
+      // its silos beside the barn's long side, on the side toward the corner of the fields, one along from the other
+      const u = hash(f.i, f.j, 65), count = u < A.silo.none ? 0 : u < A.silo.none + A.silo.two ? 2 : 1;
+      f.silos = [];
+      for (let k = 0; k < count; k++) {
+        const along = (hash(f.i, f.j, 68) < 0.5 ? -1 : 1) * (0.08 + 0.16 * k), [ox, oz] = f.turn ? [-f.sx * A.silo.off, along] : [along, -f.sz * A.silo.off];
+        f.silos.push({ x: f.x + ox, z: f.z + oz, r: range(A.silo.r, hash(f.i, f.j, 66 + k)), h: range(A.silo.h, hash(f.i, f.j, 69 + k)), colour: S.silos[Math.floor(hash(f.i, f.j, 72 + k) * S.silos.length)] });
+      }
+      siloCount += count;
+      const id = clamp(Math.floor((f.z - Z0) / TILE), 0, 1e3) * nx + clamp(Math.floor((f.x - X0) / TILE), 0, nx - 1);
+      if (!lists.has(id)) lists.set(id, []);
+      lists.get(id).push(f);
+    }
+    tiles = [];
+    for (const list of lists.values()) {
+      list.sort((a, b) => a.rank - b.rank);
+      const n = list.length, ns = list.reduce((c, f) => c + f.silos.length, 0);
+      const t = { ranks: new Float32Array(n), silosUpTo: new Uint32Array(n + 1), trisUpTo: new Float32Array(n + 1), beyond: true, box: new THREE.Box3(), dist: 0, inSight: false };
+      t.barns = instanced(S.barn, farmMat, n, 'barns'); t.silos = instanced(S.silo, farmMat, ns, 'silos');
+      t.silos.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * Math.max(1, ns)), 3);
+      let m = 0;
+      list.forEach((f, q) => {
+        const out = beyondAt(f.x, f.z), info = [out, hash(f.i, f.j, 77), f.rank, shadeAt(f.x, f.z)];
+        setPiece(t.barns, q, f.x, f.y, f.z, f.turn, f.l, range(A.barn.h, hash(f.i, f.j, 75)), range(A.barn.w, hash(f.i, f.j, 74)), info);
+        for (const sl of f.silos) {
+          setPiece(t.silos, m, sl.x, ground(sl.x, sl.z, sl.r), sl.z, 0, 2 * sl.r, sl.h, 2 * sl.r, [out, hash(m, q, 78), f.rank, shadeAt(sl.x, sl.z)]);
+          t.silos.setColorAt(m++, sl.colour);
+        }
+        t.ranks[q] = f.rank; t.silosUpTo[q + 1] = m; t.trisUpTo[q + 1] = t.trisUpTo[q] + barnTris + f.silos.length * siloTris;
+        t.beyond = t.beyond && out === 1;
+        t.box.expandByPoint(pt.set(f.x, f.y, f.z)); t.box.expandByPoint(pt.set(f.x, f.y + 1, f.z));
+      });
+      t.box.expandByScalar(0.5);
+      t.barns.count = t.silos.count = 0;
+      tiles.push(t);
+    }
+    // the turbines
     barnMesh.tower = instanced(S.tower, turbMat, turbines.length, 'turbine towers');
     barnMesh.rotor = instanced(S.rotor, rotorMat, turbines.length, 'turbine rotors');
     turbines.forEach((t, n) => {
@@ -762,8 +799,8 @@ export function makeLandmarks(app) {
       setPiece(barnMesh.tower, n, t.x, t.y, t.z, rad(90 - T.face), T.height, T.height, T.height, [beyondAt(t.x, t.z), t.seed, 0, shadeAt(t.x, t.z)]);
       barnMesh.rotor.geometry.attributes.aLm.array.set([0, 0, 0, shadeAt(t.x, t.z)], 4 * n);
     });
-    for (const k of ['barn', 'silo', 'tower', 'rotor']) { barnMesh[k].instanceMatrix.needsUpdate = true; barnMesh[k].geometry.attributes.aLm.needsUpdate = true; }
-    landmarks.placed.barns = farms.length; landmarks.placed.silos = silos.length; landmarks.placed.turbines = turbines.length;
+    dists = null;
+    landmarks.placed.barns = farms.length; landmarks.placed.silos = siloCount; landmarks.placed.turbines = turbines.length;
   }
   // the rotors turned, and grown with their towers (worked out here: their hub rides the tower's top)
   const faceYaw = rad(90 - T.face), turn = new THREE.Euler(0, 0, 0, 'YXZ');   // (the rotor turned about its own axis, then faced into the wind)
@@ -791,24 +828,33 @@ export function makeLandmarks(app) {
   }
 
   // ── each frame: growing, moving, and the barns thinned to the budget ──
-  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), seen = new THREE.Matrix4(), pt = new THREE.Vector3();
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), seen = new THREE.Matrix4();
   let keep = 0, want = 1, cutT = 0, dists = null;
   const share = (d, K) => Math.min(1, Math.pow(K / d, L.far.fall));
-  const total = (K) => { let s = 0; for (let n = 0; n < farms.length; n++) if (dists[n] && barnRanks[n] < share(dists[n], K)) s += perFarm[n]; return s; };
+  const upTo = (ranks, r) => { let a = 0, b = ranks.length; while (a < b) { const c = (a + b) >> 1; if (ranks[c] < r) a = c + 1; else b = c; } return a; };   // how many ranks are under r
+  const total = (K) => { let s = 0; for (const t of tiles) if (t.inSight) s += t.trisUpTo[upTo(t.ranks, share(t.dist, K))]; return s; };
   function thin(dt) {
-    if (!farms.length) return;
-    // (worked out again only when the camera has moved: the distance to every farm in sight, and the keep that fits)
+    // (worked out again only when the camera has moved: which tiles are in sight, how far, and the keep that fits)
     if (!dists || !seen.equals(camera.matrixWorld)) {
-      seen.copy(camera.matrixWorld); camera.updateMatrixWorld();
+      seen.copy(camera.matrixWorld); camera.updateMatrixWorld(); dists = true;
       frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      dists = farms.map((f) => (frustum.containsPoint(pt.set(f.x, f.y, f.z)) ? Math.max(0.5, camera.position.distanceTo(pt)) : 0));
+      for (const t of tiles) {
+        t.inSight = !(landmarks.cut && cutT >= 1 && t.beyond) && frustum.intersectsBox(t.box);
+        t.dist = t.inSight ? Math.max(0.5, t.box.distanceToPoint(camera.position)) : 0;
+      }
       let lo = 1, hi = 4000;
       if (total(hi) <= budget) lo = hi;
       else for (let it = 0; it < 20; it++) { const mid = Math.sqrt(lo * hi); if (total(mid) <= budget) lo = mid; else hi = mid; }
       want = lo;
     }
     keep = keep && dt ? keep + (want - keep) * Math.min(1, dt / L.far.ease) : want;
-    landmarks.tris = total(keep);
+    let tris = 0;
+    for (const t of tiles) {
+      const n = t.inSight ? upTo(t.ranks, share(t.dist, keep)) : 0;
+      t.barns.count = n; t.silos.count = t.silosUpTo[n]; t.barns.visible = n > 0; t.silos.visible = t.silosUpTo[n] > 0;
+      tris += t.trisUpTo[n];
+    }
+    landmarks.tris = tris;
     for (const u of kinds.farms.list) u.uLmFar.value.x = keep;
   }
   app.onFrame((dt) => {
@@ -824,13 +870,13 @@ export function makeLandmarks(app) {
     }
     // (the rotors grow on the CPU: their own shader is told they are shown)
     rotorMat.userData.u.uLmGrow.value.x = 1; rotorMat.userData.u.uLmGrow.value.y = 0;
-    for (const k of ['grand', 'main', 'arch', 'earth', 'lock', 'foam']) if (damMesh[k]) damMesh[k].visible = kinds.dams.shown > 0 && damMesh[k].count > 0;
+    for (const k of [...DAM_SHAPES, 'lock', 'foam']) if (damMesh[k]) damMesh[k].visible = kinds.dams.shown > 0 && damMesh[k].count > 0;
     orcaMesh.visible = kinds.orcas.shown > 0; ferryMesh.visible = kinds.ferries.shown > 0;
-    for (const k of ['barn', 'silo', 'tower', 'rotor']) if (barnMesh[k]) barnMesh[k].visible = kinds.farms.shown > 0 && barnMesh[k].count > 0;
+    for (const k of ['tower', 'rotor']) if (barnMesh[k]) barnMesh[k].visible = kinds.farms.shown > 0 && barnMesh[k].count > 0;
     if (kinds.orcas.shown > 0) moveOrcas(t, kinds.orcas.shown); else ringMesh.visible = false;
     if (kinds.ferries.shown > 0) moveFerries(t, kinds.ferries.shown); else wakeMesh.visible = false;
-    if (kinds.farms.shown > 0) { spinRotors(t, kinds.farms.shown, cutT); thin(dt); }
-    for (const m of landmarks.marks) m.on = m.what === 'dam' ? on.dams && !(landmarks.cut && m.out) : on.ferries;
+    if (kinds.farms.shown > 0) { spinRotors(t, kinds.farms.shown, cutT); thin(dt); } else for (const tl of tiles) tl.barns.visible = tl.silos.visible = false;
+    for (const m of landmarks.marks) m.on = m.what === 'ferry' ? on.ferries : on.dams && !(landmarks.cut && m.out);
   });
 
   function setOn(kind, v) {
@@ -838,6 +884,6 @@ export function makeLandmarks(app) {
     if (!(kind in on)) throw new Error(`The map has no landmarks called "${kind}".`);
     on[kind] = !!v;
   }
-  function setCut(v) { landmarks.cut = !!v; }
+  function setCut(v) { landmarks.cut = !!v; dists = null; }
   return landmarks;
 }
