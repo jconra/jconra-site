@@ -43,6 +43,9 @@
 //   towns.count, towns.tris: how many buildings, and triangles, the last frame drew;   towns.placed: how many there
 //     are of each shape ({ house, block, tower, spire, needle }), towns.people: how many people they stand for, and
 //     towns.lost: how many people had no lot to stand on (their cell all water, highway or cliff)
+//   towns.keepOut: null, or a function (x, z) -> true where no building may stand (works.js sets it: the airports'
+//     ground), read when the towns are placed;   towns.taken(I, J) -> whether a building stands on the lot of that
+//     number (counted, a third of a cell each, from the map's west and north edges: works.js fills the lots left)
 //   towns.places: every place in places.json ({ name, kind, pop, x, z, ... }; those beyond Washington with region),
 //     each with `core` (its downtown in TOWNS.cores) if it has one;   towns.at(x, z) -> the nearest place within
 //     TOWNS.near km, or null: for whatever names or tells of a town under the pointer
@@ -274,7 +277,8 @@ export function makeTowns(app) {
   material.customProgramCacheKey = () => 'wa-towns';
 
   const group = new THREE.Group(); group.name = 'towns'; scene.add(group);
-  const towns = { group, on: true, cut: false, count: 0, tris: 0, placed: {}, people: 0, lost: 0, ms: 0, places: [], note: '', setOn, setCut, at: placeAt };
+  const towns = { group, on: true, cut: false, count: 0, tris: 0, placed: {}, people: 0, lost: 0, ms: 0, places: [], note: '', setOn, setCut, at: placeAt, keepOut: null, taken: (I, J) => used.has(key(I, J)) };
+  const used = new Set(), key = (I, J) => J * 4096 + I;   // (the lots taken, by their numbers: I + J * a big number)
   const nx = Math.ceil((X1 - X0) / TILE), nz = Math.ceil((Z1 - Z0) / TILE);
   let tiles = [], placedFor = -1;
 
@@ -314,6 +318,7 @@ export function makeTowns(app) {
       const i = clamp(Math.round((x - X0) / G.cell - 0.5), 0, G.w - 1), j = clamp(Math.round((z - Z0) / G.cell - 0.5), 0, G.h - 1), k = j * G.w + i;
       if (at(land.shore.d, G, x, z) < T.keep.water || at(land.road.d, G, x, z) < T.keep.road) return false;
       if (1 - land.normal[3 * k + 1] > T.keep.cliff || cover.snow[k] > T.keep.snow) return false;
+      if (towns.keepOut && towns.keepOut(x, z)) return false;
       return far(x - nxN, z - nzN) > T.keep.needle;
     };
     // a building put down: on its lot, sunk to its lowest corner, coloured and shaded
@@ -328,8 +333,7 @@ export function makeTowns(app) {
       count[kind]++;
     };
     const nudge = (I, J, s) => [lotX(I) + T.lot.jitter * (2 * hash(I, J, s) - 1), lotZ(J) + T.lot.jitter * (2 * hash(I, J, s + 1) - 1), (T.lot.turn * (2 * hash(I, J, s + 2) - 1) * Math.PI) / 180];
-    const used = new Set();                            // the lots taken (by their numbers, I + J * a big number)
-    const key = (I, J) => J * 4096 + I;
+    used.clear();
     const R = T.far.rank;
     const house = (I, J) => {
       const [x, z, t] = nudge(I, J, 10), H = T.house;
@@ -422,9 +426,9 @@ export function makeTowns(app) {
       let m = 0;
       for (let b = 0; b < blocks && m < lots.length; b++, m++) {
         const [I, J] = lots[m], s = storeys * lerp(0.8, 1.2, hash(I, J, 72));
-        block(I, J, clamp(Math.round(s), F.storeys[0], F.storeys[2]));
+        block(I, J, clamp(Math.round(s), F.storeys[0], F.storeys[2])); used.add(key(I, J));
       }
-      for (let h = 0; h < houses && m < lots.length; h++, m++) house(lots[m][0], lots[m][1]);
+      for (let h = 0; h < houses && m < lots.length; h++, m++) { house(lots[m][0], lots[m][1]); used.add(key(lots[m][0], lots[m][1])); }
     }
 
     // each tile: its buildings of each kind by rank, its box (for what is in sight), whether it is wholly beyond Washington
