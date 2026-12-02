@@ -97,7 +97,7 @@ export const TOWNS = {
   needle: { at: [-122.3493, 47.6205], height: 2.3 },  // the Space Needle: where, and how tall (map units)
   colour: {
     walls: ['#ecdcb8', '#d9e4ec', '#f2e8d0', '#cfe0c0', '#efcfb5', '#e6e2d8', '#f3dc9a', '#c9d7e8'],   // house walls: painted clapboard
-    roofs: ['#b2463a', '#c4683f', '#3e5a85', '#555b66', '#6f4b37', '#4f7a4a', '#a8553f'],              // house roofs: red, terracotta, slate blue, grey, brown, green
+    roofs: ['#3b3634', '#47423e', '#2f3236', '#4a4f55', '#5a4636', '#4b3a2d', '#3d4148', '#5b5550', '#3a2f28', '#6a5644', '#8f4636', '#40546a'],   // house roofs, as American roofs mostly are (2026-12-02, to Jacob's eye: most dark grey or dark brown): charcoal, dark greys and browns, a weathered tan; and now and then (one in twelve each) a red one and a slate blue one
     flats: ['#e6d5b8', '#d9c0a0', '#ebe5d6', '#c9ad8c', '#b06a4e', '#9c5640', '#d7cfc2'],              // blocks: stucco, and brick
     flatRoof: ['#7c8088', '#8e8a82', '#6b7078'],
     shops: ['#b4583e', '#9b4836', '#d6a65a', '#6f9fb0', '#c98f6a', '#e0c49a'],                         // main streets' fronts
