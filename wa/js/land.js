@@ -29,6 +29,9 @@
 //     H: the FINISHED heights (the same array for good: setStyle writes into it; all 0 until the first setStyle)
 //     normal: three a cell (x, y, z; y up), unit length;   shade: 0 dark .. 1 lit
 //   land.setStyle(style) -> { ms: { shape, cut, slopes, light, total } }   (runs style.shape, then all of the above)
+//   land.relift(was): the heights that are in map units (base, cap, the roads', the shores' levels) carried over to the
+//     curve proj.js's lift now has (was: the old curve's unlift, from setTall; the water's own first: water.relift),
+//     ready for setStyle to make the land again
 //   land.bakeShade(sunDir): the light again for a sun that has moved (sunDir: the way TO the sun, a Vector3 or [x, y, z])
 //   land.heightAt(x, z): the finished height at a place (km), blended from the four cells round it
 //   land.version: a number that goes up whenever H changes
@@ -39,7 +42,8 @@
 //     xOf(i), zOf(j), iOf(x), jOf(z), noise: { value, fbm, ridged }, fields (all of fields.js), tier, road, shore }
 //     (road and shore: land.road and land.shore below, so a style can keep what it places clear of highways and water)
 //   land.roads: [{ ref, kind, rank, name, pts: [[x, z], ...] every quarter km, target: Float32Array, the road's height at
-//     each: its own grade, brought down to the water where it runs beside or over it, as the ground under it is }]
+//     each: its own grade, brought down to the water where it runs beside or over it, as the ground under it is;
+//     metres: that grade in true metres, before it was lifted }]
 //     (one for each unbroken line of a highway, inside Washington or beyond)
 //   land.road: { d (km to the nearest highway), h (its height there), pull (0..1 how far the ground is pulled to it),
 //     bed (0..1 the same for the road's narrow bed alone: used when LAND.road.spare is up) }
@@ -47,7 +51,7 @@
 //   land.cap: the canyons: the height no style's ground may pass
 //   land.ms: how long buildLand's parts took (ms), and under `style` the last setStyle's
 import * as THREE from 'three';
-import { G, X0, X1, Z0, Z1, lift, unlift, xOf, zOf, iOf, jOf } from './proj.js';
+import { G, X0, X1, Z0, Z1, lift, unlift, tallness, xOf, zOf, iOf, jOf } from './proj.js';
 import * as fields from './fields.js';
 import { KIND } from './water.js';
 
@@ -119,10 +123,9 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
   const dry = new Float32Array(n), flat = new Float32Array(n);
   for (let k = 0; k < n; k++) { dry[k] = Math.max(0, guide[k]) * landMask[k]; flat[k] = landMask[k] > 0.5 ? Math.max(0, guide[k]) : 0; }
   const even = blur(dry, w, h, LAND.smooth), share = blur(landMask, w, h, LAND.smooth), base = new Float32Array(n);
-  for (let k = 0; k < n; k++) {
-    even[k] = share[k] > 1e-3 ? even[k] / share[k] : 0;                 // (metres: the land's own smoothed height, carried a cell or two out over the sea)
-    base[k] = landMask[k] * lift(even[k]) + (1 - landMask[k]) * LAND.seaBed;
-  }
+  for (let k = 0; k < n; k++) even[k] = share[k] > 1e-3 ? even[k] / share[k] : 0;   // (metres: the land's own smoothed height, carried a cell or two out over the sea)
+  const liftBase = () => { for (let k = 0; k < n; k++) base[k] = landMask[k] * lift(even[k]) + (1 - landMask[k]) * LAND.seaBed; };
+  liftBase();
   // relief, with the sea counted as ground at 0 (a mountain is measured from the shore it stands on, not from the sea
   // floor). It is worked out on a grid half as fine, a km a cell (it is a slow-changing thing, and that is four times
   // quicker), within a round window, and read back between those cells
@@ -174,7 +177,9 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
     }
   }
   cones(fresh, w, h, cell);
-  for (let k = 0; k < n; k++) { const past = Math.max(0, fresh[k] - LAND.wall.free); cap[k] = base[k] + LAND.wall.foot + LAND.wall.slope * fresh[k] + LAND.wall.open * past * past; }
+  // (the walls' heights are in map units, set on the first curve: they follow the relief, so a canyon stays as wide as the ridge it cuts is high)
+  const liftCap = () => { const t = tallness(); for (let k = 0; k < n; k++) { const past = Math.max(0, fresh[k] - LAND.wall.free); cap[k] = base[k] + t * (LAND.wall.foot + LAND.wall.slope * fresh[k] + LAND.wall.open * past * past); } };
+  liftCap();
   lap('water');
 
   // ── the highways ──
@@ -187,27 +192,27 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
       for (let p = 0; p < m; p++) { let s = 0; for (let q = p - reach; q <= p + reach; q++) s += target[clamp(q, 0, m - 1)]; tmp[p] = s / (2 * reach + 1); }
       target.set(tmp);
     }
-    for (let p = 0; p < m; p++) target[p] = lift(target[p]);
-    roads.push({ ref: r.ref, kind: r.kind, rank: r.rank, name: r.name, pts, target, grade: target.slice() });
+    roads.push({ ref: r.ref, kind: r.kind, rank: r.rank, name: r.name, pts, target, metres: target.slice() });
   }
   const order = roads.map((r, i) => i).sort((a, b) => roads[b].rank - roads[a].rank || a - b), N = roads.reduce((sum, r) => sum + r.pts.length, 0);   // (the lesser roads first: where two share a cell the greater has it)
   const px = new Float32Array(N), pz = new Float32Array(N), pRoad = new Int32Array(N), pTarget = new Float32Array(N), pBlend = new Float32Array(N);
-  { let p = 0; for (const i of order) for (let m = 0; m < roads[i].pts.length; m++, p++) { px[p] = roads[i].pts[m][0]; pz[p] = roads[i].pts[m][1]; pTarget[p] = roads[i].grade[m]; pBlend[p] = R.blend[roads[i].rank]; pRoad[p] = i; } }
-  // a road's height as the ground under it will have it: its grade, kept under the canyons' cap and given the water's
-  // say where it runs beside or over water (the ground is pulled to the grade, then each cell is capped and meets its
-  // water: this is the same done at the road's own points)
-  for (const r of roads) {
-    for (let p = 0; p < r.pts.length; p++) { const [x, z] = r.pts[p]; r.target[p] = meetWater(Math.min(r.grade[p], at(cap, G, x, z)), water.sdfAt(x, z), water.levelAt(x, z)); }
-    delete r.grade;
-  }
+  { let p = 0; for (const i of order) for (let m = 0; m < roads[i].pts.length; m++, p++) { px[p] = roads[i].pts[m][0]; pz[p] = roads[i].pts[m][1]; pBlend[p] = R.blend[roads[i].rank]; pRoad[p] = i; } }
   const line = nearLines(G, px, pz, pRoad, R.half + cell), road = { d: line.d, h: new Float32Array(n), pull: new Float32Array(n), bed: new Float32Array(n) };
   for (let k = 0; k < n; k++) {
     const a = line.at[k]; if (a < 0) continue;
-    const p = Math.floor(a), f = a - p, d = road.d[k];
-    road.h[k] = f > 0 ? lerp(pTarget[p], pTarget[p + 1], f) : pTarget[p];
+    const p = Math.floor(a), d = road.d[k];
     road.pull[k] = d <= R.half ? 1 : d >= R.half + pBlend[p] ? 0 : 1 - smooth(R.half, R.half + pBlend[p], d);
     road.bed[k] = d <= R.half ? 1 : d >= R.half + R.ease ? 0 : 1 - smooth(R.half, R.half + R.ease, d);
   }
+  // a road's height as the ground under it will have it: its grade lifted, kept under the canyons' cap and given the
+  // water's say where it runs beside or over water (the ground is pulled to the grade, then each cell is capped and
+  // meets its water: this is the same done at the road's own points)
+  const liftRoads = () => {
+    for (const r of roads) for (let p = 0; p < r.pts.length; p++) { const [x, z] = r.pts[p]; r.target[p] = meetWater(Math.min(lift(r.metres[p]), at(cap, G, x, z)), water.sdfAt(x, z), water.levelAt(x, z)); }
+    { let p = 0; for (const i of order) for (let m = 0; m < roads[i].pts.length; m++, p++) pTarget[p] = lift(roads[i].metres[m]); }   // (the ground is pulled to the grade itself: each cell is capped and meets its water after)
+    for (let k = 0; k < n; k++) { const a = line.at[k]; if (a < 0) continue; const p = Math.floor(a), f = a - p; road.h[k] = f > 0 ? lerp(pTarget[p], pTarget[p + 1], f) : pTarget[p]; }
+  };
+  liftRoads();
   lap('roads');
 
   // ── what a style is handed, and what it hands back made into the land ──
@@ -255,7 +260,7 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
     }
     mark('slopes');
     const round = blur(H, w, h, LAND.hollow.reach);
-    for (let k = 0; k < n; k++) open[k] = 1 - LAND.hollow.most * smooth(0, LAND.hollow.depth, round[k] - H[k]);
+    for (let k = 0; k < n; k++) open[k] = 1 - LAND.hollow.most * smooth(0, LAND.hollow.depth * tallness(), round[k] - H[k]);
     bakeShade();                                                       // (which also sends the picture again)
     mark('light');
     land.version++;
@@ -263,8 +268,18 @@ export function buildLand(data, water, { tier = 'normal' } = {}) {
     return { ms: took };
   }
 
+  // the heights in map units carried over to the curve proj.js's lift now has (the water's first: water.relift): the
+  // shores' levels as the water's were, and the rest worked out again from the metres they came from. setStyle then
+  // makes the land on them
+  function relift(was) {
+    const t1 = performance.now();
+    for (let k = 0; k < n; k++) shore.level[k] = Math.fround(lift(was(shore.level[k])));
+    liftBase(); liftCap(); liftRoads();
+    ms.relift = Math.round(performance.now() - t1);
+  }
+
   ms.total = Math.round(performance.now() - t0);
-  const land = { G, guide, base, mtn, relief, landMask, inWA, cover, H, normal, shade, setStyle, bakeShade, heightAt: (x, z) => at(H, G, x, z), version: 0,
+  const land = { G, guide, base, mtn, relief, landMask, inWA, cover, H, normal, shade, setStyle, bakeShade, relift, heightAt: (x, z) => at(H, G, x, z), version: 0,
     texA, texB, ctx, roads, road, shore, cap, ms };
   return land;
 }

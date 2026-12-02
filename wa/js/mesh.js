@@ -125,9 +125,10 @@ export function makeGroundMesh(G, { stride = 1, shore = null } = {}) {
   const setField = (name, ...fields) => {
     const size = fields.length;
     for (const { mesh, cells } of chunks) {
-      const a = new Float32Array(cells.length * size);
+      const had = mesh.geometry.getAttribute(name), same = had && had.itemSize === size;   // (set again: the same buffer filled anew, so none is left behind on the graphics card)
+      const a = same ? had.array : new Float32Array(cells.length * size);
       for (let v = 0; v < cells.length; v++) for (let f = 0; f < size; f++) a[v * size + f] = fields[f][cells[v]];
-      mesh.geometry.setAttribute(name, new THREE.BufferAttribute(a, size));
+      if (same) had.needsUpdate = true; else mesh.geometry.setAttribute(name, new THREE.BufferAttribute(a, size));
     }
   };
 

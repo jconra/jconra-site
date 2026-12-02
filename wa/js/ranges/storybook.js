@@ -36,11 +36,13 @@
 //   paint: { glsl, uniforms, map }: the colouring of mountain country (ground.js's range paint hook); map is filled
 //     by shape(ctx): R the snow line (m / 4800), G how far on a buttress (0..1), B the peak's height over its foot
 //     (m / 4000), A unused
-//   STORY: every number of the look
+//   STORY: every number of the look. Its heights in map units were set on the map's first curve: they follow the
+//     panel's Relief (proj.js's tallness), as the volcanoes and the peaks drawn from true heights do (ctx.lift)
 import * as THREE from 'three';
 import { ink } from '../sky.js';
 import { KIND } from '../water.js';
 import { LAND } from '../land.js';
+import { tallness } from '../proj.js';
 
 export const info = { id: 'storybook', name: 'Storybook peaks', blurb: 'A chain of chunky snow-capped peaks, like a children\'s atlas' };
 
@@ -210,6 +212,7 @@ let keep = null;
 export function shape(ctx) {
   const { G: { w, h, cell }, base, mtn, relief, road, shore, lift, unlift } = ctx, { blur, smooth, lerp } = ctx.fields;
   const n = w * h, S = STORY, P = S.peaks, big = ctx.tier === 'potato' ? S.potato : 1, marks = ctx.landmarks || { peaks: [], ranges: [] };
+  const up = tallness();                               // (what STORY's heights in map units are multiplied by at this relief)
   if (!keep) keep = { out: new Float32Array(n), add: new Float32Array(n), reach: new Float32Array(n), owner: new Int32Array(n), lobe: new Float32Array(n), fold: new Float32Array(n), px: new Uint8Array(4 * n) };
   const { out, add, reach, owner, lobe, fold, px } = keep;
   add.fill(0); owner.fill(-1); lobe.fill(0); fold.fill(0);
@@ -257,7 +260,7 @@ export function shape(ctx) {
         if (d < near[k]) near[k] = d;
       });
     }
-    for (let k = 0; k < n; k++) if (near[k] < S.gorge.reach) swell[k] += S.gorge.rise * reach[k] * (1 - smooth(0.4 * S.gorge.reach, S.gorge.reach, near[k]));
+    for (let k = 0; k < n; k++) if (near[k] < S.gorge.reach) swell[k] += up * S.gorge.rise * reach[k] * (1 - smooth(0.4 * S.gorge.reach, S.gorge.reach, near[k]));
   }
 
   // a height laid over what is there: the smooth higher of the two; the cell is this one's if it is the higher
@@ -284,13 +287,13 @@ export function shape(ctx) {
       for (let s = a ? 1 : 0; s <= steps; s++) {
         const x = ax + (bx - ax) * s / steps, z = az + (bz - az) * s / steps, c = cellAt(x, z);
         if (c < 0) continue;
-        const top = swell[c] + (Math.max(0, highest(x, z, 1.5) - swell[c]) * R.lift + R.more) * (1 + S.peaks.vary * 0.5 * (hash(a, s, 3) - 0.5)), rise = top - swell[c], id = made.length;
+        const top = swell[c] + (Math.max(0, highest(x, z, 1.5) - swell[c]) * R.lift + up * R.more) * (1 + S.peaks.vary * 0.5 * (hash(a, s, 3) - 0.5)), rise = top - swell[c], id = made.length;
         made.push(paintOf(top, swell[c]));
         // (in the loaf's own frame: `along` the crest, and across it to the north or the south of it)
         forCells(x, z, Math.max(R.along, south) * 1.6 + R.zone, (k, dx, dz) => {
           const al = (dx * ux + dz * uz) / R.along, cr = dz * ux - dx * uz, ac = ux >= 0 ? cr : -cr;   // ac: + to the south of the crest
           const t = Math.sqrt(al * al + (ac > 0 ? ac / south : ac / north) ** 2);
-          if (t < 1) lay(k, rise * profile(t, 0.3, 1.1), id, 0, P.blend);
+          if (t < 1) lay(k, rise * profile(t, 0.3, 1.1), id, 0, up * P.blend);
           const zone = 1 - smooth(1, 1 + R.zone / Math.min(north, south), t);
           if (zone > fold[k]) fold[k] = zone;
         });
@@ -311,10 +314,10 @@ export function shape(ctx) {
       if (cut < 1) y = smin(y, top - v.level, 0.04 * rise);                  // (the cone cut off at its rim)
       if (crater) {                                                          // a bowl at the top, run on out to the north
         const run = Math.min(1, Math.max(0, -dz / crater.open)), sx = dx, sz = dz + run * crater.open, s = Math.sqrt(sx * sx + sz * sz) / crater.r;
-        const bottom = (top - v.level) * (1 - crater.depth) - crater.drop * run;
-        y = smin(y, bottom + (top - v.level) * crater.depth * 1.3 * s * s, 0.3);
+        const bottom = (top - v.level) * (1 - crater.depth) - up * crater.drop * run;
+        y = smin(y, bottom + (top - v.level) * crater.depth * 1.3 * s * s, 0.3 * up);
       }
-      for (const [bx, bz, bh, br] of v.bumps || []) { const e = Math.hypot(dx - bx, dz - bz) / br; if (e < 1) y += bh * profile(e, 0.3, 1.2); }
+      for (const [bx, bz, bh, br] of v.bumps || []) { const e = Math.hypot(dx - bx, dz - bz) / br; if (e < 1) y += up * bh * profile(e, 0.3, 1.2); }
       if (t < 1 || y > 0) lay(k, Math.max(0, y), id, rib, 0);
     });
     peakAt.push([v.x, v.z, v.foot * v.clear]);
@@ -322,7 +325,7 @@ export function shape(ctx) {
 
   // 5. THE PEAKS: the named ones first, then the spots on the grid, highest first
   // (the height the page's canyons let the ground stand at, by the nearest river or lake: LAND.wall, as land.js has it)
-  const canyon = (c) => { const W = LAND.wall, d = Math.max(0, shore.d[c]), past = Math.max(0, d - W.free); return base[c] + W.foot + W.slope * d + W.open * past * past; };
+  const canyon = (c) => { const W = LAND.wall, d = Math.max(0, shore.d[c]), past = Math.max(0, d - W.free); return base[c] + up * (W.foot + W.slope * d + W.open * past * past); };   // (land.js's cap, at this relief)
   // (the tops made, in squares of BUCKET km, so a spot asks only the squares round it whether it has room)
   const across = Math.ceil(w * cell / BUCKET) + 1, buckets = Array.from({ length: across * (Math.ceil(h * cell / BUCKET) + 1) }, () => []);
   const bucketOf = (x, z) => Math.floor(Math.max(0, z - Z + cell) / BUCKET) * across + Math.floor(Math.max(0, x - X + cell) / BUCKET);
@@ -339,14 +342,14 @@ export function shape(ctx) {
   const spots = [];
   const tryAt = (x, z, named, top) => {
     const c = cellAt(x, z);
-    if (c < 0 || mtn[c] < P.mtn * (named ? 0.6 : 1) || fold[c] > 0.05 || road.pull[c] >= P.road || shore.d[c] < P.water || (!named && base[c] - soft[c] < P.valley)) return;
+    if (c < 0 || mtn[c] < P.mtn * (named ? 0.6 : 1) || fold[c] > 0.05 || road.pull[c] >= P.road || shore.d[c] < P.water || (!named && base[c] - soft[c] < up * P.valley)) return;
     const jag = smooth(P.jag[0], P.jag[1], relief[c]), near = crests.length ? Math.min(...crests.map((l) => fromLine(l, x, z))) : Infinity;
     const ix = Math.round(x * 8), iz = Math.round(z * 8), vary = (s) => 1 + P.vary * (hash(ix, iz, s) - 0.5);
-    if (top == null) top = swell[c] + ((highest(x, z, P.look) - swell[c]) * (1 + S.crest.boost * (1 - smooth(0, S.crest.reach, near))) + P.more * mtn[c]) * vary(1);
-    if (named) top = swell[c] + (top + P.more * mtn[c] - swell[c]) * named;
+    if (top == null) top = swell[c] + ((highest(x, z, P.look) - swell[c]) * (1 + S.crest.boost * (1 - smooth(0, S.crest.reach, near))) + up * P.more * mtn[c]) * vary(1);
+    if (named) top = swell[c] + (top + up * P.more * mtn[c] - swell[c]) * named;
     const major = named || hash(ix, iz, 12) < P.major[0], [, , tall, apart] = P.major;
     if (!named) top = swell[c] + (top - swell[c]) * (major ? tall : 1.05 / tall);
-    if (shore.kind[c] === KIND.river || shore.kind[c] === KIND.lake) top = Math.min(top, canyon(c) - P.under);   // (under the river's canyon: a top the page cut off would be a flat white table)
+    if (shore.kind[c] === KIND.river || shore.kind[c] === KIND.lake) top = Math.min(top, canyon(c) - up * P.under);   // (under the river's canyon: a top the page cut off would be a flat white table)
     spots.push({ x, z, c, jag, named, major, top, rank: named ? Infinity : ctx.at(base, x, z) + 0.3 * hash(ix, iz, 2), gap: lerp(P.gap[0], P.gap[1], jag) * big * vary(4) * (major ? apart : 1) });
   };
   for (const p of marks.peaks) if (!S.volcanoes[p.name] && p.kind === 'peak') tryAt(p.x, p.z, P.heroes[p.name] || 1, lift(p.elev) * P.named);
@@ -357,19 +360,19 @@ export function shape(ctx) {
   spots.sort((a, b) => b.rank - a.rank);
   const kept = [];
   for (const s of spots) {
-    if (s.top - swell[s.c] < P.least || !room(s.x, s.z, s.named ? s.gap * 0.6 : s.gap)) continue;   // (named summits keep a little room from each other too, or the North Cascades' many names crowd)
+    if (s.top - swell[s.c] < up * P.least || !room(s.x, s.z, s.named ? s.gap * 0.6 : s.gap)) continue;   // (named summits keep a little room from each other too, or the North Cascades' many names crowd)
     kept.push(s); buckets[bucketOf(s.x, s.z)].push(s.x, s.z, s.named ? s.gap * 0.8 : s.gap);
   }
   for (const s of kept) {
     const rise = s.top - swell[s.c], ix = Math.round(s.x * 8), iz = Math.round(s.z * 8), id = made.length;
     made.push(paintOf(s.top, swell[s.c]));
-    const r = lerp(P.size[0], P.size[1], smooth(1, 7, rise)) * big * (1 + P.vary * (hash(ix, iz, 7) - 0.5)) * (s.named ? P.major[1] * s.named : s.major ? P.major[1] : 1.05 / P.major[1]);
+    const r = lerp(P.size[0], P.size[1], smooth(up, 7 * up, rise)) * big * (1 + P.vary * (hash(ix, iz, 7) - 0.5)) * (s.named ? P.major[1] * s.named : s.major ? P.major[1] : 1.05 / P.major[1]);
     const on = buttresses(P.buttresses[0] + Math.floor(hash(ix, iz, 8) * (P.buttresses[1] - P.buttresses[0] + 1)), ix, iz, 0.42);
     const leanAt = hash(ix, iz, 10) * TAU, lean = P.lean * hash(ix, iz, 11), lx = Math.cos(leanAt), lz = Math.sin(leanAt);
     const tip = lerp(P.tip[0], P.tip[1], s.jag), flare = lerp(P.flare[0], P.flare[1], s.jag), [lo, more] = P.spread;
     forCells(s.x, s.z, r * (lo + more) * (1 + lean), (k, dx, dz, d) => {
       const b = on(Math.atan2(dz, dx)), toward = d > 0 ? (dx * lx + dz * lz) / d : 0, t = d / (r * (lo + more * b) * (1 - lean * toward));
-      if (t < 1) lay(k, rise * profile(t, tip, flare), id, b, P.blend);
+      if (t < 1) lay(k, rise * profile(t, tip, flare), id, b, up * P.blend);
     });
   }
 
@@ -378,8 +381,8 @@ export function shape(ctx) {
     const r = Math.max(reach[k], fold[k]);
     let y = base[k] + (swell[k] + add[k] - base[k]) * r;
     const d = shore.d[k];
-    if (d < S.bank.reach) { const least = Math.min(base[k], shore.level[k] + S.bank.slope * Math.max(0, d)); if (y < least) y += (least - y) * (1 - smooth(0.5 * S.bank.reach, S.bank.reach, d)); }
-    if (d < S.carve.reach && shore.kind[k] !== KIND.sea) { const most = Math.max(base[k], shore.level[k] + S.carve.depth + S.carve.slope * Math.max(0, d)); if (y > most) y = most; }
+    if (d < S.bank.reach) { const least = Math.min(base[k], shore.level[k] + up * S.bank.slope * Math.max(0, d)); if (y < least) y += (least - y) * (1 - smooth(0.5 * S.bank.reach, S.bank.reach, d)); }
+    if (d < S.carve.reach && shore.kind[k] !== KIND.sea) { const most = Math.max(base[k], shore.level[k] + up * (S.carve.depth + S.carve.slope * Math.max(0, d))); if (y > most) y = most; }
     out[k] = y;
   }
   // the paint's picture: each cell's peak, if it is on one

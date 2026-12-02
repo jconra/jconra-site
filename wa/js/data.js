@@ -3,18 +3,20 @@
 // fields on G, the map's half-km grid (proj.js). A picture is always asked for by the name its .json gives it:
 // the names carry a mark of their contents, so a new bake is a new name and nothing old is shown from a cache.
 //
-//   loadData(base = './data/') -> { land, districts, counties, water, places, roads, landmarks, stories, rasters }
+//   loadData(base = './data/') -> { land, districts, counties, water, places, roads, landmarks, stories, legislative,
+//     legislators, rasters }   (legislative: the 49 legislative districts, legislative.py; legislators: their members, legislators.py)
 //     rasters: { guide: Float32Array on G: the cell's mean true height (metres above sea level; the sea floor below 0),
 //                cover: { tree, crop, built, shrub, grass, bare, snow, water, wetland }: Float32Array on G each,
 //                  the share of the cell under that kind of ground (0..1),
 //                pop: Uint16Array on G, the people living in the cell, or null without places.json,
 //                info: rasters.json itself (its source and date, for the credits) }
 //     land, water, roads and rasters are needed: if one cannot be read loadData throws, naming the file.
-//     districts, counties, places, landmarks and stories (the story pins', stories.js) may be missing: each is then null, with one warning.
+//     districts, counties, places, landmarks, stories (the story pins', stories.js), legislative and legislators may be
+//     missing: each is then null, with one warning.
 //   pngData(url) -> { w, h, data }: a picture's pixels (four bytes each: red, green, blue, alpha), byte for byte
 import { G } from './proj.js';
 
-const NEEDED = ['land', 'water', 'roads', 'rasters'], EXTRA = ['districts', 'counties', 'places', 'landmarks', 'stories'];
+const NEEDED = ['land', 'water', 'roads', 'rasters'], EXTRA = ['districts', 'counties', 'places', 'landmarks', 'stories', 'legislative', 'legislators'];
 
 // (the browser is told to change nothing on the way: no colour profile applied, no alpha multiplied in. The second
 // way in is for a browser without createImageBitmap's options; a picture with no profile and no alpha comes through it the same)
@@ -39,7 +41,7 @@ export async function loadData(base = './data/') {
     console.warn(`The map's data: ${base}${name}.json ${why}; going on without it.`);
     return null;
   };
-  const [land, water, roads, info, districts, counties, places, landmarks, stories] = await Promise.all([...NEEDED.map((n) => json(n, true)), ...EXTRA.map((n) => json(n, false))]);
+  const [land, water, roads, info, districts, counties, places, landmarks, stories, legislative, legislators] = await Promise.all([...NEEDED.map((n) => json(n, true)), ...EXTRA.map((n) => json(n, false))]);
   if (info.grid.w !== G.w || info.grid.h !== G.h || info.grid.cell !== G.cell) throw new Error(`The map's data: rasters.json is on a ${info.grid.w} x ${info.grid.h} grid, not the map's ${G.w} x ${G.h}.`);
   const onG = async (file) => {
     const p = await pngData(base + file);
@@ -58,5 +60,5 @@ export async function loadData(base = './data/') {
     const f = cover[name] = new Float32Array(n), d = shares[m];
     for (let k = 0; k < n; k++) f[k] = d[4 * k + c] / 255;
   }));
-  return { land, districts, counties, water, places, roads, landmarks, stories, rasters: { guide, cover, pop, info } };
+  return { land, districts, counties, water, places, roads, landmarks, stories, legislative, legislators, rasters: { guide, cover, pop, info } };
 }

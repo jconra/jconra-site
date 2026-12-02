@@ -15,6 +15,9 @@
 //       coarse mesh is not quite land.heightAt(x, z): whatever must sit exactly on the ground sits on the mesh's
 //     setStyle(id) -> a promise of the style: its shape made into the land, the mesh lifted to it, its paint
 //       handed to the ground, its dress() swapped in and the last style's let go
+//     setRelief(tall) -> a promise: the land drawn this tall (1 is 100%: proj.js's RELIEF; the panel's Relief slider).
+//       The water's levels and the land's heights are carried over to the new curve, then the style made again on
+//       them, so everything that stands on the land stands again (they watch land.version)
 //     view(specOrName): the camera put somewhere. A spec is { at: [x, z] (km), dist (km from the spot looked at),
 //       pitch (degrees down from level: 90 is straight down), turn (degrees clockwise from north that the camera
 //       faces: 0 north, 90 east) }, and may say wide (km that must fit across the part of the window the panel
@@ -36,7 +39,7 @@
 //
 // In the address: ?q=potato|normal|gaming forces a tier (/src/quality.js), ?gl1 a WebGL1 context, ?style=<id> opens
 // on that range style (ranges/index.js: storybook or plain; otherwise the Filters' Storybook peaks switch decides), ?cut opens the map cut at the state's
-// line (filters.js keeps it there), ?story=<id> opens on that story (stories.js), and ?probe hands the page to a test rig as window.__wa (THE PROBE, below).
+// line (filters.js keeps it there), ?story=<id> opens on that story (stories.js), ?relief=<per cent> opens that tall (ui.js), and ?probe hands the page to a test rig as window.__wa (THE PROBE, below).
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { twoFingers } from './touch.js';
@@ -44,7 +47,7 @@ import { makeCut } from './cut.js';
 import { makeGlide } from './glide.js';
 import { makeStadiums } from './stadiums.js';
 import { chooseTier } from '../../src/quality.js';
-import { G, X0, X1, Z0, Z1 } from './proj.js';
+import { G, X0, X1, Z0, Z1, setTall, liftParts } from './proj.js';
 import { clamp } from './fields.js';
 import { loadData } from './data.js';
 import { buildWater } from './water.js';
@@ -52,7 +55,7 @@ import { buildLand } from './land.js';
 import { makeGroundMesh } from './mesh.js';
 import { makeGround } from './ground.js';
 import { makeSky } from './sky.js';
-import { makeUI } from './ui.js';
+import { makeUI, firstRelief } from './ui.js';
 import { makeOverlay } from './overlay.js';
 import { makeLines } from './lines.js';
 import { makeLabels } from './labels.js';
@@ -137,7 +140,7 @@ Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, zoomToCursor
 twoFingers({ camera, controls, minDistance: CAMERA.dist[0], maxDistance: CAMERA.dist[1], maxPolar: rad(CAMERA.tilt) });   // (on a touch screen, two fingers pinch, twist and tilt as on a phone's own maps: touch.js)
 
 const app = { renderer, scene, camera, controls, tier: QUAL.tier, quality: QUAL, data: null, water: null, land: null, mesh: null, ground: null, sky: null, ui: null,
-  bar: null, maps: null, overlay: null, lines: null, labels: null, styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, view, fly, fit, debug, onFrame, render };
+  bar: null, maps: null, overlay: null, lines: null, labels: null, styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, setRelief, view, fly, fit, debug, onFrame, render };
 
 // ── styles, views, fields ─────────────────────────────────────────────────────
 const ms = {};                                                         // how long each part of the making took, and the last change of style (ms)
@@ -163,6 +166,15 @@ async function setStyle(id) {
   if (app.dressed) scene.add(app.dressed);
   ms.style = Math.round(performance.now() - t);
   return style;
+}
+
+async function setRelief(tall) {
+  const t = performance.now(), was = setTall(tall);
+  app.water.relift(was); app.land.relift(was);
+  app.mesh.setField('aWater', app.land.shore.level, app.land.shore.kind);
+  app.ground.uniforms.uLift.value.set(...liftParts());                 // (the ground's shader's own way back to metres)
+  await setStyle(app.style.info.id);
+  ms.relief = Math.round(performance.now() - t);
 }
 
 // where a view puts the spot looked at and the camera
@@ -266,7 +278,7 @@ addEventListener('resize', fit);
 //   __wa.ready: true once the first whole frame is drawn;   __wa.app, __wa.THREE
 //   __wa.loop(on): stops or starts the drawing;   __wa.snap(): draws ONE frame now and hands back the picture as a PNG
 //     data URL (drawn and read in the same task: the drawing buffer is not kept from one task to the next)
-//   __wa.view(specOrName), __wa.setStyle(id) (a promise), __wa.debug(name): the app's own
+//   __wa.view(specOrName), __wa.setStyle(id) and __wa.setRelief(tall) (promises), __wa.debug(name): the app's own
 //   __wa.check(): the page's own checks (check.js, fetched only for the probe): [{ name, ok, got, want }], run again
 //     whenever the land has changed
 //   __wa.report(): { gl: 1 | 2, tier, style, tris (in the ground's mesh), calls, textures, geometries (as the last frame
@@ -278,7 +290,7 @@ let checks = null;
 const check = () => { if (!checks || checks.version !== app.land.version) checks = { version: app.land.version, list: runChecks(app) }; return checks.list; };
 const report = () => ({ gl: renderer.capabilities.isWebGL2 ? 2 : 1, tier: app.tier, style: app.style.info.id, tris: app.mesh.tris, calls: renderer.info.render.calls,
   textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, ms: { ...ms }, failed: check().filter((c) => !c.ok).map((c) => c.name) });
-const probe = Q.has('probe') ? (window.__wa = { ready: false, app, THREE, loop: (on) => { looping = !!on; run(); }, snap: () => { render(); return renderer.domElement.toDataURL('image/png'); }, view, setStyle, debug, check, report }) : null;
+const probe = Q.has('probe') ? (window.__wa = { ready: false, app, THREE, loop: (on) => { looping = !!on; run(); }, snap: () => { render(); return renderer.domElement.toDataURL('image/png'); }, view, setStyle, setRelief, debug, check, report }) : null;
 
 // ── the map made ──────────────────────────────────────────────────────────────
 // (each step named on the page, with a breath after it so the words are on screen before the work starts; the page
@@ -287,6 +299,7 @@ const say = (text) => { note.textContent = text; return new Promise((ok) => (doc
 const timed = async (name, work) => { const t = performance.now(), made = await work(); ms[name] = Math.round(performance.now() - t); return made; };
 try {
   const t0 = performance.now();
+  setTall(firstRelief());                                              // (how tall the land is drawn: the address's, else the visitor's last)
   app.data = await timed('data', () => loadData());
   await say('Working out the water');
   app.water = await timed('water', () => buildWater(app.data, { factor: TS.fine }));

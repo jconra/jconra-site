@@ -6,8 +6,11 @@
 //
 // The checks of the land's heights against real places (Rainier, the passes, the Gorge) are made for the plain style,
 // which leaves the land as the guide has it; under any other style they are left out, and the answer says so.
+// Heights are asked for in true metres and lifted as the map now lifts them, and the leeway in map units is set on the
+// curve the map was first drawn with and follows the relief (proj.js's tallness), so each check means the same at any
+// relief the panel offers.
 import { RGBAFormat, UnsignedByteType, LinearFilter, ClampToEdgeWrapping } from 'three';
-import { G, toMap, lift, unlift, xOf, zOf } from './proj.js';
+import { G, toMap, lift, unlift, tallness, xOf, zOf } from './proj.js';
 import { at } from './fields.js';
 import { KIND } from './water.js';
 
@@ -30,19 +33,21 @@ const KINDS = [
 const RAINIER = [46.8523, -121.7603];
 const PEAKS = [['Rainier', 46.8523, -121.7603], ['Glacier Peak', 48.1125, -121.1139], ['Mount Olympus', 47.8013, -123.7108], ['Mount Stuart', 47.4751, -120.9024]];
 const PLAINS = [['Seattle', 47.61, -122.33], ['Olympia', 47.04, -122.90], ['Moses Lake', 47.13, -119.28], ['the Tri-Cities', 46.23, -119.15]];
-// each pass: the road, the pass, the height its top must lie between (map units), and the stretch looked at: between
-// two towns, or (a number) within that many km of the pass
+// each pass: the road, the pass, the true height its top must lie between (m: on the first curve, 2.3 to 3.6, 3.3 to
+// 4.8, 3.7 to 5.4 and 4.8 to 6.9 map units), and the stretch looked at: between two towns, or (a number) within that many km of the pass
 const PASSES = [
-  ['I-90', 'Snoqualmie Pass', 47.4245, -121.4138, 2.3, 3.6, [[47.495, -121.787], [47.195, -120.94]]],
-  ['US-2', 'Stevens Pass', 47.7448, -121.0890, 3.3, 4.8, 25],
-  ['US-12', 'White Pass', 46.6387, -121.3915, 3.7, 5.4, 25],
-  ['SR-20', 'Washington Pass', 48.5246, -120.6494, 4.8, 6.9, 25],
+  ['I-90', 'Snoqualmie Pass', 47.4245, -121.4138, 760, 1120, [[47.495, -121.787], [47.195, -120.94]]],
+  ['US-2', 'Stevens Pass', 47.7448, -121.0890, 1040, 1420, 25],
+  ['US-12', 'White Pass', 46.6387, -121.3915, 1150, 1560, 25],
+  ['SR-20', 'Washington Pass', 48.5246, -120.6494, 1420, 1900, 25],
 ];
+const RAINIER_LEAST = 3800;                            // (m) Rainier's top cell, smoothed, stands at least this high (18 map units on the first curve)
+const ROAD_OFF = 0.15, RIVER_OVER = 0.5;               // (map units on the first curve) how far the ground may leave a highway's height, and stand over a river's line
 // THE GORGE, Bonneville to The Dalles: the river must stay under lift(`low` m) all the way while the ground `aside` km
-// north and south of it stands over `high` at more than half the points. (`high` was first 2, which is 675 m: but
-// the true ground 6 km from the river is that high at only 3 points in 73 on the north side and 15 on the south, in
-// the guide itself. 0.6, some 220 m, is what the real walls clear; the count over 2 is still reported)
-const GORGE = { from: [45.6443, -121.9406], to: [45.614, -121.134], aside: 6, high: 0.6, first: 2, low: 60 };
+// north and south of it stands over lift(`high` m) at more than half the points. (`high` was first 675 m, 2 map units on
+// the first curve: but the true ground 6 km from the river is that high at only 3 points in 73 on the north side and
+// 15 on the south, in the guide itself. 220 m is what the real walls clear; the count over 675 m is still reported)
+const GORGE = { from: [45.6443, -121.9406], to: [45.614, -121.134], aside: 6, high: 220, first: 675, low: 60 };
 
 export function runChecks(app) {
   const { water, land } = app, { F } = water, n = G.w * G.h, out = [];
@@ -89,7 +94,8 @@ export function runChecks(app) {
   { let worst = 0, where = '';                                            // (asked of every style: this is the canyon a river cuts through whatever is raised across it)
     for (const r of water.rivers) for (let p = r.from || 0; p < r.pts.length; p += 2) {   // (from where the river first shows: above that it is a line on the land, not water)
       const over = land.heightAt(r.pts[p][0], r.pts[p][1]) - r.level[p]; if (over > worst) { worst = over; where = r.name; } }
-    say('every river runs at the bottom of its valley', worst <= 0.5, `the ground along a river's line is ${fix(worst, 3)} over the river at most${where ? ' (' + where + ')' : ''}`, 'within 0.5'); }
+    const most = RIVER_OVER * tallness();
+    say('every river runs at the bottom of its valley', worst <= most, `the ground along a river's line is ${fix(worst, 3)} over the river at most${where ? ' (' + where + ')' : ''}`, `within ${fix(most, 3)}`); }
 
   // ── known places ──
   for (const [name, lat, lon, kind] of KINDS) {
@@ -111,8 +117,10 @@ export function runChecks(app) {
     { const top = spot(...RAINIER), y = land.heightAt(top[0], top[1]); let best = -Infinity, cell = 0;
       for (let k = 0; k < n; k++) if (land.inWA[k] > 0.5 && land.H[k] > best) { best = land.H[k]; cell = k; }
       const off = km(top, [xOf(cell % G.w), zOf(Math.floor(cell / G.w))]);
-      say('Rainier stands 18 or more and is the highest ground in Washington', y >= 18 && off <= 2, `${fix(y)} at the summit; the highest cell in Washington, ${fix(best)}, is ${fix(off, 1)} km from it`, '18 or more; the highest cell within 2 km'); }
-    for (const [ref, pass, lat, lon, lo, hi, stretch] of PASSES) {
+      say(`Rainier stands ${RAINIER_LEAST} m or more and is the highest ground in Washington`, y >= lift(RAINIER_LEAST) && off <= 2, `${fix(y)} at the summit (${Math.round(unlift(y))} m); the highest cell in Washington, ${fix(best)}, is ${fix(off, 1)} km from it`, `${fix(lift(RAINIER_LEAST))} or more; the highest cell within 2 km`); }
+    const off = ROAD_OFF * tallness();
+    for (const [ref, pass, lat, lon, loM, hiM, stretch] of PASSES) {
+      const lo = fix(lift(loM)), hi = fix(lift(hiM));
       const here = spot(lat, lon), lines = land.roads.filter((r) => sameRoad(r.ref, ref));
       if (!lines.length) { say(`${ref} over ${pass}`, true, `left out: no ${ref} in roads.json`, 'the road'); continue; }
       // the part of the road looked at: within a few km of the pass, or between the two towns (from the point nearest one to the point nearest the other, along the one line that passes both)
@@ -132,22 +140,22 @@ export function runChecks(app) {
         }
       }
       if (!count) { say(`${ref} over ${pass}`, false, `${ref} does not pass this way`, 'the road over the pass'); continue; }
-      say(`${ref} over ${pass}`, worst <= 0.15 && top >= lo && top <= hi && km(topAt, here) <= 5,
+      say(`${ref} over ${pass}`, worst <= off && top >= lo && top <= hi && km(topAt, here) <= 5,
         `the ground leaves the road's own height by ${fix(worst, 3)} at most over ${fix(count * 0.25, 0)} km; its top, ${fix(top)}, is ${fix(km(topAt, here), 1)} km from the pass`,
-        `within 0.15; a top of ${lo} to ${hi} within 5 km of the pass`);
+        `within ${fix(off, 3)}; a top of ${lo} to ${hi} (${loM} to ${hiM} m) within 5 km of the pass`);
     }
     { // the Gorge: along the Columbia's own line between the points nearest Bonneville and The Dalles
       const from = spot(...GORGE.from), to = spot(...GORGE.to); let river = null, a = 0, b = 0, gap = Infinity;
       for (const r of water.rivers) { let pa = 0, pb = 0; r.pts.forEach((p, m) => { if (km(p, from) < km(r.pts[pa], from)) pa = m; if (km(p, to) < km(r.pts[pb], to)) pb = m; }); const d = km(r.pts[pa], from) + km(r.pts[pb], to); if (d < gap) { gap = d; river = r; a = Math.min(pa, pb); b = Math.max(pa, pb); } }
-      let north = 0, south = 0, north2 = 0, south2 = 0, count = 0, highest = 0;
+      let north = 0, south = 0, north2 = 0, south2 = 0, count = 0, highest = 0; const high = lift(GORGE.high), first = lift(GORGE.first);
       for (let p = a; river && p <= b; p += 4) {                           // (every km)
         const [x, z] = river.pts[p], yn = land.heightAt(x, z - GORGE.aside), ys = land.heightAt(x, z + GORGE.aside); count++;
-        if (yn > GORGE.high) north++; if (ys > GORGE.high) south++; if (yn > GORGE.first) north2++; if (ys > GORGE.first) south2++;
+        if (yn > high) north++; if (ys > high) south++; if (yn > first) north2++; if (ys > first) south2++;
         highest = Math.max(highest, river.level[p]);
       }
       say('the Gorge is cut through the Cascades', river && gap < 10 && north > count / 2 && south > count / 2 && highest < lift(GORGE.low),
-        river ? `${river.name}, ${count} km: the river at ${fix(highest, 3)} at most; ground over ${GORGE.high} at ${north} points ${GORGE.aside} km north and ${south} south (over ${GORGE.first}: ${north2} and ${south2})` : 'no river there',
-        `the river under ${fix(lift(GORGE.low), 3)}; ground over ${GORGE.high} at more than half the points on each side`); }
+        river ? `${river.name}, ${count} km: the river at ${fix(highest, 3)} at most; ground over ${fix(high)} (${GORGE.high} m) at ${north} points ${GORGE.aside} km north and ${south} south (over ${fix(first)}, ${GORGE.first} m: ${north2} and ${south2})` : 'no river there',
+        `the river under ${fix(lift(GORGE.low), 3)}; ground over ${fix(high)} at more than half the points on each side`); }
   }
 
   // ── the pictures, and the time it all took ──

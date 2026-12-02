@@ -9,13 +9,21 @@
 // typed array holding that cell at index j * w + i. G is the data pictures' own grid, half a km a cell; the
 // ground's points stand on its cell centres. gridTimes(n) is G cut n times finer each way (the water's grid, F).
 //
-// HEIGHT. True metres become map units through ONE curve, lift(m) = k * (2.6 + 0.55 * k) with k = m / 1000. Sea
-// level stays 0, Snoqualmie Pass (921 m) stands 2.9 up, a 2,000 m crest 7.4 and Rainier (4,392 m) 22: low ground
-// is raised 2.6 times and high ground more, so the mountains stand toy-tall. Water levels, passes and plains all
-// go through the same curve, so everything keeps its place against everything else. unlift(y) is the way back.
+// HEIGHT. True metres become map units through ONE curve, lift(m) = k * (a + b * k) with k = m / 1000: sea level
+// stays 0, low ground is raised `a` times and high ground more, so the mountains stand toy-tall. Water levels, passes
+// and plains all go through the same curve, so everything keeps its place against everything else. unlift(y) is the
+// way back. How tall is the visitor's (the panel's Relief, RELIEF below): `a` and `b` follow it, `b` faster, so a
+// lower relief is both flatter and less pointy. At 100% (the curve the map was first drawn with, before 2026-12-02)
+// Snoqualmie Pass (921 m) stood 2.9 up, a 2,000 m crest 7.4 and Rainier (4,392 m) 22; at the 80% it opens at they
+// stand about 2.0, 5.5 and 14.
 //
 //   toMap(lon, lat) -> [x, z] (km);   toLonLat(x, z) -> [lon, lat] (degrees)
 //   lift(m) -> map units;   unlift(y) -> metres
+//   setTall(tall) -> unlift as it was: the relief set (1 is 100%; held within RELIEF.range), and the old curve's way
+//     back handed over, so that heights already worked out can be carried over to the new curve: lift(was(y))
+//   tall() -> the relief as it stands;   tallness() -> how tall the land stands against the curve the map's other
+//     heights in map units were tuned on (lift(2,000 m) over 7.4): what such a height is multiplied by to keep its place
+//   liftParts() -> [a, b]: the curve's two numbers as they stand (the ground's shader has its own unlift: ground.js)
 //   xOf(i, cell), zOf(j, cell) -> a cell's centre (km);   iOf(x, cell), jOf(z, cell) -> the cell a place is in,
 //     as a fraction: 12.0 is the centre of cell 12 and 12.5 the line between cells 12 and 13 (cell: G's unless given)
 //   gridTimes(n) -> { w, h, cell }
@@ -29,10 +37,30 @@ export const G = { w: 1280, h: 848, cell: 0.5 };       // the data pictures' gri
 export const toMap = (lon, lat) => [(lon - LON0) * KX, -(lat - LAT0) * KZ];
 export const toLonLat = (x, z) => [LON0 + x / KX, LAT0 - z / KZ];
 
-const LIFT = { a: 2.6, b: 0.55 };                      // map units for the first km, and how much more each km above it adds
+// THE RELIEF: how tall the land is drawn
+export const RELIEF = {
+  a: 2.6,                                              // (map units) the first km of height at 100%
+  b: 0.42,                                             // and how much more each km above it adds at 100% (2026-12-02: was 0.55, and Rainier read as a spike: "It definitely doesn't look so pointy in real life, just big")
+  sharpen: 1.6,                                        // `b` follows the relief to this power, `a` straight: a lower relief takes the high ground down further than the low
+  tall: 0.8,                                           // the relief the map opens at (2026-12-02: at 100% the Cascades stood like teeth)
+  range: [0.4, 1.6],                                   // the lowest and the highest the panel offers
+  tuned: 7.4,                                          // (map units) lift(2,000 m) on the curve the map's own heights in map units were set against (2.6, 0.55)
+};
+const LIFT = { tall: 1, a: 0, b: 0 };
+const curve = (tall) => ({ tall, a: RELIEF.a * tall, b: RELIEF.b * Math.pow(tall, RELIEF.sharpen) });
+// (the curve turns back up below -a / 2b km, deeper than any sea floor in the data: unlift answers that depth for anything lower)
+const back = (c) => (y) => 1000 * (Math.sqrt(Math.max(0, c.a * c.a + 4 * c.b * y)) - c.a) / (2 * c.b);
 export const lift = (m) => { const k = m / 1000; return k * (LIFT.a + LIFT.b * k); };
-// (the curve turns back up below -2,364 m, deeper than any sea floor in the data: unlift answers that depth for anything lower)
 export const unlift = (y) => 1000 * (Math.sqrt(Math.max(0, LIFT.a * LIFT.a + 4 * LIFT.b * y)) - LIFT.a) / (2 * LIFT.b);
+export const setTall = (tall) => {
+  const was = back({ ...LIFT });
+  Object.assign(LIFT, curve(Math.min(RELIEF.range[1], Math.max(RELIEF.range[0], +tall || RELIEF.tall))));
+  return was;
+};
+export const tall = () => LIFT.tall;
+export const tallness = () => lift(2000) / RELIEF.tuned;
+export const liftParts = () => [LIFT.a, LIFT.b];
+setTall(RELIEF.tall);
 
 export const xOf = (i, cell = G.cell) => X0 + (i + 0.5) * cell;
 export const zOf = (j, cell = G.cell) => Z0 + (j + 0.5) * cell;

@@ -9,7 +9,7 @@
 // are "Tri-Cities" from far off. The volcanoes and chief peaks with their heights in feet (landmarks.json: its `show`
 // ranks them), the highway passes, the seas and sounds, the largest lakes and the rivers (the great ones named more
 // than once along their length, each name turned along its river), the towns over the border in a paler hand, and,
-// while that layer is on, the districts' numbers.
+// while that layer is on, the districts' numbers (the congressional or the legislative: whichever set is on).
 //
 // WHICH KINDS. Every name has a sort (SORTS below: the big cities, the peaks, the lakes ...), and each sort can be
 // switched off (the Filters panel, filters.js, does it: setAllow). The peaks' and the passes' heights are switched by
@@ -26,7 +26,8 @@
 //       #labels, which the page holds
 //     labels.setOn(on): all names shown or hidden;   labels.on
 //     labels.setCut(on): the map cut at Washington's line: the names beyond it hidden;   labels.cut
-//     labels.setDistricts(on): the districts' numbers among them (they take the overlay's colours);   labels.districts
+//     labels.setDistricts(on): the congressional districts' numbers among them (they take the overlay's colours);   labels.districts
+//     labels.setLegislative(on): the legislative districts' numbers likewise (app.legislative's colours);   labels.legislative
 //     labels.setAllow({ sort: on, ... , peakHeights, passHeights }): which sorts of name may show (SORTS), and whether the
 //       peaks' and the passes' heights are written; any left out stay as they were;   labels.allow
 //     labels.settle(): the names gone through now and put in place at once, without waiting for the camera to stop
@@ -34,7 +35,7 @@
 //     labels.showing(): the words of the names showing now, most important first
 //     labels.items: every name, most important first ({ kind, sort, text, x, z, rank, upTo, from, shown, box, of, ... }:
 //       box is where it stands on the screen while it shows ([left, top, width, height], CSS px), and of is what it names
-//       ({ what: 'place' | 'peak' | 'pass' | 'sea' | 'lake' | 'river' | 'district', it: the data file's own entry }): for
+//       ({ what: 'place' | 'peak' | 'pass' | 'sea' | 'lake' | 'river' | 'district' | 'ldistrict', it: the data file's own entry }): for
 //       the probe, and for the card a name gives when it is pointed at (hover.js)
 import * as THREE from 'three';
 import { X0, X1, Z0, Z1 } from './proj.js';
@@ -95,7 +96,7 @@ export function makeLabels(app) {
   const { data, land, mesh, camera, controls } = app;
   const layer = document.getElementById('labels');
   const items = [];
-  const labels = { on: true, districts: false, cut: false, allow: { peakHeights: true, passHeights: true }, setOn, setDistricts, setCut, setAllow, settle, showing, items };
+  const labels = { on: true, districts: false, legislative: false, cut: false, allow: { peakHeights: true, passHeights: true }, setOn, setDistricts, setLegislative, setCut, setAllow, settle, showing, items };
 
   // a name: its sort, what it names, its element, its place, its rank, and from how far off (km a pixel) to how near it shows
   const add = (sort, of, kind, cls, html, x, z, rank, upTo = Infinity, from = 0, extra = {}) => {
@@ -169,9 +170,13 @@ export function makeLabels(app) {
   }
 
   // THE DISTRICTS' NUMBERS (shown only with that layer)
-  if (app.overlay) for (const d of app.overlay.label) {
-    const item = add('districtNumbers', { what: 'district', it: d }, 'district', 'district', String(d.id), d.x, d.z, O.district[0] + d.id / 100);
-    if (item) item.el.style.setProperty('--chip', app.overlay.colours[d.id]);
+  // (each number belongs to its set: `set` names the switch, labels.districts or labels.legislative, it shows with)
+  for (const [ov, set, what, cls] of [[app.overlay, 'districts', 'district', 'district'], [app.legislative, 'legislative', 'ldistrict', 'district leg']]) {
+    if (ov) for (const d of ov.label) {
+      const it = ov.districts.find((q) => q.id === d.id) || d;
+      const item = add('districtNumbers', { what, it }, 'district', cls, String(d.id), d.x, d.z, O.district[0] + d.id / 100, Infinity, 0, { set });
+      if (item) item.el.style.setProperty('--chip', ov.colours[d.id]);
+    }
   }
   items.sort((a, b) => a.rank - b.rank);
 
@@ -244,7 +249,7 @@ export function makeLabels(app) {
     const here = kmPerPx(), atTarget = camera.position.distanceTo(controls.target), taken = labels.on ? furniture() : [], now = performance.now() / 1000;
     for (const it of items) {
       let show = false;
-      if (labels.on && labels.allow[it.sort] !== false && (it.kind !== 'district' || labels.districts) && !(labels.cut && it.out) && it.w) {
+      if (labels.on && labels.allow[it.sort] !== false && (it.kind !== 'district' || labels[it.set]) && !(labels.cut && it.out) && it.w) {
         const s = here * Math.hypot(cam.x - it.x, cam.y - (it.y || 0), cam.z - it.z) / atTarget;
         const at = s <= it.upTo && s >= it.from ? place(it) : null, near = at && at.x > -it.w && at.y > -it.h && at.x < innerWidth + it.w && at.y < innerHeight + it.h;
         if (near && (it.kind === 'district' || !hidden(it.x, it.y, it.z, it.kind === 'peak' ? NAMES.summit : 0.8))) {
@@ -282,6 +287,7 @@ export function makeLabels(app) {
   function setCut(on) { labels.cut = !!on; dirty = true; }   // (the map cut at Washington's line: the names beyond it go)
   function setOn(on) { labels.on = !!on; layer.hidden = !labels.on; dirty = true; if (labels.on) measure(); }
   function setDistricts(on) { labels.districts = !!on; dirty = true; }
+  function setLegislative(on) { labels.legislative = !!on; dirty = true; }
   // (a height written or not changes a name's size, so the names are measured again)
   function setAllow(map) {
     const was = [labels.allow.peakHeights, labels.allow.passHeights];

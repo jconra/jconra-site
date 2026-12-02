@@ -45,6 +45,8 @@
 //   water.kindAt(x, z), water.levelAt(x, z): the kind and level there. Of the four texels round the place, the one
 //     deepest in the water (or, on land, nearest it) answers: levels step from one water to the next, so they are never
 //     blended. water.answering(x, z) is that texel's index
+//   water.relift(was): every level carried over to the curve proj.js's lift now has (was: the old curve's unlift, as
+//     setTall hands it back). The levels are the only part of the water that is in map units
 //   water.ms: how long each part took (ms)
 //   water.odd: [{ what, text, ... }] where the data did not fit together: 'parent' (a river that never reaches the river
 //     it is said to run into) and 'climb' (with river, by (m) and at: [x, z]: a river whose line runs uphill over the
@@ -298,7 +300,15 @@ export function buildWater(data, { factor = 2 } = {}) {
   ms.total = Math.round(performance.now() - t0);
 
   for (const r of rivers) delete r.first;
-  return { F, kind, sdf, level, depth, flow, near, lakeOf, lakes, rivers, tex, ...askers(F, kind, sdf, level), ms, odd };
+  // (the levels carried over to a new curve, in place: each is lift(metres), so lift(was(level)) is what the build
+  // would have made, and two levels that were equal stay equal)
+  const relift = (was) => {
+    const to = (y) => Math.fround(lift(was(y)));
+    for (let k = 0; k < level.length; k++) level[k] = to(level[k]);
+    for (const l of lakes) { if (l.level != null) l.level = to(l.level); if (l.levels) l.levels = l.levels.map(to); }
+    for (const r of rivers) for (let p = 0; p < r.level.length; p++) r.level[p] = to(r.level[p]);
+  };
+  return { F, kind, sdf, level, depth, flow, near, lakeOf, lakes, rivers, tex, ...askers(F, kind, sdf, level), relift, ms, odd };
 }
 
 // THE QUESTIONS asked of the finished water at any place. (Made out here, not inside buildWater, so that they hold

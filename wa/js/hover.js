@@ -5,8 +5,10 @@
 // and feet, its range, and its note when that is short. A pass: its highway and height. A dam: its river, its lake
 // and its note; a waterfall: its note; a ferry: its run. An airport: its IATA code and the city it serves; a port, a
 // plant or a refinery: what it is (works.js). A lake, a river, a sea: its name, and for a lake its area
-// and whether it is a reservoir. And with the districts on, a district: its number and the people counted in it. A
-// name written on the map gives the card of what it names. With a data map on (maps.js), every card on the land also
+// and whether it is a reservoir. And with the districts on, a district: its number and the people counted in it; a
+// legislative district (with that set on) also its counties and its members, a senator and two representatives,
+// each with a photo, party, seat, phone, email and Olympia office (legislators.json; with no members there, "Members
+// to come"). A name written on the map gives the card of what it names. With a data map on (maps.js), every card on the land also
 // gives the value of the census tract under the pointer ("Median household income, 2018-2022: $84,250"), and
 // the land itself, where nothing else is, gives the tract's own card.
 //
@@ -24,12 +26,16 @@
 // WHERE THE CARD GOES. With a mouse, beside the pointer, below and to the right of it, turned to the other side where
 // the window runs out. On a touch screen, a tap shows the card above the finger's spot (or below it, where there is no
 // room above), never over it, and it follows that spot as the map moves; a tap on nothing, or Escape, hides it.
+// HELD: a legislative district's card with members is held open by a click on the district (with a mouse) or by
+// the tap that showed it, so that its phone and email links can be used: it takes the pointer then, and stays by its
+// spot as the map moves, until a click or a tap elsewhere on the map, or Escape.
 //
 //   makeHover(app) -> hover
-//     app: { camera, renderer, data, water, land, mesh, labels, towns, landmarks, works, overlay, maps, cut, onFrame } (main.js). The page holds #card
+//     app: { camera, renderer, data, water, land, mesh, labels, towns, landmarks, works, overlay, legislative, maps, cut, onFrame } (main.js). The page holds #card
 //     hover.at(x, y, touch = false) -> { what, name } or null: the card for whatever is at that point of the window
 //       (CSS px) put up now, as a pointer or a tap there would (for the probe);   hover.hide()
-//     hover.shown: { what, name } of the card up now, or null;   CARD: every number of how it behaves
+//     hover.shown: { what, name } of the card up now, or null;   hover.held: whether it is held open
+//   CARD: every number of how it behaves
 import * as THREE from 'three';
 import { X0, X1, Z0, Z1 } from './proj.js';
 import { clamp, far, at as fieldAt } from './fields.js';
@@ -46,7 +52,7 @@ export const CARD = {
   gap: [16, 18],                                       // (px) the card's corner from the mouse pointer, across and down
   finger: 30,                                          // (px) above (or below) a finger's spot, the card's nearest edge
   edge: 8,                                             // (px) the card keeps this clear of the window's edges
-  tap: [10, 450],                                      // (px, ms) a touch that moves less than this and lifts within this is a tap
+  tap: [10, 450],                                      // (px, ms) a touch (or a click) that moves less than this and lifts within this is a tap
   every: 0.1,                                          // (s) while the camera moves under a still mouse, what is under it is worked out again this often
   note: 110,                                           // (characters) a peak's note is shown if it, or its first clause, is no longer than this
   bucket: 10,                                          // (km) the places are kept in squares this big
@@ -54,6 +60,7 @@ export const CARD = {
 };
 
 const KIND_WORD = { city: 'City', town: 'Town', cdp: 'Census-designated place' };
+const PARTY = { D: 'Democrat', R: 'Republican', I: 'Independent' };
 const REGION = { OR: 'Oregon', ID: 'Idaho', BC: 'British Columbia' };
 const OPEN = ['Pacific Ocean', 'Puget Sound', 'Strait of Juan de Fuca', 'Strait of Georgia'];
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -83,7 +90,7 @@ const within = (rings, x, z) => {
 export function makeHover(app) {
   const { camera, renderer, data, water, land, mesh, labels } = app;
   const card = document.getElementById('card'), canvas = renderer.domElement;
-  const hover = { shown: null, at: pickAt, hide };
+  const hover = { shown: null, held: false, at: pickAt, hide };
   const outOfWA = (x, z) => fieldAt(land.inWA, land.G, x, z) < 0.5;
   const gone = (x, z) => app.cut && app.cut.on && outOfWA(x, z);      // (the map cut at the state's line: nothing beyond it is there to point at)
 
@@ -109,10 +116,18 @@ export function makeHover(app) {
   };
   const marks = [...((data.landmarks && data.landmarks.peaks) || []).map((p) => ({ what: 'peak', it: p })), ...((data.landmarks && data.landmarks.passes) || []).map((p) => ({ what: 'pass', it: p }))]
     .filter((m) => inside(m.it.x, m.it.z));
-  const districts = ((data.districts && data.districts.districts) || []).map((d) => {
+  const outlines = (list) => (list || []).map((d) => {
     const rings = d.poly.flat(), xs = rings.flat().map((p) => p[0]), zs = rings.flat().map((p) => p[1]);
     return { d, rings, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
   });
+  const districts = outlines(data.districts && data.districts.districts), legislative = outlines(data.legislative && data.legislative.districts);
+  const inOne = (list, x, z) => list.find((q) => x >= q.box[0] && x <= q.box[2] && z >= q.box[1] && z <= q.box[3] && within(q.rings, x, z));
+  // the legislators by district (the senator first, then the representatives by position), and each district's counties
+  const leg = data.legislators || {}, seat = (m) => (m.chamber === 'senate' ? 0 : m.position || 3);
+  const members = new Map(), counties = new Map((leg.districts || []).map((d) => [d.district, d.counties || []]));
+  for (const m of Array.isArray(leg.members) ? leg.members : []) { if (!members.has(m.district)) members.set(m.district, []); members.get(m.district).push(m); }
+  for (const list of members.values()) list.sort((a, b) => seat(a) - seat(b));
+  const sets = () => [app.overlay, app.legislative].some((o) => o && o.on);
 
   // ── the ground under a point of the window ──
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3();
@@ -184,7 +199,7 @@ export function makeHover(app) {
       if (s) return { what: 'sea', it: s };
     }
     if (kind === KIND.land || kind === KIND.river) {
-      const grab = CARD.grab[app.overlay && app.overlay.on ? 1 : 0] * kmPerPxAt(g.dist);
+      const grab = CARD.grab[sets() ? 1 : 0] * kmPerPxAt(g.dist);
       let p = null, ps = 1;
       for (const q of near(g.x, g.z, Math.max(reachMost, grab), 0)) {
         if (q.out && app.cut && app.cut.on) continue;
@@ -193,10 +208,8 @@ export function makeHover(app) {
       }
       if (p) return { what: 'place', it: p };
     }
-    if (app.overlay && app.overlay.on) for (const q of districts) {
-      if (g.x < q.box[0] || g.x > q.box[2] || g.z < q.box[1] || g.z > q.box[3]) continue;
-      if (within(q.rings, g.x, g.z)) return { what: 'district', it: q.d };
-    }
+    if (app.overlay && app.overlay.on) { const q = inOne(districts, g.x, g.z); if (q) return { what: 'district', it: q.d }; }
+    if (app.legislative && app.legislative.on) { const q = inOne(legislative, g.x, g.z); if (q) return { what: 'ldistrict', it: q.d }; }
     return null;
   };
 
@@ -234,21 +247,44 @@ export function makeHover(app) {
         const colour = app.overlay && app.overlay.colours[it.id];
         return [`District ${it.id}`, 'Congressional district, as drawn since 2022', p(`${colour ? `<i class="chip" style="background:${colour}"></i>` : ''}<em>${pops[it.id] != null ? fmt(pops[it.id]) : '?'}</em> people in ${year}`)];
       }
+      case 'ldistrict': {
+        const colour = app.legislative && app.legislative.colours[it.id], mine = members.get(it.id) || [], where = counties.get(it.id);
+        return [`Legislative District ${it.id}`, 'State legislative district, 2024 lines',
+          p(`${colour ? `<i class="chip" style="background:${colour}"></i>` : ''}${it.pop != null ? `<em>${fmt(it.pop)}</em> people in ${year}` : ''}`)
+          + (where && where.length ? p(esc(where.join(', ')), 'more') : '')
+          + (mine.length ? `<ul class="members">${mine.map(member).join('')}</ul>` : p('Members to come', 'more'))];
+      }
       default: return null;
     }
   };
+  // one member of the Legislature, as the card lists them: photo, name (a link to their page), seat and party, phone,
+  // email (or the Legislature's form, where the file has no email), office
+  const member = (m) => {
+    const where = m.chamber === 'senate' ? 'Senator' : `Representative${m.position ? `, position ${m.position}` : ''}`;
+    const tel = m.phone ? String(m.phone).replace(/[^\d+]/g, '') : '';
+    const name = m.web ? `<a href="${esc(m.web)}" target="_blank" rel="noopener">${esc(m.name)}</a>` : esc(m.name);
+    return `<li>${m.photo ? `<img src="./data/${esc(m.photo)}" alt="" loading="lazy">` : ''}<div class="who"><strong>${name}</strong>`
+      + `<span>${where}${m.party ? ` · ${esc(PARTY[m.party] || m.party)}` : ''}</span>`
+      + (m.phone ? `<a href="tel:${esc(tel)}">${esc(m.phone)}</a><br>` : '')
+      + (m.email ? `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a><br>` : m.contact ? `<a href="${esc(m.contact)}" target="_blank" rel="noopener">Write to them</a><br>` : '')
+      + (m.office ? `<span>${esc(m.office)}</span>` : '') + (m.note ? `<span>${esc(m.note)}</span>` : '') + '</div></li>';
+  };
+  const holdable = (found) => !!found && found.what === 'ldistrict' && (members.get(found.it.id) || []).length > 0;
 
   // ── the card shown, hidden, put by the pointer ──
-  let current = null, pin = null;                     // (pin: the spot a tap showed the card for, [x, z] on the ground, followed as the map moves)
+  let current = null, pin = null, shownFound = null;  // (pin: the spot a tap or a hold showed the card for, [x, z, touch] on the ground, followed as the map moves)
   const show = (found, sx, sy, touch) => {
     if (!found) { hide(); return null; }
     const value = found.value, key = `${found.what}:${found.it.name || found.it.id}|${value ? `${value.map.id}:${value.tract}` : ''}`;
     if (key !== current) {
       const [title, kind, rest] = words(found), m = value && value.map;
       const told = value ? `<p class="value">${esc(m.name)}${m.year ? `, ${esc(m.year)}` : ''}: <em>${esc(value.text)}</em></p>` : '';
-      card.innerHTML = `<b>${esc(title)}</b><span class="kind">${esc(kind)}</span>${rest}${told}`;
-      current = key; hover.shown = { what: found.what, name: found.what === 'district' ? `District ${found.it.id}` : found.it.name };
+      const hint = holdable(found) && !touch ? '<p class="hint">Click to keep this card open</p>' : '';
+      card.innerHTML = `<b>${esc(title)}</b><span class="kind">${esc(kind)}</span>${rest}${told}${hint}`;
+      card.classList.toggle('wide', found.what === 'ldistrict');
+      current = key; hover.shown = { what: found.what, name: found.what === 'district' ? `District ${found.it.id}` : found.what === 'ldistrict' ? `Legislative District ${found.it.id}` : found.it.name };
     }
+    shownFound = found;
     card.classList.add('on');
     put(sx, sy, touch);
     return hover.shown;
@@ -267,28 +303,46 @@ export function makeHover(app) {
     }
     card.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   };
-  function hide() { card.classList.remove('on'); current = null; pin = null; hover.shown = null; }
+  function hide() { card.classList.remove('on', 'held'); current = null; pin = null; hover.shown = null; hover.held = false; shownFound = null; }
+  // the card held open where it is (a district's with members): it takes the pointer, and follows its spot on the map
+  const hold = (sx, sy, touch) => {
+    const g = ground(sx, sy);
+    hover.held = true; card.classList.add('held'); pin = g ? [g.x, g.z, touch] : null;
+    const hint = card.querySelector('.hint'); if (hint) hint.remove();
+  };
   // the data map's value at the ground under the point (a second march down to the ground, only while a map is on)
   const valued = (found, sx, sy) => {
-    if (!app.maps || !app.maps.current || (found && !['place', 'tract', 'district', 'peak', 'pass', 'group'].includes(found.what))) return found;
+    if (!app.maps || !app.maps.current || (found && !['place', 'tract', 'district', 'ldistrict', 'peak', 'pass', 'group'].includes(found.what))) return found;
     const g = ground(sx, sy), value = g && !gone(g.x, g.z) && water.kindAt(g.x, g.z) !== KIND.sea && water.kindAt(g.x, g.z) !== KIND.lake ? app.maps.valueAt(g.x, g.z) : null;
     if (!value) return found;
     return found ? { ...found, value } : { what: 'tract', it: { name: value.name, id: value.geoid }, value };
   };
   function pickAt(sx, sy, touch = false) {
+    if (hover.held) hide();
     const found = valued(find(sx, sy), sx, sy), shown = show(found, sx, sy, touch);
-    if (shown && touch) { const g = ground(sx, sy); pin = g ? [g.x, g.z, sx, sy] : null; }
+    if (shown && touch) { if (holdable(found)) hold(sx, sy, true); else { const g = ground(sx, sy); pin = g ? [g.x, g.z, true] : null; } }
     return shown;
   }
 
   // ── the pointer ──
-  let mouse = null, want = false, lastPick = 0, down = null;
+  let mouse = null, want = false, lastPick = 0, down = null, click = null;
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') { if (down && far(e.clientX - down.x, e.clientY - down.y) > CARD.tap[0]) down.moved = true; return; }
+    if (click && far(e.clientX - click.x, e.clientY - click.y) > CARD.tap[0]) click.moved = true;
+    if (hover.held) { mouse = null; return; }          // (a held card stays as it is while the mouse goes about, or drags the map)
     mouse = e.buttons ? null : [e.clientX, e.clientY]; want = true;
     if (e.buttons) hide();                             // (a drag moves the map: no card meanwhile)
   });
-  canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { mouse = null; hide(); } });
+  canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && !hover.held) { mouse = null; hide(); } });
+  // a click (not a drag) on a district with members holds its card; a click on the map while one is held lets it go
+  canvas.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && e.button === 0) click = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'touch' || !click) return;
+    const c = click; click = null;
+    if (c.moved || performance.now() - c.t > CARD.tap[1]) return;
+    if (hover.held) { hide(); mouse = [e.clientX, e.clientY]; want = true; return; }
+    if (holdable(shownFound)) hold(e.clientX, e.clientY, false);
+  });
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     down = down ? { ...down, many: true } : { x: e.clientX, y: e.clientY, t: performance.now(), moved: false, many: false };
@@ -311,7 +365,7 @@ export function makeHover(app) {
     if (pin && moved) {
       v.set(pin[0], mesh.heightAt(pin[0], pin[1]), pin[1]).project(camera);
       const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight;
-      if (v.z > 1 || sx < 0 || sy < 0 || sx > innerWidth || sy > innerHeight) hide(); else put(sx, sy, true);
+      if (v.z > 1 || sx < 0 || sy < 0 || sx > innerWidth || sy > innerHeight) hide(); else put(sx, sy, pin[2]);
       return;
     }
     if (!mouse) return;

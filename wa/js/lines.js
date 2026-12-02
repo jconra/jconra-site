@@ -14,13 +14,14 @@
 // "major highways should also be drawn, but not get over-crowded"); the state routes (rank 3) come in as the camera
 // comes down. Washington's land borders with Oregon, Idaho and British Columbia are a quiet dark line; its legal line
 // out across the water, a fainter, light, dashed one. The districts' borders are the lines two districts share (the coast is
-// not drawn again), shown with the districts.
+// not drawn again), shown with the districts: the congressional districts' and the legislative districts', each set
+// its own lines.
 //
 //   makeLines(app) -> lines
 //     app: { data, water, land, mesh, camera, controls, scene, onFrame } (main.js). The lines put themselves in the
 //       scene, follow the window's size and are brought up to date before every frame
-//     lines.setRoads(on), lines.setDistricts(on), lines.setOutline(on): each kind shown or hidden
-//     lines.roads, lines.districts, lines.outline: whether each is shown
+//     lines.setRoads(on), lines.setDistricts(on), lines.setLegislative(on), lines.setOutline(on): each kind shown or hidden
+//     lines.roads, lines.districts, lines.legislative, lines.outline: whether each is shown
 //     lines.setRoadKinds({ interstate, us, state }): which highways are drawn, by what they are (the interstates, the
 //       US routes, the state routes), whatever their look; any left out stay as they were;   lines.kinds
 //     lines.setBorder(on), lines.setLegal(on): Washington's land border, and its legal line over the water, each by
@@ -48,6 +49,7 @@ export const LINES = {
   border: { over: ['#141b22', 1.6, 0.75], order: 2 },   // one dark line, quieter than a road's two
   legal: { over: ['#f4efe2', 1.1, 0.5], dash: [7, 6], order: 1 },   // the line out over the water: dashes and gaps (px, at the spot looked at)
   districts: { under: ['#0b1015', 4, 0.6], over: ['#ffffff', 1.7, 0.95], order: 8 },
+  legislative: { under: ['#0b1015', 3.2, 0.55], over: ['#ffffff', 1.3, 0.9], order: 8 },   // a little finer: the districts round the Sound are small
   majorFar: [0.7, 0.3, 0.4],                           // (km a pixel; share) the lesser highways (the US routes, SR-20) are quieter from far off, so the whole state is not a net of roads: at the first zoom and further out they show at this share of their opacity, wholly by the second (the interstates stay bold)
   minorIn: [0.3, 0.19],                                // (km a pixel at the spot looked at) the state routes begin to show at the first and are wholly there by the second
   shortWater: 3,                                       // (km) a stretch of the legal line over water shorter than this is drawn as land border (a river crossing the line, not a sea)
@@ -67,8 +69,8 @@ export function makeLines(app) {
   const { data, water, land, mesh, camera, controls, scene } = app;
   const group = new THREE.Group(); group.name = 'lines';
   const sets = [];                                     // every kind: { name, flat (x1, z1, x2, z2 a segment), geo (their one geometry), look (its LINES entry), objects, materials (under, over) }
-  const lines = { group, roads: true, districts: false, outline: true, border: true, legal: true, cut: false, kinds: { interstate: true, us: true, state: true },
-    setRoads, setDistricts, setOutline, setBorder, setLegal, setRoadKinds, setCut };
+  const lines = { group, roads: true, districts: false, legislative: false, outline: true, border: true, legal: true, cut: false, kinds: { interstate: true, us: true, state: true },
+    setRoads, setDistricts, setLegislative, setOutline, setBorder, setLegal, setRoadKinds, setCut };
 
   // one kind of line from its segments (flat: x1, z1, x2, z2, ... a segment at a time)
   const strips = (name, flat, look) => {
@@ -131,6 +133,12 @@ export function makeLines(app) {
     for (const edge of borders(data.districts.districts)) segments(flat, edge);
     districtSet = strips('districts', flat, LINES.districts);
   }
+  let legislativeSet = null;
+  if (data.legislative) {
+    const flat = [];
+    for (const edge of borders(data.legislative.districts)) segments(flat, edge);
+    legislativeSet = strips('legislative', flat, LINES.legislative);
+  }
 
   // every point stood on the ground as it is drawn now
   let laid = -1;
@@ -169,10 +177,11 @@ export function makeLines(app) {
   }
   function setCut(on) { lines.cut = !!on; setRoads(lines.roads); }   // (the map cut at the state's line: the roads beyond it go with the land)
   function setDistricts(on) { lines.districts = !!on; show(districtSet, lines.districts); }
+  function setLegislative(on) { lines.legislative = !!on; show(legislativeSet, lines.legislative); }
   function setBorder(on) { lines.border = !!on; show(outline[0], lines.border); lines.outline = lines.border || lines.legal; }
   function setLegal(on) { lines.legal = !!on; show(outline[1], lines.legal); lines.outline = lines.border || lines.legal; }
   function setOutline(on) { setBorder(on); setLegal(on); }
-  setDistricts(false);
+  setDistricts(false); setLegislative(false);
 
   // (widths are in the page's pixels, but held to what the canvas's own pixels can draw: a light strip never under
   // LINES.least of them, and a dark one at least LINES.rim wider on each side, or on a coarse canvas the rim shows on

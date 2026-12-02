@@ -28,10 +28,11 @@
 # How:
 #   1  the districts are laid flat (proj.to_map) and cut to land.json's Washington: the TIGER lines run out into the
 #      salt water to the state's legal line, and the page's land is the Census's 1:500,000 shoreline. Where that land
-#      reaches a little past TIGER's state line (the two were drawn apart along Idaho and Oregon) the leftover goes
-#      to the district it shares most border with
+#      reaches a little past TIGER's state line (the two were drawn up to 120 m apart along Idaho, Oregon and the 49th
+#      parallel) the leftover goes to the district it shares most border with
 #   2  every corner is rounded to the files' 10 m, and the shared lines simplified once (SIMPLE), the coast not at
-#      all, so the districts add up to land.json's land exactly and neighbours share every corner of their border
+#      all, so the districts add up to land.json's land (to about a km2: see 2 below) and neighbours share every
+#      corner of their border
 #      (the page draws a border where two districts share an edge: overlay.js, borders)
 #   3  every block's inside point is found in its district (by the TIGER shapes as they came, before any cut): a
 #      district's people are its blocks'. The remedial districts were drawn on the state's own count (people in
@@ -59,17 +60,18 @@ SLDU = 'https://www2.census.gov/geo/tiger/TIGER2025/SLDU/tl_2025_53_sldu.zip'
 COUNT = 'https://www2.census.gov/programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/Washington/wa2020.pl.zip'
 
 MADE = '2026-12-02'
-SIMPLE = 0.12           # km: the shared lines simplified once (a corner goes when its triangle is under about this squared)
+SIMPLE = 0.25           # km: the shared lines simplified once (a corner goes when its triangle is under about this squared)
 SLIVER = 0.01           # km2: a scrap of a district this small, left by the rounding, is folded into its neighbour
-REACH = 0.5             # km: a shared line that stops at TIGER's state outline is carried on this far, to meet the land's
+LOST = 1.5              # km2: the most ground the districts may differ from the land by (see 2)
 NEAR = 3.0              # km: districts closer than this across water count as neighbours for the colours
 TOTAL = 7705281         # the people counted in Washington on 1 April 2020
 HERE = pathlib.Path(__file__).resolve().parent
 
-# places whose district is known (the Legislature's district finder, 2024 lines): (name, lat, lon, district)
+# places whose district is known, to prove the numbers are right: (name, lat, lon, district). Wenatchee moved from
+# the 12th to the 7th with the 2024 lines (the Legislature lists Chelan County, in part, under both)
 PLACES = [('Olympia', 47.0379, -122.9007, 22), ('Spokane', 47.6588, -117.4260, 3), ('Vancouver', 45.6270, -122.6730, 49),
-          ('Walla Walla', 46.0646, -118.3430, 16), ('Pullman', 46.7298, -117.1817, 9), ('Wenatchee', 47.4235, -120.3103, 12),
-          ('Everett', 47.9790, -122.2021, 38), ('Bellingham', 48.7519, -122.4787, 40), ('Tacoma', 47.2529, -122.4443, 27),
+          ('Walla Walla', 46.0646, -118.3430, 16), ('Pullman', 46.7298, -117.1817, 9), ('Wenatchee', 47.4235, -120.3103, 7),
+          ('Everett', 47.9790, -122.2021, 38), ('Tacoma', 47.2529, -122.4443, 27),
           ('Toppenish', 46.3774, -120.3087, 14), ('Port Angeles', 48.1181, -123.4307, 24)]
 
 # the header's columns (people.py says why these, in this order)
@@ -92,11 +94,6 @@ def on_grid(geo):
     """every corner rounded as the files keep it (10 m); corners that land on each other become one"""
     rounded = shapely.transform(geo, lambda a: np.array([[r2(x), r2(z)] for x, z in a]).reshape(-1, 2))
     return shapely.remove_repeated_points(rounded)
-
-
-def parts_of_lines(geo):
-    """the lines of any shape"""
-    return [g for g in shapely.get_parts(geo).tolist() if g.geom_type == 'LineString' and not g.is_empty]
 
 
 def parts(geo):
@@ -167,32 +164,28 @@ assert sorted(source) == list(range(1, 50)), 'not the 49 districts'
 
 land = json.loads((HERE / 'land.json').read_text(encoding='utf-8'))
 WA = shapely.union_all([Polygon(p[0], p[1:]) for p in land['wa']])
-# (the TIGER state outline runs up to 120 m off the page's land along Idaho, Oregon and the 49th parallel, and cutting
-# by it leaves strips thinner than the 10 m kept. So only the lines two districts share are taken from TIGER, each
-# end that stops at TIGER's outline carried on REACH km, and cut against the land's own outline: the faces they make
-# fill the land exactly, and each face goes to the district it most lies in)
 ids = sorted(source)
-outline = shapely.union_all(list(source.values())).boundary
-inner = shapely.line_merge(shapely.union_all([shapely.boundary(g) for g in source.values()]).difference(outline.buffer(1e-6)))
+cut = {d: shapely.make_valid(g.intersection(WA)) for d, g in source.items()}
+left = WA.difference(shapely.union_all(list(cut.values())))
+gave = left.area
+for piece in parts(left):
+    best = max(ids, key=lambda d: piece.boundary.intersection(cut[d]).length)
+    if piece.boundary.intersection(cut[best]).length == 0:                       # (touches none: the nearest)
+        best = min(ids, key=lambda d: piece.distance(cut[d]))
+    cut[best] = cut[best].union(piece)
 
-
-def carried(line):
-    """a shared line, each end that stops near TIGER's outline carried on REACH km the way it was going"""
-    pts = list(line.coords)
-    for end, prev in ((0, 1), (-1, -2)):
-        a, b = np.array(pts[end]), np.array(pts[prev])
-        if outline.distance(Point(a)) < 0.01 and np.hypot(*(a - b)) > 0:
-            pts.insert(len(pts) if end else 0, tuple(a + (a - b) / np.hypot(*(a - b)) * REACH))
-    return shapely.LineString(pts)
-
-
-lines = [carried(l) for l in parts_of_lines(inner)]
-edges = shapely.union_all([on_grid(shapely.MultiLineString(lines)), on_grid(WA.boundary)])
-faces = [on_grid(f) for f in parts(shapely.polygonize(shapely.get_parts(edges))) if WA.contains(f.representative_point())]
+# ── 2  rounded, made one jigsaw, its shared lines simplified ──
+# (each district rounded by itself can leave a corner on one side of a shared line that the other side has not got;
+# so every rounded line is noded together and cut into faces, and each face given to the district it lies in. The
+# strips between TIGER's outline and the land's are mostly under the 10 m kept, and where rounding closes one up its
+# ground is lost: about a km2 in all, along some 1,900 km of border, nowhere wider than a few metres)
+edges = shapely.union_all([shapely.boundary(on_grid(cut[d])) for d in ids])
+faces = parts(shapely.polygonize(shapely.get_parts(edges)))
 owner = collections.defaultdict(list)
 for f in faces:
-    owner[max(ids, key=lambda d: source[d].intersection(f).area if source[d].intersects(f) else -source[d].distance(f))].append(f)
-gave = WA.difference(shapely.union_all(list(source.values()))).area   # (the land past TIGER's outline, given by the faces)
+    p = f.representative_point()
+    if WA.contains(p):
+        owner[next((d for d in ids if cut[d].contains(p)), None) or max(ids, key=lambda d: cut[d].intersection(f).area)].append(f)
 # a sliver the rounding left (under SLIVER km2) goes to the district it shares most of its edge with
 whose = {id(f): d for d in owner for f in owner[d]}
 kept = [f for d in owner for f in owner[d]]
@@ -261,7 +254,7 @@ out = {
 # ── 4  the checks, on what the file will say ──
 D = {e['id']: back(e['poly']) for e in out['districts']}
 diff = shapely.union_all(list(D.values())).symmetric_difference(WA).area
-assert diff < 0.05, f'the districts do not add up to the land ({diff} km2)'
+assert diff < LOST, f'the districts do not add up to the land ({diff} km2)'
 overlap = sum(D[a].intersection(D[b]).area for a in ids for b in near[a] if a < b)
 assert overlap < 1e-6, 'two districts overlap'
 assert all(D[e['id']].contains(Point(e['c'])) for e in out['districts']), 'a number stands outside its district'

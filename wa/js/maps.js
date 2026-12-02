@@ -15,13 +15,15 @@
 // the development maps.
 //
 // THE MENU, in collapsible groups: None (the land as it is); the data maps by the file's groups, each with its name
-// and year; the congressional districts (their own colours and borders, the Filters' switch: with a data map on,
-// the districts keep their borders and numbers and the data map is the fill); and, last and folded, Development:
+// and year; the congressional districts and, beside them, the legislative districts (each set its own colours,
+// borders and numbers, and the Filters' switch; one set at a time: with a data map on, the set keeps its borders
+// and numbers and the data map is the fill); and, last and folded, Development:
 // the map's own fields in colours (ground.js's DEBUG), for whoever is building it. A slider sets how strongly the
 // fill is laid over the land.
 //
 //   makeMaps(app) -> maps
-//     app: { data, ground, overlay, filters, bar, debug(name) } (main.js; filters may come after). The page holds
+//     app: { data, ground, overlay, legislative, filters, bar, debug(name) } (main.js; filters may come after;
+//       overlay and legislative are the two sets of districts, overlay.js). The page holds
 //       #mapsBtn, #mapsMenu, #mapsBody, #mapsStrength, #mapsStrengthOut, #mapKey and #credits
 //     maps.load() -> a promise of index.json (or null without it), fetched once
 //     maps.set(id or null) -> a promise: that data map laid over the land (and any development field taken off), or none
@@ -87,7 +89,8 @@ const tractName = (geoid, counties) => {
 };
 
 export function makeMaps(app) {
-  const { data, ground } = app, ov = app.overlay;
+  const { data, ground } = app, sets = [app.overlay, app.legislative].filter(Boolean);
+  const onSet = () => sets.find((o) => o.on) || null;   // (the set of districts showing, if one is)
   const btn = $('mapsBtn'), menuEl = $('mapsMenu'), body = $('mapsBody'), key = $('mapKey');
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const counties = new Map(((data.counties && data.counties.counties) || []).map((c) => [c.fips, c.name]));
@@ -144,8 +147,8 @@ export function makeMaps(app) {
 
   // ── what lies over the land: a data map, or else the districts (overlay.js), or nothing ──
   const lay = () => {
-    if (maps.current) { if (ov) ov.set({ under: true }); ground.setOverlay(pictureOf(maps.current), maps.amount, MAPS.look); }
-    else if (ov) ov.set({ under: false }); else ground.setOverlay(null);
+    if (maps.current) { for (const o of sets) o.set({ under: true }); ground.setOverlay(pictureOf(maps.current), maps.amount, MAPS.look); }
+    else { for (const o of sets) o.set({ under: false }); if (!onSet()) ground.setOverlay(null); }
   };
   let asked = null;                                    // (the last map asked for: a slow load does not undo a later choice)
   async function set(id) {
@@ -183,7 +186,7 @@ export function makeMaps(app) {
     body.append(d);
     return d;
   };
-  const items = { maps: new Map(), fields: new Map(), none: null, districts: null };
+  const items = { maps: new Map(), fields: new Map(), none: null, districts: null, legislative: null };
   function build() {
     body.textContent = ''; items.maps.clear(); items.fields.clear();
     items.none = item('<b>None</b><small>the land as it is</small>', 'No map over the land', () => { set(null); field(null); });
@@ -201,12 +204,17 @@ export function makeMaps(app) {
         }
       }
     } else body.append(el('p', 'note', loading ? 'The data maps are not here yet.' : 'Loading the data maps&hellip;'));
-    if (ov) {
+    // the two sets of districts, each the Filters' own switch (which keeps one set on at a time)
+    const flip = (o, id) => () => { if (maps.current) { set(null); app.filters.set(id, true); } else app.filters.set(id, !o.on); };
+    if (app.overlay) {
       const d = group('Congressional districts (2022 lines)', null, false);
-      items.districts = item('<b>The ten districts</b><small>their colours, borders and numbers</small>', 'The districts in use since 2022', () => {
-        if (maps.current) { set(null); app.filters.set('districts', true); } else app.filters.set('districts', !ov.on);
-      });
+      items.districts = item('<b>The ten districts</b><small>their colours, borders and numbers</small>', 'The districts in use since 2022', flip(app.overlay, 'districts'));
       d.append(items.districts, el('p', 'note', 'With a data map on, the districts keep their borders and numbers over it.'));
+    }
+    if (app.legislative) {
+      const d = group('Legislative districts (2024 lines)', null, false);
+      items.legislative = item('<b>The 49 districts</b><small>each elects a senator and two representatives</small>', 'The legislative districts in force since 2024', flip(app.legislative, 'legislative'));
+      d.append(items.legislative, el('p', 'note', 'Point at a district, or tap it, for its people and its members.'));
     }
     const d = group('Development', null, false);
     d.append(el('p', 'note', 'The map\'s own workings, in colours, in place of the land\'s: for whoever is building it.'));
@@ -240,11 +248,21 @@ export function makeMaps(app) {
         + `${m.about ? `<p>${esc(m.about)}</p>` : ''}${m.source ? `<p class="src">${esc(m.source)}</p>` : ''}`;
       key.querySelector('.kclose').onclick = () => set(null);
       key.hidden = false;
-    } else if (ov && ov.on && !ground.debug) {
+    } else if (onSet() && onSet().kind === 'congress' && !ground.debug) {
+      const ov = onSet();
       key.innerHTML = '<button type="button" class="kclose" title="Take the districts off">&times;</button><b>Congressional districts</b><span class="kyear">2022 lines</span>'
         + `<table>${ov.legend.map((d) => `<tr><td><i class="chip" style="background:${d.colour}"></i></td><td>District ${d.id}</td><td>${d.pop == null ? '' : d.pop.toLocaleString('en-US')}</td></tr>`).join('')}`
         + `${ov.total ? `<tr class="total"><td></td><td>People, 2020</td><td>${ov.total.toLocaleString('en-US')}</td></tr>` : ''}</table>`;
       key.querySelector('.kclose').onclick = () => app.filters.set('districts', false);
+      key.hidden = false;
+    } else if (onSet() && !ground.debug) {
+      // (49 are too many for a row each: a grid of numbers in their colours)
+      const ov = onSet();
+      key.innerHTML = '<button type="button" class="kclose" title="Take the districts off">&times;</button><b>Legislative districts</b><span class="kyear">2024 lines</span>'
+        + `<div class="kgrid">${ov.legend.map((d) => `<span title="Legislative District ${d.id}${d.pop == null ? '' : `: ${d.pop.toLocaleString('en-US')} people in 2020`}"><i class="chip" style="background:${d.colour}"></i>${d.id}</span>`).join('')}</div>`
+        + `${ov.total ? `<table><tr class="total"><td></td><td>People, 2020</td><td>${ov.total.toLocaleString('en-US')}</td></tr></table>` : ''}`
+        + '<p>Each district elects one state senator and two state representatives. Point at one, or tap it, for its members.</p>';
+      key.querySelector('.kclose').onclick = () => app.filters.set('legislative', false);
       key.hidden = false;
     } else if (ground.debug) {
       const [words, note] = DEVELOPMENT[ground.debug] || [ground.debug, ''];
@@ -259,15 +277,16 @@ export function makeMaps(app) {
     if (items.none) items.none.classList.toggle('on', !m && !ground.debug);
     for (const [q, b] of items.maps) b.classList.toggle('on', q === m);
     for (const [name, b] of items.fields) b.classList.toggle('on', ground.debug === name);
-    if (items.districts) items.districts.classList.toggle('on', !!(ov && ov.on));
-    const amount = m ? maps.amount : ov ? ov.amount : maps.amount;
+    if (items.districts) items.districts.classList.toggle('on', !!app.overlay.on);
+    if (items.legislative) items.legislative.classList.toggle('on', !!app.legislative.on);
+    const ov = onSet(), amount = m ? maps.amount : ov ? ov.amount : maps.amount;
     $('mapsStrength').value = amount; $('mapsStrengthOut').textContent = `${Math.round(amount * 100)}%`;
-    $('mapsStrengthRow').hidden = !(m || (ov && ov.on));
+    $('mapsStrengthRow').hidden = !(m || ov);
     showKey();
   }
   $('mapsStrength').oninput = () => {
     const v = +$('mapsStrength').value;
-    if (maps.current) { maps.amount = v; lay(); } else if (ov) ov.set({ amount: v });
+    if (maps.current) { maps.amount = v; lay(); } else for (const o of sets) o.set({ amount: v });
     show();
   };
 

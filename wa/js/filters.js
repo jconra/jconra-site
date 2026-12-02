@@ -15,7 +15,7 @@
 // across the top); the bar keeps one menu open at a time. The key F opens and closes it, Escape closes it.
 //
 //   makeFilters(app) -> filters
-//     app: { labels, lines, overlay, trees, grass, towns, landmarks, works, stories, ground, cut, ui, bar, maps } (main.js). The page
+//     app: { labels, lines, overlay, legislative, trees, grass, towns, landmarks, works, stories, ground, cut, ui, bar, maps } (main.js). The page
 //       holds #filtersBtn, #filters and #filtersBody
 //     filters.on: { [switch id]: true | false } as they stand;   FILTERS: the groups and their switches, with the defaults
 //     filters.set(id, on): one switch turned (and remembered);   filters.setGroup(groupId, on): all of a group's
@@ -57,7 +57,8 @@ export const FILTERS = [
     ['state', 'State routes', true, 'as the camera comes down'],
   ] },
   { id: 'lines', name: 'Borders and districts', items: [
-    ['districts', 'Congressional districts', false],
+    ['districts', 'Congressional districts', false, 'the ten, 2022 lines'],
+    ['legislative', 'Legislative districts', false, 'the 49, 2024 lines: one set of districts at a time'],
     ['districtNumbers', "The districts' numbers", true, 'with the districts'],
     ['border', "Washington's border", true],
     ['legal', 'Its legal line over the water', true],
@@ -81,6 +82,7 @@ export const FILTERS = [
 ];
 const NAME_SORTS = ['cities', 'centres', 'towns', 'small', 'beyond', 'volcanoes', 'peaks', 'peakHeights', 'passes', 'passHeights', 'seas', 'bays', 'lakes', 'bigRivers', 'rivers', 'districtNumbers'];
 const DEFAULTS = Object.fromEntries(FILTERS.flatMap((g) => g.items.map(([id, , on]) => [id, on])));
+const ONE_OF = ['districts', 'legislative'];           // the two sets of districts: switching one on switches the other off
 
 // what was remembered, if anything (only switches the page knows, and only true or false)
 const recall = () => {
@@ -93,6 +95,7 @@ const keep = (on) => { try { localStorage.setItem(KEY, JSON.stringify(on)); } ca
 
 export function makeFilters(app) {
   const on = { ...DEFAULTS, ...recall() };
+  if (on.districts && on.legislative) on.legislative = false;
   const Q = new URLSearchParams(location.search);
   if (Q.has('cut')) on.neighbours = false;
   if (Q.get('style') === 'plain') on.storybook = false; else if (Q.get('style') === 'storybook') on.storybook = true;
@@ -127,6 +130,7 @@ export function makeFilters(app) {
     switch (id) {
       case 'interstate': case 'us': case 'state': app.lines.setRoadKinds({ [id]: v }); break;
       case 'districts': if (app.overlay) app.overlay.set({ on: v }); app.lines.setDistricts(v); app.labels.setDistricts(v); break;
+      case 'legislative': if (app.legislative) app.legislative.set({ on: v }); app.lines.setLegislative(v); app.labels.setLegislative(v); break;
       case 'border': app.lines.setBorder(v); break;
       case 'legal': app.lines.setLegal(v); break;
       case 'stories': if (app.stories) app.stories.setOn(v); break;
@@ -156,12 +160,13 @@ export function makeFilters(app) {
 
   function set(id, v) {
     if (!(id in DEFAULTS)) throw new Error(`The map has no filter called "${id}".`);
+    if (v && ONE_OF.includes(id)) for (const other of ONE_OF) if (other !== id && on[other]) { on[other] = false; hand(other); }   // (the other set off first: it lets go of the ground's picture)
     on[id] = !!v; hand(id); keep(on); show();
   }
   function setGroup(groupId, v) {
     const g = FILTERS.find((f) => f.id === groupId);
     if (!g) throw new Error(`The map has no group of filters called "${groupId}".`);
-    for (const [id] of g.items) { on[id] = !!v; hand(id); }
+    for (const [id] of g.items) { if (v && id === 'legislative') continue; on[id] = !!v; hand(id); }   // ('all' shows the congressional districts: one set at a time)
     keep(on); show();
   }
   function reset() {
@@ -169,7 +174,8 @@ export function makeFilters(app) {
     try { localStorage.removeItem(KEY); } catch (e) { /* no storage */ }
     apply();
   }
-  function apply() { for (const id of Object.keys(DEFAULTS)) hand(id); show(); }
+  // (the set of districts that is off is handed over before the one that is on, so it cannot take the ground's picture from it)
+  function apply() { for (const id of Object.keys(DEFAULTS).sort((a, b) => (ONE_OF.includes(a) && ONE_OF.includes(b) ? on[a] - on[b] : 0))) hand(id); show(); }
 
   // ── opening and closing, and where the button goes ──
   function open(v) {
