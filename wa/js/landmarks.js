@@ -81,7 +81,7 @@ export const LANDMARKS = {
     ring: { time: 2.6, size: [0.25, 1.4] },            // (s; orca lengths) a white ring where a whale comes up or down: how long it lasts, and how it widens
   },
   ferries: {
-    length: 1.6,                                       // (km) a ferry (a true Jumbo Mark II is 140 m)
+    length: 1.06,                                      // (km) a ferry (a true Jumbo Mark II is 140 m; 2026-12-02, to Jacob's eye: two thirds of the 1.6 it was)
     speed: 0.22,                                       // (km a second) at full speed
     dock: 7,                                           // (s) how long a ferry waits at each dock
     off: 0.3,                                          // (km) a terminal stands this far out on the water from the shore
