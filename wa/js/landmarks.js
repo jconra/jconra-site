@@ -18,7 +18,10 @@
 // FERRIES. Washington State Ferries, white and green, going back and forth on their real runs (the terminals' true
 // places, set on the water by the dock), a slow gentle curve over the water from dock to dock, easing in and out,
 // stopping at each dock a while, with a white wake behind. The ferries are double-ended, as the real ones are: they
-// never turn round.
+// never turn round. No two ever meet: each boat keeps to its lane, to the right of its run's line, so two on one run
+// pass port to port; two runs from one terminal (Colman Dock) each have their own slip along the shore; the
+// Fauntleroy, Vashon and Southworth triangle is sailed round, its boats all the same way; and every run's round is a
+// whole number of one beat, so the timetable comes round again and a check can step through all of it.
 // FARMS. Little red barns with white trim, and a silo or two, at the corners of the farm country's fields (the
 // paint's quilt: paint.js) where the land is cropped, more in the farming regions (landmarks.json's regions), a barn
 // every few km; and white wind turbines, three blades turning, along the crests of the Horse Heaven Hills and on
@@ -43,7 +46,9 @@
 //   landmarks.time: the seconds the moving things go by (moved on each frame; set it to see a moment)
 //   landmarks.placed: how many of each shape;   landmarks.tris: the triangles the last frame drew (as counted)
 //   landmarks.ms: how long the placing took (ms);   landmarks.odd: [{ what, text }] what did not fit (a path that
-//     runs aground, a dam with no water by it)
+//     runs aground, a dam with no water by it, two ferries that come too near)
+//   landmarks.ferryCheck(step = 0.1 s) -> { ok, closest (km), between: [two runs], at (s), pairs, ms }: the ferries'
+//     timetable stepped through; under ?probe it is run once and kept as landmarks.ferries
 //   LANDMARKS: every number of the look
 import * as THREE from 'three';
 import { G, X0, X1, Z0, Z1, toMap } from './proj.js';
@@ -81,11 +86,16 @@ export const LANDMARKS = {
     ring: { time: 2.6, size: [0.25, 1.4] },            // (s; orca lengths) a white ring where a whale comes up or down: how long it lasts, and how it widens
   },
   ferries: {
-    length: 1.06,                                      // (km) a ferry (a true Jumbo Mark II is 140 m; 2026-12-02, to Jacob's eye: two thirds of the 1.6 it was)
-    speed: 0.22,                                       // (km a second) at full speed
-    dock: 7,                                           // (s) how long a ferry waits at each dock
+    length: 0.7,                                       // (km) a ferry (a true Jumbo Mark II is 140 m; 2026-12-02, to Jacob's eye: 1.6, then 1.06, then this)
+    speed: 0.22,                                       // (km a second) on average over a crossing (it eases out and in, so twice this at its fastest)
+    dock: 7,                                           // (s) how long a ferry waits at each dock, at the least
+    beat: 20,                                          // (s) every run's whole round is stretched (its waits a little longer) to a whole number of these, so the
+                                                       //   timetable as a whole comes round again and can be checked through (below)
     off: 0.3,                                          // (km) a terminal stands this far out on the water from the shore
-    wake: { length: 1.75, width: 0.6 },                // (km) the wake at full speed (two thirds, with the ferries)
+    lane: 0.4,                                         // (km) a boat keeps this far to the right of its run's line, so two boats on one run pass port to port ...
+    ease: 1.5,                                         // (km) ... coming over to it over this far from each dock (less where the water is narrower)
+    room: 0.15,                                        // (km) a boat keeps at least this far off the shore when it keeps to its lane
+    wake: { length: 1.15, width: 0.4 },                // (km) the wake at full speed (with the ferries)
   },
   farms: {
     chance: [0.05, 0.0125],                            // (2026-12-02, to Jacob's eye: was 0.1, 0.025; half as many barns)
@@ -114,7 +124,7 @@ export const LANDMARKS = {
   far: {
     fall: 2.5,                                         // how fast the barns thin with distance past `keep`
     px: 2,                                             // (CSS px) a thing shorter than this on screen is not drawn (it grows in from here to 1.6 times it)
-    lift: { dams: [1, 0], orcas: [1.5, 10], ferries: [1.6, 12], farms: [1.8, 8] },   // (2026-12-02: orcas and ferries were 2.2 and 2.6 times from far off and read as giants beside the cranes)
+    lift: { dams: [1, 0], orcas: [1.5, 10], ferries: [1.4, 10], farms: [1.8, 8] },   // (2026-12-02: orcas and ferries were 2.2 and 2.6 times from far off and read as giants beside the cranes; the ferries then 1.6)
       // a thing lower on screen than the second (CSS px) is drawn bigger, up to the first times
     ease: 0.35,                                        // (s) how quickly the share of barns kept follows the camera
   },
@@ -138,14 +148,17 @@ export const LANDMARKS = {
     { name: 'Puget Sound', n: 6, loop: [[-122.455, 47.88], [-122.47, 47.76], [-122.465, 47.66], [-122.45, 47.57], [-122.43, 47.55], [-122.43, 47.64], [-122.435, 47.74], [-122.43, 47.86]] },
     { name: 'Admiralty Inlet', n: 3, loop: [[-122.70, 48.12], [-122.64, 48.04], [-122.57, 47.96], [-122.52, 47.92], [-122.58, 47.98], [-122.66, 48.06]] },
   ],
-  // THE FERRY RUNS: their docks (longitude, latitude) in order, the way between them, how many boats, and a word
+  // THE FERRY RUNS: their docks (longitude, latitude, and where two runs share a terminal the km their own slip is moved
+  // along the shore, + to the north, or the east where the shore runs east and west) in order, the way between them, how
+  // many boats, and a word. A run goes out and back, its boats keeping to their lanes; a round (round: true) goes on
+  // from its last dock to its first, its boats all the same way round, so they need no lanes
   routes: [
-    { name: 'Seattle – Bainbridge Island', boats: 2, stops: [[-122.3385, 47.6025], [-122.5106, 47.6229]], via: [[[-122.42, 47.607]]], note: 'The busiest run in the system: 35 minutes across Elliott Bay and the Sound to Winslow.' },
-    { name: 'Seattle – Bremerton', boats: 1, stops: [[-122.3385, 47.6025], [-122.6247, 47.5622]], via: [[[-122.42, 47.590], [-122.48, 47.574], [-122.53, 47.578], [-122.555, 47.587], [-122.585, 47.585], [-122.605, 47.570]]], note: 'An hour across the Sound and through the narrow Rich Passage to the Navy yard town.' },
+    { name: 'Seattle – Bainbridge Island', boats: 2, stops: [[-122.3385, 47.6025, 0.6], [-122.5106, 47.6229]], via: [[[-122.39, 47.612], [-122.45, 47.617]]], note: 'The busiest run in the system: 35 minutes across Elliott Bay and the Sound to Winslow.' },
+    { name: 'Seattle – Bremerton', boats: 1, stops: [[-122.3385, 47.6025, -0.6], [-122.6247, 47.5622]], via: [[[-122.39, 47.589], [-122.44, 47.581], [-122.48, 47.574], [-122.53, 47.578], [-122.555, 47.587], [-122.585, 47.585], [-122.605, 47.570]]], note: 'An hour across the Sound and through the narrow Rich Passage to the Navy yard town.' },
     { name: 'Edmonds – Kingston', boats: 1, stops: [[-122.3853, 47.8133], [-122.4943, 47.7961]], via: [[[-122.44, 47.809]]], note: 'Half an hour across the Sound: the way to the Kitsap and Olympic peninsulas from the north end.' },
     { name: 'Mukilteo – Clinton', boats: 1, stops: [[-122.3047, 47.9497], [-122.3517, 47.9750]], via: [[]], note: 'Twenty minutes across Possession Sound to Whidbey Island.' },
-    { name: 'Fauntleroy – Vashon – Southworth', boats: 1, stops: [[-122.3962, 47.5232], [-122.4636, 47.5108], [-122.4956, 47.5130]], via: [[[-122.43, 47.515]], [[-122.48, 47.508]]], note: 'The triangle route from West Seattle to Vashon Island and the Kitsap shore.' },
-    { name: 'Anacortes – San Juan Islands', boats: 2, stops: [[-122.6797, 48.5070], [-122.8826, 48.5706], [-122.9437, 48.5973], [-123.0137, 48.5357]], via: [[[-122.74, 48.512], [-122.80, 48.527], [-122.85, 48.552]], [[-122.915, 48.588]], [[-122.985, 48.595], [-123.01, 48.575], [-123.005, 48.55]]], note: 'Through the islands by Thatcher Pass and Harney Channel: Lopez, Orcas and Friday Harbor.' },
+    { name: 'Fauntleroy – Vashon – Southworth', boats: 2, round: true, stops: [[-122.3962, 47.5232], [-122.4636, 47.5108], [-122.4956, 47.5130]], via: [[[-122.43, 47.515]], [[-122.48, 47.508]], [[-122.475, 47.522], [-122.44, 47.527]]], note: 'The triangle route from West Seattle to Vashon Island and the Kitsap shore.' },
+    { name: 'Anacortes – San Juan Islands', boats: 1, stops: [[-122.6797, 48.5070], [-122.8826, 48.5706], [-122.9437, 48.5973], [-123.0137, 48.5357]], via: [[[-122.74, 48.512], [-122.80, 48.527], [-122.85, 48.552]], [[-122.915, 48.588]], [[-122.985, 48.595], [-123.01, 48.575], [-123.005, 48.55]]], note: 'Through the islands by Thatcher Pass and Harney Channel: Lopez, Orcas and Friday Harbor.' },
     { name: 'Port Townsend – Coupeville', boats: 1, stops: [[-122.7600, 48.1123], [-122.6727, 48.1590]], via: [[[-122.72, 48.14]]], note: 'Half an hour across Admiralty Inlet, where the tide runs hard, to Keystone on Whidbey Island.' },
     { name: 'Point Defiance – Tahlequah', boats: 1, stops: [[-122.5145, 47.3060], [-122.5070, 47.3326]], via: [[]], note: 'Fifteen minutes across Dalco Passage from Tacoma to the south end of Vashon Island.' },
   ],
@@ -655,37 +668,90 @@ export function makeLandmarks(app) {
   // ════ FERRIES ════
   const F = L.ferries, boats = [];
   const dock = (x, z) => { for (let k = 0; k < 80 && water.sdfAt(x, z) > -F.off; k++) { const [gx, gz] = grad(x, z); x -= gx * 0.05; z -= gz * 0.05; } return [x, z]; };
+  // a terminal's slip: on the water by the dock, moved along the shore (+ north, or east) where it shares the terminal
+  const slip = ([lon, lat, along = 0]) => {
+    let [x, z] = dock(...toMap(lon, lat));
+    if (!along) return [x, z];
+    const [gx, gz] = grad(x, z);
+    let tx = -gz, tz = gx;
+    if (tz > 0.2 || (Math.abs(tz) <= 0.2 && tx < 0)) { tx = -tx; tz = -tz; }
+    return dock(x + tx * along, z + tz * along);
+  };
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   for (const [r, route] of L.routes.entries()) {
-    const stops = route.stops.map((ll) => dock(...toMap(...ll)));
+    const stops = route.stops.map(slip);
+    if (route.round) stops.push(stops[0]);
     // each leg its own path, so the docks are kept where they are
     const legs = [];
     for (let k = 0; k + 1 < stops.length; k++) legs.push(path([stops[k], ...(route.via[k] || []).map((v) => toMap(...v)), stops[k + 1]], { margin: 0.25, name: `${route.name} (leg ${k + 1})` }));
-    const time = legs.map((l) => l.len / F.speed + F.dock), cycle = 2 * time.reduce((a, b) => a + b, 0);
-    for (let b = 0; b < route.boats; b++) boats.push({ route, legs, time, cycle, offset: (cycle * b) / route.boats + cycle * hash(r, b, 50), seed: hash(r, b, 51), mark: { what: 'ferry', it: { name: route.name, note: route.note }, x: stops[0][0], y: 0.3, z: stops[0][1], on: true } });
+    // the legs in the order sailed (out and back, or round), each a wait at its dock and then the crossing
+    const ways = route.round ? legs.map((leg) => ({ leg, dir: 1 })) : [...legs.map((leg) => ({ leg, dir: 1 })), ...legs.map((leg) => ({ leg, dir: -1 })).reverse()];
+    const sailed = ways.reduce((a, w) => a + w.leg.len / F.speed + F.dock, 0), beats = Math.ceil(sailed / F.beat), wait = F.dock + (beats * F.beat - sailed) / ways.length;
+    for (const w of ways) { w.run = w.leg.len / F.speed; w.time = w.run + wait; }
+    const cycle = beats * F.beat, phase = F.beat * Math.floor(beats * hash(r, 0, 50));
+    for (let b = 0; b < route.boats; b++) boats.push({ route, ways, wait, cycle, beats, lanes: !route.round, offset: phase + (cycle * b) / route.boats, seed: hash(r, b, 51), name: route.name, mark: { what: 'ferry', it: { name: route.name, note: route.note }, x: stops[0][0], y: 0.3, z: stops[0][1], on: true } });
   }
   const ferryMesh = instanced(S.ferry, material('ferries'), boats.length, 'ferries');
   const wakeMesh = new THREE.InstancedMesh(wakeShape(), glow(), Math.max(1, boats.length));
   wakeMesh.frustumCulled = false; wakeMesh.name = 'ferry wakes'; group.add(wakeMesh);
   boats.forEach((b, i) => { ferryMesh.geometry.attributes.aLm.array.set([0, b.seed, 0, 1], 4 * i); wakeMesh.setColorAt(i, new THREE.Color(0, 0, 0)); landmarks.marks.push(b.mark); });
   landmarks.placed.ferries = boats.length;
-  // where a boat is at a time: out along its legs and back, waiting at each dock; its way (dx, dz) and speed (0..1)
+  // where a boat is at a time: [x, z, dx, dz, speed 0..1], dx, dz the way it heads. At a dock it waits, turning
+  // (the short way: a ferry is the same at both ends) from the way it came in to the way it will go out; under way
+  // it keeps to its lane, to the right of its line, coming over to it away from the docks where the water has room
+  const smooth = (g) => g * g * (3 - 2 * g);
+  const ahead = (w, d) => { const [x, z, dx, dz] = w.leg.at(d); return [x, z, dx * w.dir, dz * w.dir]; };
   function boatAt(b, t) {
     let u = ((t + b.offset) % b.cycle + b.cycle) % b.cycle;
-    const n = b.legs.length, order = [];
-    for (let k = 0; k < n; k++) order.push([k, 1]);
-    for (let k = n - 1; k >= 0; k--) order.push([k, -1]);
-    for (const [k, dir] of order) {
-      const T = b.time[k];
-      if (u < T) {
-        const run = T - F.dock, leg = b.legs[k];
-        if (u < F.dock) { const d = dir > 0 ? 0 : leg.len; const [x, z, dx, dz] = leg.at(d); return [x, z, dx * dir, dz * dir, 0]; }
-        const v = (u - F.dock) / run, e = v - Math.sin(2 * Math.PI * v) / (2 * Math.PI), d = dir > 0 ? e * leg.len : (1 - e) * leg.len;
-        const [x, z, dx, dz] = leg.at(d);
-        return [x, z, dx * dir, dz * dir, (1 - Math.cos(2 * Math.PI * v)) / 2];
+    const n = b.ways.length;
+    for (let k = 0; k < n; k++) {
+      const w = b.ways[k], len = w.leg.len;
+      if (u >= w.time) { u -= w.time; continue; }
+      if (u < b.wait) {
+        const [x, z, dx, dz] = ahead(w, w.dir > 0 ? 0 : len), p = b.ways[(k - 1 + n) % n], [, , px, pz] = ahead(p, p.dir > 0 ? p.leg.len : 0);
+        const a1 = Math.atan2(dz, dx), a0 = Math.atan2(pz, px);
+        let turn = a1 - a0;
+        turn -= Math.PI * Math.round(turn / Math.PI);
+        const a = a0 + turn * smooth(u / b.wait);
+        return [x, z, Math.cos(a), Math.sin(a), 0];
       }
-      u -= T;
+      const v = (u - b.wait) / w.run, e = v - Math.sin(2 * Math.PI * v) / (2 * Math.PI), d = w.dir > 0 ? e * len : (1 - e) * len;
+      let [x, z, dx, dz] = ahead(w, d);
+      if (b.lanes) {
+        let off = F.lane * smooth(clamp(Math.min(d, len - d) / F.ease, 0, 1));
+        const rx = -dz, rz = dx;
+        while (off > 0 && water.sdfAt(x + rx * off, z + rz * off) > -F.room) off -= 0.05;
+        if (off > 0) { x += rx * off; z += rz * off; }
+      }
+      return [x, z, dx, dz, (1 - Math.cos(2 * Math.PI * v)) / 2];
     }
-    const [x, z, dx, dz] = b.legs[0].at(0); return [x, z, dx, dz, 0];
+    const [x, z, dx, dz] = ahead(b.ways[0], 0); return [x, z, dx, dz, 0];
+  }
+  // THE FERRIES' CHECK (run by the probe): the timetable stepped through a whole round of each pair of boats whose ways
+  // come near each other, the nearest any two come (km, centre to centre): no two may come within a ferry's length
+  landmarks.ferryCheck = (step = 0.1) => {
+    const t0 = performance.now(), boxes = boats.map((b) => {
+      const box = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const w of b.ways) for (const [x, z] of w.leg.pts) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); }
+      return box;
+    });
+    const reach = 2 * F.lane + F.length;
+    let closest = Infinity, between = null, when = 0, pairs = 0;
+    for (let i = 0; i < boats.length; i++) for (let j = i + 1; j < boats.length; j++) {
+      const A = boxes[i], B = boxes[j];
+      if (A[0] - reach > B[2] || B[0] - reach > A[2] || A[1] - reach > B[3] || B[1] - reach > A[3]) continue;
+      const round = F.beat * (boats[i].beats * boats[j].beats) / gcd(boats[i].beats, boats[j].beats);
+      pairs++;
+      for (let t = 0; t < round; t += step) {
+        const p = boatAt(boats[i], t), q = boatAt(boats[j], t), d = far(p[0] - q[0], p[1] - q[1]);
+        if (d < closest) { closest = d; between = [boats[i].name, boats[j].name]; when = t; }
+      }
+    }
+    return { ok: closest >= F.length, closest: +closest.toFixed(3), between, at: +when.toFixed(1), pairs, ms: Math.round(performance.now() - t0) };
+  };
+  if (/[?&]probe\b/.test(location.search)) {
+    landmarks.ferries = landmarks.ferryCheck();
+    if (!landmarks.ferries.ok) odd('ferries', `${landmarks.ferries.between.join(' and ')}: two ferries come ${landmarks.ferries.closest} km apart at ${landmarks.ferries.at} s, under a ferry's length`);
   }
   const wakeCol = new THREE.Color();
   function moveFerries(t, show) {
@@ -835,7 +901,7 @@ export function makeLandmarks(app) {
   let placedFor = -1;
   function place() {
     const t0 = performance.now();
-    landmarks.odd = landmarks.odd.filter((o) => o.what === 'path');
+    landmarks.odd = landmarks.odd.filter((o) => o.what === 'path' || o.what === 'ferries');
     placeDams(); buildDams(); placeFarms(); buildFarms();
     placedFor = land.version; landmarks.ms = Math.round(performance.now() - t0);
   }
