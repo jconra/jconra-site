@@ -42,6 +42,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import { twoFingers } from './touch.js';
 import { makeCut } from './cut.js';
 import { makeGlide } from './glide.js';
+import { makeStadiums } from './stadiums.js';
 import { chooseTier } from '../../src/quality.js';
 import { G, X0, X1, Z0, Z1 } from './proj.js';
 import { clamp } from './fields.js';
@@ -302,7 +303,9 @@ try {
   app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
   app.towns = makeTowns(app);                                         // (the people as little houses, blocks and towers: towns.js)
   app.landmarks = makeLandmarks(app);                                 // (the dams, orcas, ferries, barns and wind turbines: landmarks.js)
+  app.stadiums = makeStadiums(app);                                   // (Lumen Field and T-Mobile Park: stadiums.js; before works.js, which keeps its ground clear)
   app.works = makeWorks(app);                                         // (the airports, the industry and the ports: works.js)
+  app.works.marks.push(...app.stadiums.marks);                        // (the stadiums' cards, by works.js's own way: hover.js reads its marks)
   app.bar = makeBar(app);                                              // (the menus along the top, and the Views: bar.js)
   app.ui = makeUI(app);
   app.maps = makeMaps(app);                                            // (the Maps menu, and a data map over the land: maps.js)

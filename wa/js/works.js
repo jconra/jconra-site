@@ -536,7 +536,7 @@ export function makeWorks(app) {
     }
   };
   const inRect = (r, x, z) => { const dx = x - r[0], dz = z - r[1], s = dx * r[2] + dz * r[3], t = -dx * r[3] + dz * r[2]; return Math.abs(s) <= r[4] && Math.abs(t) <= r[5]; };
-  const kept = (x, z) => { const l = clearBy.get(cellOf(x, z)); return !!l && l.some((r) => inRect(r, x, z)); };
+  const kept = (x, z) => { const l = clearBy.get(cellOf(x, z)); return (!!l && l.some((r) => inRect(r, x, z))) || (!!app.stadiums && app.stadiums.rects.some((r) => (x - r.x) ** 2 + (z - r.z) ** 2 < r.r * r.r)); };   // (the stadiums' ground too: stadiums.js, made before this)
   const pad = 0.08;
   for (const p of fields) {
     for (const r of p.rw) keepRect(r.mx, r.mz, r.ux, r.uz, r.L / 2 + pad, r.w / 2 + pad);
