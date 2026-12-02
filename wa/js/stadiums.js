@@ -114,14 +114,14 @@ function market(C) {
       quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], top);
     };
     // the hall: one long low building along the street (x), the water on its +z side
-    box(-0.09, 0.09, -0.3, 0.05, -0.035, 0.05, C.marketWall, C.marketRoof);
+    box(-0.09, 0.09, -0.3, 0.05, -0.01, 0.025, C.marketWall, C.marketRoof);   // (narrow: a long thin hall along the street, as the real one is)
     // the sign on the roof at the corner: two posts and a wide orange board facing the street (-z)
-    for (const x of [-0.06, -0.02]) box(x - 0.002, x + 0.002, 0.05, 0.075, -0.02, -0.016, C.signPost, C.signPost);
-    box(-0.08, 0.0, 0.068, 0.1, -0.024, -0.014, C.sign, C.sign);
+    for (const x of [-0.06, -0.02]) box(x - 0.002, x + 0.002, 0.05, 0.075, 0.004, 0.008, C.signPost, C.signPost);
+    box(-0.08, 0.0, 0.068, 0.1, 0.002, 0.01, C.sign, C.sign);
     // the piers out into the bay below, on their piles
     for (const x of [-0.07, -0.01, 0.05]) {
-      box(x - 0.012, x + 0.012, -0.05, 0.006, 0.07, 0.17, C.pier, C.pier);
-      box(x - 0.016, x + 0.016, -0.05, 0.02, 0.15, 0.175, C.marketWall, C.marketRoof);   // (a shed at its end)
+      box(x - 0.012, x + 0.012, -0.05, 0.006, 0.025, 0.145, C.pier, C.pier);   // (from the hall's seaward wall out into the bay)
+      box(x - 0.016, x + 0.016, -0.05, 0.02, 0.125, 0.15, C.marketWall, C.marketRoof);   // (a shed at its end)
     }
   });
 }
