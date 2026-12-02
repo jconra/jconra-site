@@ -85,7 +85,7 @@ export const LANDMARKS = {
     speed: 0.22,                                       // (km a second) at full speed
     dock: 7,                                           // (s) how long a ferry waits at each dock
     off: 0.3,                                          // (km) a terminal stands this far out on the water from the shore
-    wake: { length: 2.6, width: 0.9 },                 // (km) the wake at full speed
+    wake: { length: 1.75, width: 0.6 },                // (km) the wake at full speed (two thirds, with the ferries)
   },
   farms: {
     chance: [0.05, 0.0125],                            // (2026-12-02, to Jacob's eye: was 0.1, 0.025; half as many barns)
