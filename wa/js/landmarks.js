@@ -319,10 +319,12 @@ function makeShapes() {
     barn: shape(({ prism, quad, V }) => {
       prism(-0.5, 0.5, [[-0.5, 0], [-0.5, 0.55], [-0.36, 0.84], [0, 1], [0.36, 0.84], [0.5, 0.55], [0.5, 0]], [P.barn, P.barnRoof, P.barnRoof, P.barnRoof, P.barnRoof, P.barn, P.barn], P.barn);
       for (const s of [-1, 1]) {
-        const e = s * 0.505, f = (y0, y1, z0, z1, c) => (s > 0 ? quad(V(e, y0, z1), V(e, y0, z0), V(e, y1, z0), V(e, y1, z1), c) : quad(V(e, y0, z0), V(e, y0, z1), V(e, y1, z1), V(e, y1, z0), c));
-        f(0, 0.44, -0.22, 0.22, P.trim); f(0.04, 0.4, -0.17, 0.17, P.barn); f(0.62, 0.76, -0.08, 0.08, P.trim);
+        // (each layer stands clear of the one behind it, so they never fight for the same depth: the trim out from the
+        // wall, the red door panel out from the trim round it; a barn is small, so the steps are a few hundredths)
+        const out = (d) => s * (0.5 + d), f = (y0, y1, z0, z1, c, d = 0.02) => { const e = out(d); return s > 0 ? quad(V(e, y0, z1), V(e, y0, z0), V(e, y1, z0), V(e, y1, z1), c) : quad(V(e, y0, z0), V(e, y0, z1), V(e, y1, z1), V(e, y1, z0), c); };
+        f(0, 0.44, -0.22, 0.22, P.trim); f(0.04, 0.4, -0.17, 0.17, P.barn, 0.04); f(0.62, 0.76, -0.08, 0.08, P.trim);
         f(0, 0.55, 0.44, 0.5, P.trim); f(0, 0.55, -0.5, -0.44, P.trim);
-        quad(V(-0.51, 0.53, s * 0.505), V(0.51, 0.53, s * 0.505), V(0.51, 0.59, s * 0.505), V(-0.51, 0.59, s * 0.505), P.trim);
+        quad(V(-0.52, 0.53, s * 0.52), V(0.52, 0.53, s * 0.52), V(0.52, 0.59, s * 0.52), V(-0.52, 0.59, s * 0.52), P.trim);
       }
     }),
     // a silo: a cylinder under a dome (white: its colour is the instance's). 1 across, 1 high
