@@ -5,7 +5,9 @@
 // and feet, its range, and its note when that is short. A pass: its highway and height. A dam: its river, its lake
 // and its note; a waterfall: its note; a ferry: its run. A lake, a river, a sea: its name, and for a lake its area
 // and whether it is a reservoir. And with the districts on, a district: its number and the people counted in it. A
-// name written on the map gives the card of what it names.
+// name written on the map gives the card of what it names. With a data map on (maps.js), every card on the land also
+// gives the value of the census tract under the pointer ("Median household income, 2018-2022: $84,250"), and
+// the land itself, where nothing else is, gives the tract's own card.
 //
 // HOW WHAT IS UNDER THE POINTER IS FOUND, CHEAPLY. First the names showing on the map (labels.js keeps each one's
 // box on the screen), then the peaks and passes by their marks on the screen (a hundred or so points projected), and
@@ -23,7 +25,7 @@
 // room above), never over it, and it follows that spot as the map moves; a tap on nothing, or Escape, hides it.
 //
 //   makeHover(app) -> hover
-//     app: { camera, renderer, data, water, land, mesh, labels, towns, landmarks, overlay, cut, onFrame } (main.js). The page holds #card
+//     app: { camera, renderer, data, water, land, mesh, labels, towns, landmarks, overlay, maps, cut, onFrame } (main.js). The page holds #card
 //     hover.at(x, y, touch = false) -> { what, name } or null: the card for whatever is at that point of the window
 //       (CSS px) put up now, as a pointer or a tap there would (for the probe);   hover.hide()
 //     hover.shown: { what, name } of the card up now, or null;   CARD: every number of how it behaves
@@ -222,6 +224,7 @@ export function makeHover(app) {
       case 'dam': return [it.name, `Dam${it.river ? ` on the ${it.river}` : ''}${it.lake ? `, holding ${/^Lake /.test(it.lake) ? '' : 'the '}${it.lake}` : ''}`, it.note ? p(esc(it.note), 'more') : ''];
       case 'falls': return [it.name, 'Waterfall', it.note ? p(esc(it.note), 'more') : ''];
       case 'ferry': return [it.name, 'Washington State Ferries', it.note ? p(esc(it.note), 'more') : ''];
+      case 'tract': return [it.name, 'Census tract, 2020 lines', ''];
       case 'district': {
         const colour = app.overlay && app.overlay.colours[it.id];
         return [`District ${it.id}`, 'Congressional district, as drawn since 2022', p(`${colour ? `<i class="chip" style="background:${colour}"></i>` : ''}<em>${pops[it.id] != null ? fmt(pops[it.id]) : '?'}</em> people in ${year}`)];
@@ -234,10 +237,11 @@ export function makeHover(app) {
   let current = null, pin = null;                     // (pin: the spot a tap showed the card for, [x, z] on the ground, followed as the map moves)
   const show = (found, sx, sy, touch) => {
     if (!found) { hide(); return null; }
-    const key = `${found.what}:${found.it.name || found.it.id}`;
+    const value = found.value, key = `${found.what}:${found.it.name || found.it.id}|${value ? `${value.map.id}:${value.tract}` : ''}`;
     if (key !== current) {
-      const [title, kind, rest] = words(found);
-      card.innerHTML = `<b>${esc(title)}</b><span class="kind">${esc(kind)}</span>${rest}`;
+      const [title, kind, rest] = words(found), m = value && value.map;
+      const told = value ? `<p class="value">${esc(m.name)}${m.year ? `, ${esc(m.year)}` : ''}: <em>${esc(value.text)}</em></p>` : '';
+      card.innerHTML = `<b>${esc(title)}</b><span class="kind">${esc(kind)}</span>${rest}${told}`;
       current = key; hover.shown = { what: found.what, name: found.what === 'district' ? `District ${found.it.id}` : found.it.name };
     }
     card.classList.add('on');
@@ -259,8 +263,15 @@ export function makeHover(app) {
     card.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   };
   function hide() { card.classList.remove('on'); current = null; pin = null; hover.shown = null; }
+  // the data map's value at the ground under the point (a second march down to the ground, only while a map is on)
+  const valued = (found, sx, sy) => {
+    if (!app.maps || !app.maps.current || (found && !['place', 'tract', 'district', 'peak', 'pass', 'group'].includes(found.what))) return found;
+    const g = ground(sx, sy), value = g && !gone(g.x, g.z) && water.kindAt(g.x, g.z) !== KIND.sea && water.kindAt(g.x, g.z) !== KIND.lake ? app.maps.valueAt(g.x, g.z) : null;
+    if (!value) return found;
+    return found ? { ...found, value } : { what: 'tract', it: { name: value.name, id: value.geoid }, value };
+  };
   function pickAt(sx, sy, touch = false) {
-    const found = find(sx, sy), shown = show(found, sx, sy, touch);
+    const found = valued(find(sx, sy), sx, sy), shown = show(found, sx, sy, touch);
     if (shown && touch) { const g = ground(sx, sy); pin = g ? [g.x, g.z, sx, sy] : null; }
     return shown;
   }

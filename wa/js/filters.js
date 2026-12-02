@@ -1,6 +1,6 @@
-// THE FILTERS: a button on the map that opens a panel of switches, one for every kind of thing the map can show, in
+// THE FILTERS: a button in the bar along the top (bar.js) that opens a menu of switches, one for every kind of thing the map can show, in
 // groups (the stories' pins, places' names, the mountains', the waters', the highways, the borders and districts, what stands on the
-// land, the landmarks), each group with a way to show all of it or hide all of it. Out of the box little is written on the map: the
+// land with the mountains' look, the landmarks), each group with a way to show all of it or hide all of it. Out of the box little is written on the map: the
 // big cities and the capital, the volcanoes (with Mount Olympus) without their heights, the ocean, the Strait and the
 // Sound, the Columbia and the Snake; the rest is a switch away, and every place is told of by pointing at it anyway
 // (hover.js). Jacob: "it would be better if there is less written on the map, but things like city names would be
@@ -8,23 +8,21 @@
 //
 // REMEMBERED. The switches are kept for the visitor in the browser (localStorage, when it can be had: without it the
 // page starts from the defaults every time), and the cut at the state's line is also kept in the address (?cut), so a
-// link opens cut. The address wins over what was remembered.
+// link opens cut, as is the mountains' look (?style=plain with Storybook peaks off: ui.js). The address wins over
+// what was remembered.
 //
-// WHERE. On a desktop the button sits in the map's bottom left corner and the panel opens over the map above it; on a
-// phone (the site's 700 px) the button sits at the left just above the settings sheet, and the panel opens as a sheet
-// along the bottom. The key F opens and closes it, Escape closes it.
+// WHERE. The button is the third in the bar along the top, and the menu opens under it (on a phone, as a sheet
+// across the top); the bar keeps one menu open at a time. The key F opens and closes it, Escape closes it.
 //
 //   makeFilters(app) -> filters
-//     app: { labels, lines, overlay, trees, grass, towns, landmarks, stories, ground, cut, ui } (main.js). The page holds #filtersBtn, #filters
-//       and #filtersBody
+//     app: { labels, lines, overlay, trees, grass, towns, landmarks, stories, ground, cut, ui, bar, maps } (main.js). The page
+//       holds #filtersBtn, #filters and #filtersBody
 //     filters.on: { [switch id]: true | false } as they stand;   FILTERS: the groups and their switches, with the defaults
 //     filters.set(id, on): one switch turned (and remembered);   filters.setGroup(groupId, on): all of a group's
 //     filters.reset(): every switch back to its default;   filters.apply(): every switch handed to the map again (main.js
 //       does this once the map is made, after the address has had its say)
-//     filters.open(on): the panel opened or closed;   filters.place(): the button put where the window has room for it
-//       (main.js's fit calls it)
+//     filters.open(on): the menu opened or closed
 const $ = (id) => document.getElementById(id);
-const PHONE = 700;                                     // (px) the site's one breakpoint (ui.js says the same)
 const KEY = 'jconra.wa.filters';                       // where the switches are remembered (localStorage)
 
 // every switch: [id, words, on by default, a note under it (or none)]
@@ -68,6 +66,7 @@ export const FILTERS = [
     ['trees', 'Trees', true],
     ['grass', 'Grass', true],
     ['buildings', "Towns' buildings", true],
+    ['storybook', 'Storybook peaks', true, 'off: plain relief, the mountains as they truly stand, made toy-tall'],
     ['clouds', "Clouds' shadows", true],
     ['neighbours', 'The land beyond Washington', true, 'off: the map cut at the state line'],
   ] },
@@ -92,8 +91,10 @@ const keep = (on) => { try { localStorage.setItem(KEY, JSON.stringify(on)); } ca
 
 export function makeFilters(app) {
   const on = { ...DEFAULTS, ...recall() };
-  if (new URLSearchParams(location.search).has('cut')) on.neighbours = false;
-  const filters = { on, set, setGroup, reset, apply, open, place };
+  const Q = new URLSearchParams(location.search);
+  if (Q.has('cut')) on.neighbours = false;
+  if (Q.get('style') === 'plain') on.storybook = false; else if (Q.get('style') === 'storybook') on.storybook = true;
+  const filters = { on, set, setGroup, reset, apply, open };
   const btn = $('filtersBtn'), panel = $('filters'), body = $('filtersBody');
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -131,6 +132,7 @@ export function makeFilters(app) {
       case 'grass': if (app.grass) app.grass.setOn(v); break;
       case 'buildings': if (app.towns) app.towns.setOn(v); break;
       case 'dams': case 'orcas': case 'ferries': case 'farms': if (app.landmarks) app.landmarks.setOn(id, v); break;
+      case 'storybook': if (app.ui) app.ui.choose(v ? 'storybook' : 'plain'); break;
       case 'clouds': app.ground.setClouds(v ? 1 : 0); break;
       case 'neighbours': if (app.cut.on !== !v) app.cut.set(!v); address(); break;
       default: break;
@@ -146,6 +148,7 @@ export function makeFilters(app) {
   const show = () => {
     for (const [id, box] of Object.entries(boxes)) box.checked = on[id];
     if (app.ui) app.ui.show();
+    if (app.maps) app.maps.show();
   };
 
   function set(id, v) {
@@ -169,6 +172,7 @@ export function makeFilters(app) {
   function open(v) {
     panel.hidden = !v; btn.setAttribute('aria-expanded', String(!!v));
     btn.classList.toggle('on', !!v);
+    if (v && app.bar) app.bar.opened('filters');
     app.labels.setAllow({});                           // (the names are gone through again: none is left under the panel)
   }
   btn.onclick = () => open(panel.hidden);
@@ -178,12 +182,7 @@ export function makeFilters(app) {
     if (e.key === 'f' || e.key === 'F') open(panel.hidden);
     else if (e.key === 'Escape' && !panel.hidden) open(false);
   });
-  // (on a phone, just above the settings sheet, however far it is open)
-  function place() {
-    if (innerWidth > PHONE) { btn.style.bottom = ''; return; }
-    const sheet = $('panel'), top = sheet ? sheet.getBoundingClientRect().top : innerHeight;
-    btn.style.bottom = `${Math.max(12, innerHeight - top + 10)}px`;
-  }
-  open(false); place();
+  if (app.bar) app.bar.add('filters', { btn, panel, set: open });
+  open(false);
   return filters;
 }

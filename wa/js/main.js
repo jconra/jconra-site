@@ -4,7 +4,7 @@
 // (sky.js), and keeps the range styles (ranges/) so that they switch live. Everything else is handed the `app` made
 // here and asks it for what it needs:
 //
-//   app = { renderer, scene, camera, controls, tier, quality, data, water, land, mesh, ground, sky, ui, overlay,
+//   app = { renderer, scene, camera, controls, tier, quality, data, water, land, mesh, ground, sky, ui, bar, maps, overlay,
 //           lines, labels, styles, style, dressed, views, setStyle(id), view(specOrName), fly(specOrName), fit(),
 //           debug(name), onFrame(fn), render() }
 //     tier: 'potato' | 'normal' | 'gaming' (TIER_SET says what each means here); quality: /src/quality.js's own
@@ -19,7 +19,7 @@
 //       pitch (degrees down from level: 90 is straight down), turn (degrees clockwise from north that the camera
 //       faces: 0 north, 90 east) }, and may say wide (km that must fit across the part of the window the panel
 //       leaves free: the camera backs off until they do). The named ones are VIEWS below, and app.views; those
-//       with a `name` are offered in the panel
+//       with a `name` are offered in the Views menu (bar.js)
 //     fly(specOrName, seconds = CAMERA.fly): the same, but the camera glides there
 //     fit(): the camera's picture fitted to the window again, centred in the part the panel leaves free (ui.covers)
 //     overlay, lines, labels, trees: the districts' picture (overlay.js; null without districts), the lines on the ground
@@ -28,12 +28,13 @@
 //     filters, hover: the switches of what the map shows (filters.js, remembered for the visitor), and the card that
 //       says what is under the pointer (hover.js)
 //     stories: the stories' pins, their menu and the panel a story is read in (stories.js), or null without stories.json
+//     bar: the row of menus along the top (bar.js);   maps: the Maps menu and the data map over the land (maps.js)
 //     debug(name or null): one of the map's fields shown in colours (ground.js's DEBUG), or the map again
 //     onFrame(fn) -> a function that stops it: fn(dt, seconds) is called before every frame is drawn
 //     render(): one frame drawn now
 //
 // In the address: ?q=potato|normal|gaming forces a tier (/src/quality.js), ?gl1 a WebGL1 context, ?style=<id> opens
-// on that range style (ranges/index.js; the first if there is none of that name), ?cut opens the map cut at the state's
+// on that range style (ranges/index.js: storybook or plain; otherwise the Filters' Storybook peaks switch decides), ?cut opens the map cut at the state's
 // line (filters.js keeps it there), ?story=<id> opens on that story (stories.js), and ?probe hands the page to a test rig as window.__wa (THE PROBE, below).
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
@@ -60,6 +61,8 @@ import { makeLandmarks } from './landmarks.js';
 import { makeFilters } from './filters.js';
 import { makeHover } from './hover.js';
 import { makeStories } from './stories.js';
+import { makeBar } from './bar.js';
+import { makeMaps } from './maps.js';
 import { STYLES } from './ranges/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -131,7 +134,7 @@ Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, zoomToCursor
 twoFingers({ camera, controls, minDistance: CAMERA.dist[0], maxDistance: CAMERA.dist[1], maxPolar: rad(CAMERA.tilt) });   // (on a touch screen, two fingers pinch, twist and tilt as on a phone's own maps: touch.js)
 
 const app = { renderer, scene, camera, controls, tier: QUAL.tier, quality: QUAL, data: null, water: null, land: null, mesh: null, ground: null, sky: null, ui: null,
-  overlay: null, lines: null, labels: null, styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, view, fly, fit, debug, onFrame, render };
+  bar: null, maps: null, overlay: null, lines: null, labels: null, styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, view, fly, fit, debug, onFrame, render };
 
 // ── styles, views, fields ─────────────────────────────────────────────────────
 const ms = {};                                                         // how long each part of the making took, and the last change of style (ms)
@@ -208,10 +211,10 @@ function fit() {
   camera.aspect = innerWidth / innerHeight;
   if (right || bottom) camera.setViewOffset(innerWidth, innerHeight, right / 2, bottom / 2, innerWidth, innerHeight); else camera.clearViewOffset();
   camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
-  if (app.filters) app.filters.place();                                // (the Filters button kept clear of the panel on a phone)
+  if (app.maps) app.maps.place();                                      // (the map's key kept clear of the panel on a phone)
 }
 
-function debug(name) { app.ground.setDebug(name || null); app.ui.show(); }
+function debug(name) { app.ground.setDebug(name || null); app.ui.show(); if (app.maps) app.maps.show(); }
 
 // ── the loop ──────────────────────────────────────────────────────────────────
 const frames = new Set(), clock = new THREE.Clock();
@@ -297,18 +300,21 @@ try {
   app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
   app.towns = makeTowns(app);                                         // (the people as little houses, blocks and towers: towns.js)
   app.landmarks = makeLandmarks(app);                                 // (the dams, orcas, ferries, barns and wind turbines: landmarks.js)
+  app.bar = makeBar(app);                                              // (the menus along the top, and the Views: bar.js)
   app.ui = makeUI(app);
+  app.maps = makeMaps(app);                                            // (the Maps menu, and a data map over the land: maps.js)
   app.filters = makeFilters(app); app.hover = makeHover(app);          // (what the map shows, and the card for what is pointed at)
   app.stories = makeStories(app);                                      // (the stories' pins and their menu: stories.js; null without stories.json)
   app.mesh.setMaterial(app.ground.material); scene.add(app.mesh.group);
   const asked = STYLES.find((s) => s.info.id === Q.get('style'));
-  if (Q.has('style') && !asked) console.warn(`The map has no range style called "${Q.get('style')}"; it opens on "${STYLES[0].info.id}".`);
-  await setStyle((asked || STYLES[0]).info.id);
+  if (Q.has('style') && !asked) console.warn(`The map has no range style called "${Q.get('style')}"; it opens as the Filters say.`);
+  await setStyle(asked ? asked.info.id : app.filters.on.storybook === false ? 'plain' : STYLES[0].info.id);   // (the Filters' Storybook peaks switch, unless the address says)
   app.filters.apply();                                                 // (the visitor's switches, or the defaults; ?cut opens the map cut at the state's line)
   fit(); view('state');
   await say('Drawing the map');
   await timed('frame', () => render());
   ms.total = Math.round(performance.now() - t0);
   note.remove(); run();
+  app.maps.load();                                                     // (the data maps' list, for the menu and the credits, once the map is up)
   if (probe) probe.ready = true;
 } catch (e) { fail(e); }

@@ -1,5 +1,6 @@
-// THE RANGE STYLES: the looks mountain country can have, in the order the panel shows them (keys 1 to 9 pick them
-// in this order too). The page holds them all and switches between them live. A style is a module in this folder:
+// THE RANGE STYLES: the looks mountain country can have. The first is the one the map opens on (Storybook peaks,
+// Jacob's choice); the Filters' 'Storybook peaks' switch turns it off for plain relief. The page holds them both and
+// switches between them live. A style is a module in this folder:
 //
 //   export const info = { id, name, blurb }
 //   export function shape(ctx) -> Float32Array on G: the land's map heights BEFORE the page cuts water, roads and
@@ -14,8 +15,5 @@
 // To add a style: import it here, and put it in the list.
 import * as plain from './plain.js';
 import * as storybook from './storybook.js';
-import * as relief from './relief.js';
-import * as facets from './facets.js';
-import * as kit from './kit.js';
 
-export const STYLES = [plain, storybook, relief, facets, kit];
+export const STYLES = [storybook, plain];

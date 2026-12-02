@@ -17,7 +17,7 @@
 // their district's colour if they share one); a click on it flies the camera closer, and they split as it comes in.
 // Close in (STORY.loose) nothing is grouped, and pins on the same spot are fanned out side by side.
 //
-// THE MENU. A 'Stories' button at the top left opens a list of the ten districts, each with its colour and the number
+// THE MENU. A 'Stories' button, the first in the bar along the top (bar.js, which keeps one menu open at a time), opens a list of the ten districts, each with its colour and the number
 // of stories in it; a district opens to its stories' titles (cut to STORY.cut characters); a story there flies the
 // camera to its pin and enlarges it, so one more click opens it. On a phone the menu closes once a story is picked.
 //
@@ -29,7 +29,7 @@
 // where its pin stands, against districts.json's outlines.
 //
 //   makeStories(app) -> stories, or null when the map has no stories (data.stories missing)
-//     app: { data, land, mesh, camera, controls, renderer, overlay, ui, fly, onFrame } (main.js). The page holds
+//     app: { data, land, mesh, camera, controls, renderer, overlay, ui, bar, fly, onFrame } (main.js). The page holds
 //       #pins, #storiesBtn, #storiesMenu and #story
 //     stories.list: every story, as the file has it, with x, z (km), district (its number, or 0 if outside them all)
 //     stories.on, stories.setOn(on): the pins (and the menu's button) shown or hidden (the Filters switch)
@@ -316,10 +316,12 @@ export function makeStories(app) {
   $('storiesCount').textContent = list.length;
   function menu(on) {
     menuEl.hidden = !on; btn.setAttribute('aria-expanded', String(!!on)); btn.classList.toggle('on', !!on);
+    if (on && app.bar) app.bar.opened('stories');
     if (app.labels) app.labels.setAllow({});           // (the names gone through again: none left under the menu)
   }
   btn.onclick = () => menu(menuEl.hidden);
   $('storiesClose').onclick = () => menu(false);
+  if (app.bar) app.bar.add('stories', { btn, panel: menuEl, set: menu });
   menu(false);
 
   // ?story=<id>: once the first frame is drawn, the camera flown there and the story opened

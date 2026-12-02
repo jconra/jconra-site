@@ -67,18 +67,18 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const hex = (h) => { const n = parseInt(String(h).replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 
 // a map's way of writing a value, from its format ('$#,###', '#.#%', '#,###'): what comes before the digits and after,
-// how many places after the point, and whether thousands are grouped. A bare number is followed by its unit
+// how many places after the point, and whether thousands are grouped. A bare rate is followed by its unit
 const writer = (m) => {
   const f = m.format || ({ $: '$#,###', '%': '#.#%' }[m.unit]) || '#,###.#';
   const a = f.search(/[#0]/), b = f.length - [...f].reverse().join('').search(/[#0]/);
   if (a < 0) return (v) => (v == null ? 'no data' : `${v}`);
   const body = f.slice(a, b), dot = body.indexOf('.'), places = dot < 0 ? 0 : body.length - dot - 1, pre = f.slice(0, a);
   let post = f.slice(b);
-  if (!pre && !post && m.unit && !/^[$%]$/.test(m.unit)) post = ` ${m.unit}`;
+  if (!pre && !post && /^per /.test(m.unit || '')) post = ` ${m.unit}`;   // ('per 100,000'; an index is written bare)
   return (v) => (v == null ? 'no data' : `${pre}${v.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: body.includes(',') })}${post}`);
 };
-// the class a value falls in: the first whose top it is not over (the last takes the rest)
-const binOf = (m, v) => m.bins.find((b) => b.to == null || v <= b.to) || m.bins[m.bins.length - 1];
+// the class a value falls in: the first whose top it is under ('under $70,000': a top is the next class's own; the last takes the rest)
+const binOf = (m, v) => m.bins.find((b) => b.to == null || v < b.to) || m.bins[m.bins.length - 1];
 // a tract's name from its GEOID: the county's (counties.json) and the tract's number (its last six digits are the number x 100)
 const tractName = (geoid, counties) => {
   if (!geoid) return 'Census tract';

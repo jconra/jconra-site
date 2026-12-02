@@ -2,7 +2,7 @@
 // its neighbours greyed round it; cut, only Washington is left: the ground beyond its legal line is not drawn (the
 // ground's shader drops it: ground.setCut), and in place of the slab's square sides a wall of earth (sides.js) runs down from the edge
 // of the cut all the way round the state, so it stands as a piece cut out of the slab. The highways and the names
-// beyond the line go with the land (a style's own pieces, the Model kit's, stand where they stand). Washington's
+// beyond the line go with the land. Washington's
 // legal line takes in its waters (the Sound, its half of the Strait and of the Columbia, three nautical miles of the
 // Pacific), so they stay. The panel's switch sets it, and ?cut in the address opens the page cut.
 //
