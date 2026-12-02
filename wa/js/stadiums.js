@@ -120,8 +120,8 @@ function market(C) {
     box(-0.08, 0.0, 0.068, 0.1, 0.002, 0.01, C.sign, C.sign);
     // the piers out into the bay below, on their piles
     for (const x of [-0.07, -0.01, 0.05]) {
-      box(x - 0.012, x + 0.012, -0.05, 0.006, 0.025, 0.145, C.pier, C.pier);   // (from the hall's seaward wall out into the bay)
-      box(x - 0.016, x + 0.016, -0.05, 0.02, 0.125, 0.15, C.marketWall, C.marketRoof);   // (a shed at its end)
+      box(x - 0.014, x + 0.014, -0.05, 0.006, 0.025, 0.145, C.pier, C.pier);   // (from the hall's seaward wall out into the bay)
+      box(x - 0.009, x + 0.009, 0.006, 0.022, 0.035, 0.135, C.marketWall, C.marketRoof);   // (its long low pier shed, the length of the pier, as the waterfront's piers and the aquarium are built)
     }
   });
 }
