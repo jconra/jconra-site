@@ -13,9 +13,9 @@
 // stays 0, low ground is raised `a` times and high ground more, so the mountains stand toy-tall. Water levels, passes
 // and plains all go through the same curve, so everything keeps its place against everything else. unlift(y) is the
 // way back. How tall is the visitor's (the panel's Relief, RELIEF below): `a` and `b` follow it, `b` faster, so a
-// lower relief is both flatter and less pointy. At 100% (the curve the map was first drawn with, before 2026-12-02)
-// Snoqualmie Pass (921 m) stood 2.9 up, a 2,000 m crest 7.4 and Rainier (4,392 m) 22; at the 80% it opens at they
-// stand about 2.0, 5.5 and 14.
+// lower relief is both flatter and less pointy. On the curve the map was first drawn with (2.6 and 0.55, until
+// 2026-12-02) Snoqualmie Pass (921 m) stood 2.9 up, a 2,000 m crest 7.4 and Rainier (4,392 m) 22; at the 80% it
+// opens at now they stand 2.2, 5.3 and 15 (at 40%: 1.0, 2.5 and 6.4; at 160%: 4.6, 11.9 and 35).
 //
 //   toMap(lon, lat) -> [x, z] (km);   toLonLat(x, z) -> [lon, lat] (degrees)
 //   lift(m) -> map units;   unlift(y) -> metres

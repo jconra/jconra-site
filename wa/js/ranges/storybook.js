@@ -206,6 +206,8 @@ const buttresses = (count, a, b, width) => {
   };
 };
 
+const CRAG = [paint.uniforms.kCrag.value.x, paint.uniforms.kCrag.value.y];   // (the slopes the bare faces were set at, on the map's first curve)
+
 // what shape(ctx) keeps from one call to the next (so switching back and forth makes no new arrays of a million)
 let keep = null;
 
@@ -396,5 +398,9 @@ export function shape(ctx) {
   paint.map = { data: px, filter: 'linear' };
   const helens = volcanoes.find((v) => v.ash);
   if (helens) paint.uniforms.kHelens.value.set(helens.x, helens.z - helens.ash[0], helens.ash[1], 0);
+  // (the bare faces come with the slope, which the relief steepens: the slopes they start and end at are moved to
+  // where the same ground lies at this relief, so a taller Rainier is no barer)
+  const steep = (s0) => { const g = up * Math.sqrt(1 / ((1 - s0) * (1 - s0)) - 1); return 1 - 1 / Math.sqrt(1 + g * g); };
+  paint.uniforms.kCrag.value.x = steep(CRAG[0]); paint.uniforms.kCrag.value.y = steep(CRAG[1]);
   return out;
 }
