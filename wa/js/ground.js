@@ -23,8 +23,10 @@
 //               slopes their shape
 //   7. water    waterLook's colour wherever it says there is water; outside Washington it is greyed like the land
 //   8. haze     far ground seen along a shallow line of sight pales toward the sky
-//   9. overlay  a picture over the whole map (the districts), laid over the LAND by its alpha, after the tone
-//               curve: its colours are the screen's, as drawn
+//   9. overlay  a picture over the whole map (the districts, or a data map), laid over the LAND by its alpha, after
+//               the tone curve: its colours are the screen's, as drawn. A data map asks for more (setOverlay's
+//               look): the range style's own colouring is let go under it, so a snowy peak takes the map's colour as
+//               a meadow does, and the map's colour is lit as the land is, so the relief still shows through it
 //
 // THE RANGE PAINT HOOK. A range style (wa/js/ranges/<id>.js) may export `paint`, its own colouring of mountain
 // country. The default, RANGE_PAINT below, is what a style without one looks like, and the worked example of the
@@ -88,7 +90,7 @@
 //                squares). The picture is handed to the graphics card each time the style is switched on, after its
 //                shape(ctx) has run: so a style can fill map.data from the land inside shape(ctx)
 //
-//   makeGround(app) -> { material, uniforms, setPaint(stylePaint), setOverlay(texture, amount), setDebug(name),
+//   makeGround(app) -> { material, uniforms, setPaint(stylePaint), setOverlay(texture, amount, look), setDebug(name),
 //                        setSun(sky), setClouds(amount), tick(seconds), paint, overlay, debug, clouds, picture }
 //     app: { tier, data, water, land } now; app.sky if it is there yet
 //     material: a THREE.ShaderMaterial for the ground's mesh, whose points carry `position` and aWater (the nearest
@@ -96,9 +98,11 @@
 //     setPaint(stylePaint or null): a range style's own colouring swapped in (the shader built again, the last
 //       style's uniforms taken off and its picture let go); null is the default. .paint is the one that is on, or null
 //     setCut(on): nothing drawn beyond Washington's line (the map cut at the state's edge), or the whole rectangle;   .cut
-//     setOverlay(texture or null, amount = 1): a picture over the whole rectangle (row 0 the north edge), mixed
-//       over the land by its alpha x amount. It should NOT be tagged as colour: its bytes are taken as the screen's
-//       own. .overlay is { texture, amount }, or null
+//     setOverlay(texture or null, amount = 1, look = { mute: 0, light: 0 }): a picture over the whole rectangle (row 0
+//       the north edge), mixed over the land by its alpha x amount. It should NOT be tagged as colour: its bytes are
+//       taken as the screen's own. look.mute: how much of the range style's own colouring (snow, rock) is let go
+//       under it, times amount (0..1); look.light: how much the picture is lit as the land is, by the slope and the
+//       shade (0: flat, as the districts' wash; 1: lit). .overlay is { texture, amount, look }, or null
 //     setDebug(name or null): one of the map's own fields in colours in place of the land's (DEBUG's names), or
 //       the map again. The field is made into a picture when asked for, and the last one let go; while one shows the
 //       shader is a small one of its own (the field, the water where the field is not about water, no more).
@@ -186,7 +190,7 @@ const HEAD = /* glsl */`
   uniform sampler2D uOwn;
   #endif
   #ifdef OVERLAY
-  uniform sampler2D uOverlay; uniform float uOverlayAmount;
+  uniform sampler2D uOverlay; uniform float uOverlayAmount; uniform vec2 uOverlayLook;   // (look: the range paint let go under it, and how much it is lit)
   #endif
   uniform vec4 uMap;                                   // the rectangle: its west and north edges (km), one over its width and over its depth
   uniform vec2 uPaintLand; uniform vec4 uPaintQuilt;   // where the paint picture's two parts are (paint.js)
@@ -293,7 +297,11 @@ const MAIN = /* glsl */`
     vec4 own = vec4(0.0);
     #endif
     // (called everywhere, not only where mtn is over 0, so a style's derivatives and texture reads are never in a branch some pixels of a square skip)
-    col = mix(col, rangePaint(col, vWorld.y, unlift(vWorld.y), slope, n, p, mtn, own), smoothstep(0.0, uCliff.w, mtn));
+    float ranged = smoothstep(0.0, uCliff.w, mtn);
+    #ifdef OVERLAY
+    ranged *= 1.0 - uOverlayLook.x * uOverlayAmount * texture2D(uOverlay, uv).a;   // (under a data map the style's snow and rock are let go: the peaks take the map's colour)
+    #endif
+    col = mix(col, rangePaint(col, vWorld.y, unlift(vWorld.y), slope, n, p, mtn, own), ranged);
 
     // 5. WIND: bands of light where the wind's wave leans the grass over
     vec2 lean = windAt(p) / max(windAmp, 1e-5);
@@ -331,6 +339,9 @@ const MAIN = /* glsl */`
     // 9. OVERLAY: over the land, in the screen's own colours
     #ifdef OVERLAY
     vec4 over = texture2D(uOverlay, uv);
+    // (lit: the light here against level ground's in full sun, so a slope away from the sun or a hill's shadow darkens the map's colour as it does the land's)
+    float level = dot(uSunLight * max(uSunDir.y, 0.05) + uSkyUp, vec3(1.0)), here = dot(light, vec3(1.0));
+    over.rgb *= mix(1.0, clamp(here / max(level, 1e-3), 0.5, 1.2), uOverlayLook.y);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, over.rgb, over.a * uOverlayAmount * (1.0 - wet.a) * (1.0 - haze));
     #endif
   }
@@ -432,7 +443,7 @@ export function makeGround(app) {
   const [lx, lz] = GRAIN.light, snow = ink(PAINT.snow);
   const uniforms = {
     uWater: { value: water.tex }, uLandA: { value: land.texA }, uLandB: { value: land.texB }, uPaint: { value: picture.texture }, uGrain: { value: makeGrain() },
-    uCut: { value: 0 }, uOwn: { value: null }, uOverlay: { value: null }, uOverlayAmount: { value: 1 }, uField: { value: null }, uShow: { value: V2(0, 0) },
+    uCut: { value: 0 }, uOwn: { value: null }, uOverlay: { value: null }, uOverlayAmount: { value: 1 }, uOverlayLook: { value: V2(0, 0) }, uField: { value: null }, uShow: { value: V2(0, 0) },
     uMap: { value: V4(X0, Z0, 1 / (X1 - X0), 1 / (Z1 - Z0)) },
     uPaintLand: { value: V2(...picture.land) }, uPaintQuilt: { value: V4(...picture.quilt) }, uPaintTop: { value: picture.top }, uQuiltKm: { value: QUILT.km },
     uGrainSet: { value: V4(L.grain.tile, 2 * L.grain.least * GRAIN.crowns / L.grain.tile, L.grain.strength, 0) },   // (a crown is 1 / GRAIN.crowns of the picture: at `least` pixels a crown, a size has handed over to the one twice as big)
@@ -485,8 +496,10 @@ export function makeGround(app) {
 
   function setCut(on) { ground.cut = !!on; uniforms.uCut.value = on ? 1 : 0; }
 
-  function setOverlay(texture, amount = 1) {
-    ground.overlay = texture ? { texture, amount } : null;
+  function setOverlay(texture, amount = 1, look = {}) {
+    const { mute = 0, light = 0 } = look;
+    ground.overlay = texture ? { texture, amount, look: { mute, light } } : null;
+    uniforms.uOverlayLook.value.set(mute, light);
     if (!!texture !== ('OVERLAY' in material.defines)) { if (texture) material.defines.OVERLAY = ''; else delete material.defines.OVERLAY; material.needsUpdate = true; }
     uniforms.uOverlay.value = texture || null; uniforms.uOverlayAmount.value = amount;
   }

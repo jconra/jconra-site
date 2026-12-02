@@ -18,8 +18,9 @@
 //     overlay.legend: [{ id, colour, pop }] in number order (pop: the people counted there in 2020, from places.json,
 //       or null without it); overlay.total: their sum
 //     overlay.label: [{ id, x, z }] where each district's number stands (districts.json's label point)
-//     overlay.set({ on, amount }): shows or hides the picture over the land, and how strongly (0..1); either may be
-//       left out. overlay.on and overlay.amount say what is set now
+//     overlay.set({ on, amount, under }): shows or hides the picture over the land, and how strongly (0..1); under:
+//       a data map (maps.js) lies over the land in its place, so the districts keep their lines and numbers but hand
+//       the ground's picture to the map. Any may be left out. overlay.on, .amount and .under say what is set now
 //   borders(districts) -> [[a, b], ...]: every edge two districts share (a, b: its two corners, [x, z] km), each once.
 //     shapes.py cuts the districts from one jigsaw, so neighbours share every corner of their border; an edge only one
 //     district has is the coast or the state's own line
@@ -91,11 +92,11 @@ export function makeOverlay(app) {
   const overlay = {
     texture, colours: { ...OVERLAY.colours }, legend, total: legend.reduce((sum, d) => sum + (d.pop || 0), 0),
     label: data.districts.districts.map((d) => ({ id: d.id, x: d.c[0], z: d.c[1] })),
-    on: false, amount: OVERLAY.amount, set,
+    on: false, amount: OVERLAY.amount, under: false, set,
   };
-  function set({ on = overlay.on, amount = overlay.amount } = {}) {
-    overlay.on = !!on; overlay.amount = amount;
-    ground.setOverlay(overlay.on ? texture : null, amount);
+  function set({ on = overlay.on, amount = overlay.amount, under = overlay.under } = {}) {
+    overlay.on = !!on; overlay.amount = amount; overlay.under = !!under;
+    if (!overlay.under) ground.setOverlay(overlay.on ? texture : null, amount);
   }
   return overlay;
 }
