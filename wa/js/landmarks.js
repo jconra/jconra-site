@@ -88,7 +88,8 @@ export const LANDMARKS = {
     wake: { length: 2.6, width: 0.9 },                 // (km) the wake at full speed
   },
   farms: {
-    chance: [0.1, 0.025],                              // the chance that a corner of fields holds a farm: in the farming regions, and anywhere else with fields
+    chance: [0.05, 0.0125],                            // (2026-12-02, to Jacob's eye: was 0.1, 0.025; half as many barns)
+                                 // the chance that a corner of fields holds a farm: in the farming regions, and anywhere else with fields
     regions: ['Palouse', 'Big Bend wheat country', 'Columbia Basin Project', 'Yakima Valley', 'Skagit Valley', 'Walla Walla Valley', 'Nooksack lowland', 'Kittitas Valley', 'Horse Heaven Hills', 'Waterville Plateau'],
     fields: 2,                                         // of the four quilt squares round a corner, at least this many are fields
     keep: { water: 0.35, road: 0.3, town: 0.08, cliff: 0.25 },   // (km) none nearer water or a highway than this; nor where a town covers this share of the cell; nor on ground this steep (0 level, 1 sheer)
@@ -123,7 +124,8 @@ export const LANDMARKS = {
     foam: '#f6fbfb',
     orca: '#16181c', belly: '#f4f4f0', saddle: '#9aa0a6',
     hull: '#1d6b4b', white: '#f4f4ee', deck: '#d5dadb', rim: '#16242c', glass: '#2c3e52', funnel: '#1b1b1b',
-    barn: '#b8382b', trim: '#f4f0e6', barnRoof: '#8a2d24', silo: ['#d6d8d8', '#c2c7c9', '#3f5f86'],
+    barn: '#b8382b', trim: '#f4f0e6', barnRoof: '#8a2d24', barnOthers: ['#9a6a48', '#b8a88c', '#a9adb2', '#7e8389'],   // seven barns in ten take one of these, by their seed (brown, weathered tan, grey, dark grey: 2026-12-02); the rest stay red
+    silo: ['#d6d8d8', '#c2c7c9', '#3f5f86'],
     tower: '#f2f2ee',
     shadow: 0.6,                                       // what a thing in a hill's shadow keeps of its light
     beyond: 0.6,                                       // outside Washington colours are greyed this much, as the land there is
@@ -384,7 +386,7 @@ const LM_VERT = /* glsl */`
   uniform vec4 uLmFar;                                 // keep (km), fall, CSS px a map unit makes at 1 km, least px
   uniform vec3 uLmLift;                                // the most it is lifted, the px it is lifted toward, how much the foam churns
   uniform float uLmTime;
-  varying vec2 vLm;
+  varying vec3 vLm;
 `;
 const LM_MAIN = /* glsl */`
   #include <begin_vertex>
@@ -402,15 +404,23 @@ const LM_MAIN = /* glsl */`
     transformed.y *= 1.0 + uLmLift.z * (0.35 * sin(uLmTime * 5.0 + position.x * 31.0 + position.z * 17.0) - 0.1);
     transformed *= g * lift;
     transformed.y -= (1.0 - g) * uLmGrow.w / sy;
-    vLm = vec2(aLm.x, aLm.w);
+    vLm = vec3(aLm.x, aLm.w, aLm.y);
   }
 `;
 const LM_FRAG = /* glsl */`
-  uniform float uLmGrey;
-  varying vec2 vLm;
+  uniform float uLmGrey, uLmBarns;                     // how far greyed beyond Washington; 1 on the farms' material: barns take a colour of their own (below)
+  uniform vec3 uLmBarn[4];                             // the barns' colours other than red
+  varying vec3 vLm;
 `;
 const LM_COLOUR = /* glsl */`
   #include <color_fragment>
+  // a barn's red (its walls, and its darker roof) given its own colour by its seed: a share stay red, the rest brown or
+  // grey, as most modern barns are (2026-12-02, to Jacob's eye); the white trim and the silos are not red, so keep theirs
+  if (uLmBarns > 0.5 && diffuseColor.r > 1.6 * diffuseColor.g + 0.02 && diffuseColor.r > 1.6 * diffuseColor.b + 0.02) {
+    float k = fract(vLm.z * 7.31), f = diffuseColor.r / 0.48;
+    vec3 c = k < 0.25 ? uLmBarn[0] : k < 0.5 ? uLmBarn[1] : k < 0.75 ? uLmBarn[2] : uLmBarn[3];
+    if (fract(vLm.z * 3.17) > 0.3) diffuseColor.rgb = c * f;
+  }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), vLm.x * uLmGrey) * vLm.y;
 `;
 
@@ -430,7 +440,7 @@ export function makeLandmarks(app) {
     const [most, toward] = L.far.lift[kind] || [1, 0];
     const u = {
       uLmGrow: { value: new THREE.Vector4(0, 0, L.grow.stagger, L.grow.sink) }, uLmFar: { value: new THREE.Vector4(1e6, L.far.fall, 1000, L.far.px) },
-      uLmLift: { value: new THREE.Vector3(most, toward, churn) }, uLmTime: { value: 0 }, uLmGrey: { value: C.beyond },
+      uLmLift: { value: new THREE.Vector3(most, toward, churn) }, uLmTime: { value: 0 }, uLmGrey: { value: C.beyond }, uLmBarns: { value: kind === 'farms' ? 1 : 0 }, uLmBarn: { value: C.barnOthers.map((h) => ink(h)) },
     };
     const m = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
@@ -438,7 +448,7 @@ export function makeLandmarks(app) {
       sh.vertexShader = LM_VERT + sh.vertexShader.replace('#include <begin_vertex>', LM_MAIN);
       sh.fragmentShader = LM_FRAG + sh.fragmentShader.replace('#include <color_fragment>', LM_COLOUR);
     };
-    m.customProgramCacheKey = () => `wa-landmarks-${churn ? 1 : 0}`;
+    m.customProgramCacheKey = () => `wa-landmarks-${churn ? 1 : 0}-${kind === 'farms' ? 1 : 0}`;
     m.userData.u = u;
     (kinds[kind] = kinds[kind] || { shown: 0, list: [] }).list.push(u);
     return m;
