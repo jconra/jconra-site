@@ -110,13 +110,14 @@ export const paint = {
     kCrag: { value: new THREE.Vector4(0.36, 0.46, 0.45, 1.0) },              // on the big mountains snow lies on the gentler ground and the steep faces show bare rock, as on Rainier (2026-12-01, to Jacob's eye): bare from this slope, wholly bare by this (0 level, 1 sheer); how much the line wanders (noise); how bare at most
     kCragRise: { value: new THREE.Vector2(1500, 2600) },                    // (m) a peak this tall over its foot begins to show bare faces, and shows them wholly from this (the small peaks keep plain caps)
     kSpeck: { value: new THREE.Vector4(0.16, 0.85, 0.3, 0.35) },
-    kSpeckHigh: { value: new THREE.Vector2(900, 1900) },                     // (m) and on any mountain ground the speckle comes in from this high, in full from this              // rock speckled down the peaks' sides (2026-12-01): how far the speckle breaks the rock band's edge (a share of the peak's height); how far under the meadow it reaches; the slope it starts at; how fast it thins going down
+    kSpeckHigh: { value: new THREE.Vector2(900, 1900) },
+    kJag: { value: new THREE.Vector2(380, 1.6) },                           // (2026-12-02, to Jacob's eye: speckled, not solid lines) every band's edge broken by at least this many m; the meadow's edge this much more                     // (m) and on any mountain ground the speckle comes in from this high, in full from this              // rock speckled down the peaks' sides (2026-12-01): how far the speckle breaks the rock band's edge (a share of the peak's height); how far under the meadow it reaches; the slope it starts at; how fast it thins going down
     kHelens: { value: new THREE.Vector4(-99.75, 117.25, 7.5, 0) },          // the middle of St Helens' grey (x, z km) and its radius (km); set by shape from the landmarks and STORY's `ash`
   },
   glsl: /* glsl */`
     uniform vec3 kSnow, kSnowShade, kRock, kRockShade, kMeadow, kForest, kForestDry, kAsh, kTint;
     uniform vec4 kLine, kSkirt, kHelens, kCrag, kSpeck;
-    uniform vec2 kCragRise, kSpeckHigh;
+    uniform vec2 kCragRise, kSpeckHigh, kJag;
     // a crisp edge where v crosses 0, smoothed over one pixel so it never stair-steps
     // (no wider than 20 m: where one peak's snow line gives way to the next the line itself jumps, and must not smear)
     float storyEdge(float v) { float e = clamp(fwidth(v), 0.5, 20.0); return smoothstep(-e, e, v); }
@@ -129,17 +130,19 @@ export const paint = {
       float snowAt = line - kLine.x * rise * sqrt(lobe) + kLine.y * (vnoise(p * 1.7) - 0.5);
       float wanderS = kCrag.z * (fbm(p * 0.6) - 0.5) + 0.8 * kCrag.z * (vnoise(p * 1.25) - 0.5);
       float rockAt = snowAt - kLine.z * rise, meadowAt = rockAt - kLine.w * rise, soft = 25.0 + 0.03 * rise;
-      float snow = storyEdge(metres - snowAt + kSpeck.x * rise * wanderS);   // (its lower edge broken by the speckle, so the snow ends in patches, not a clean white rim: 2026-12-02, to Jacob's eye)
+      float jag = max(kSpeck.x * rise, kJag.x);         // (how far each band's edge is broken, in metres: a share of the peak's height, never under kJag.x, so small peaks' edges are broken too)
+      float fine = vnoise(p * 4.5 + 2.3) - 0.5 + 0.5 * (vnoise(p * 9.0 + 5.1) - 0.5);   // (a finer speckle, a few hundred m, so even a small peak's bands break up)
+      float snow = storyEdge(metres - snowAt + jag * (wanderS + 0.9 * fine));   // (its lower edge broken by the speckle, so the snow ends in patches, not a clean white rim: 2026-12-02, to Jacob's eye)
       // the speckle of bare rock, about a km across, broken by noise at two sizes; steeper ground shows more of it
       float wander = wanderS;
       // the rock band's lower edge is broken by the same speckle (no ruled line), and under it, on every peak, big
       // or small, the speckle reaches on down the upper slopes, thinning out through the meadow into the forest
       // (2026-12-01, to Jacob's eye: rock specks on the smaller mountains too, in the band's own grey)
-      float rock = smoothstep(rockAt - soft, rockAt + soft, metres + 40.0 * (gGrain.a - 0.5) + kSpeck.x * rise * wander);
+      float rock = smoothstep(rockAt - soft, rockAt + soft, metres + 40.0 * (gGrain.a - 0.5) + jag * (wander + 0.6 * (vnoise(p * 2.9 + 7.3) - 0.5) + 0.9 * fine));
       float up = max(smoothstep(meadowAt - kSpeck.y * rise, rockAt, metres), smoothstep(kSpeckHigh.x, kSpeckHigh.y, metres) * smoothstep(0.3, 0.7, mtn));   // (by its own peak's bands, or on any high mountain ground: the hills between the peaks have none of their own)
       float speck = smoothstep(kSpeck.z, kSpeck.z + 0.1, slope + wander + kSpeck.w * (up - 1.0)) * smoothstep(0.0, 0.25, up);
       rock = max(rock, speck);
-      float meadow = smoothstep(meadowAt - 1.5 * soft, meadowAt + soft, metres);
+      float meadow = smoothstep(meadowAt - 1.5 * soft, meadowAt + soft, metres + jag * kJag.y * (fbm(p * 0.8 + 3.1) - 0.5 + 0.6 * (vnoise(p * 3.4 + 1.7) - 0.5)));   // (the meadow's edge speckled into the forest as well)
       // the skirts: forest painted one deep green (olive in the dry east), its crowns kept; the real glaciers under the bands are the skirts' too
       vec3 forest = mix(kForestDry, kForest, clamp(gWet + 0.5 * gCover.r, 0.0, 1.0)) * (0.88 + 0.24 * gGrain.r);
       vec3 c = mix(cover, forest, iceIn(cover));
