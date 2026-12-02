@@ -57,6 +57,7 @@ export const KIND = { land: 0, sea: 1, lake: 2, river: 3 };
 export const WATER = {
   width: { 1: 1.8, 2: 0.9, 3: 0.55 },                  // (km) the least width a river is drawn, by rank: the Columbia and the Snake; the big tributaries; the rest
   step: 0.25,                                          // (km) between the points a river's line is cut into
+  volcano: 16,                                         // (km) a river whose line starts nearer a volcano's summit than this is born only this far out (see A RIVER'S HEAD)
   head: 14,                                            // (km) from its head a river's drawn width grows from nothing to its rank's over this far (a river that comes onto the map at its edge, or out of a lake, starts full width)
   low: 0.75,                                           // (km) a river's height at a point is the LOWEST guide cell within this: a half-km cell in a canyon averages the walls in, and the river is at the bottom
   lakeLow: 0.1,                                        // a lake stands at the height a tenth of the guide inside it lies below (its low end: the cells along its shore have the banks averaged in)
@@ -124,13 +125,18 @@ export function buildWater(data, { factor = 2 } = {}) {
   // the drawn width grows from nothing to the rank's over WATER.head km, and the first few km do not show at all
   // (r.from: the first point that does). A line that starts at the map's edge, or out of a lake or the sea, is not a
   // head and starts full width
+  const cones = ((data.landmarks && data.landmarks.peaks) || []).filter((v) => v.kind === 'volcano').map((v) => [v.x, v.z]);
   { let p = 0; const far3 = 3, xE = X0 + w * cell, zS = Z0 + h * cell;
     for (const i of order) {
       const r = rivers[i], q0 = r.pts[0], k0 = texel(q0[0], q0[1]);
       const born = q0[0] > X0 + far3 && q0[0] < xE - far3 && q0[1] > Z0 + far3 && q0[1] < zS - far3 && lakeShare[k0] < 0.5 && areaShare[k0] < 0.5 && sea[k0] < 0.5;
       r.first = p; r.from = 0;
+      // (a river born on a volcano is born where the volcano's foot ends: the map's volcanoes are broad toy cones, and
+      // a river drawn up one cuts a canyon into its flank. 2026-12-02, to Jacob's eye: a hole in Rainier)
+      let m0 = 0;
+      if (born) while (m0 < r.pts.length - 1 && cones.some(([vx, vz]) => far(r.pts[m0][0] - vx, r.pts[m0][1] - vz) < WATER.volcano)) m0++;
       r.pts.forEach((q, m) => {
-        const half = WATER.width[r.rank] / 2 * (born ? smooth(0, WATER.head, m * WATER.step) : 1);
+        const half = m < m0 ? 0 : WATER.width[r.rank] / 2 * (born ? smooth(0, WATER.head, (m - m0) * WATER.step) : 1);
         if (2 * half < cell / 2) r.from = m + 1;                           // (thinner than half a texel: no texel is half under it)
         px[p] = q[0]; pz[p] = q[1]; pHalf[p] = half; pRiver[p++] = i;
       });
