@@ -15,9 +15,10 @@
 #     form, and the portrait, https://leg.wa.gov/memberphoto/<member id>.jpg (900 x 1200).
 #
 # WHO HOLDS A SEAT is the list's answer: it names exactly one senator and two representatives (positions 1 and 2) in
-# every district, and is checked to. A member appointed after the sponsor service's list was made (Colin Hastings,
-# appointed to the 16th's House position 2 in place of Skyler Rude) has no email there: the file leaves it out and
-# gives the contact form, never a guessed address.
+# every district, and is checked to. (On 2 December 2026 the sponsor service still listed five who have left: Chris
+# Kilduff, Tana Senn, Skyler Rude, Joe Nguyen and Bill Ramos.) A member who took a seat after the sponsor service's
+# list was made (that day, Colin Hastings in the 16th) has no email there: the file leaves it out and gives the
+# contact form, never a guessed address; nor had the Legislature put up his portrait yet.
 #
 # A member: { district, chamber ('senate' | 'house'), position (1 | 2, the House only), name, party ('D' | 'R'),
 # photo (the portrait's path under wa/data/), email, phone, office (the Olympia address, lines joined by ', '),
@@ -40,6 +41,7 @@ import json
 import pathlib
 import re
 import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 
 from PIL import Image
@@ -77,7 +79,7 @@ rows = re.findall(r'<tr id="member-(\d+)" data-id="[^"]*" data-name="([^"]*)" da
                   r'data-district="(\d+)" data-party="([^"]*)">(.*?)</tr>', page, re.S)
 seats, counties = [], {}
 for mid, name, chamber, district, party, cells in rows:
-    link = re.search(r'class="member-column"><a href="([^"]+)"', cells).group(1)
+    link = urllib.parse.quote(html.unescape(re.search(r'class="member-column"><a href="([^"]+)"', cells).group(1)), safe="/:-")   # (T'wina, Saldaña)
     position = re.search(r'class="position-column" data-value="(-?\d+)"', cells).group(1)
     where = text(re.search(r'class="counties-column">(.*?)</td>', cells, re.S).group(1))
     d = int(district)
@@ -156,10 +158,12 @@ out = {
     'members': members,
     'districts': [{'district': d, 'counties': counties[d]} for d in range(1, 50)],
 }
-assert all(m.get('phone') and m.get('office') and m.get('web') for m in members), 'a member has no phone, office or page'
+assert all(m.get('web') for m in members), 'a member has no page'
+thin = [m['name'] for m in members if not (m.get('phone') and m.get('office'))]
 (HERE / 'legislators.json').write_text(json.dumps(out, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
 
 no_email = [m['name'] for m in members if 'email' not in m]
 print(f'legislators.json {(HERE / "legislators.json").stat().st_size / 1024:.0f} KB: {len(members)} members '
       f'(49 senators, 98 representatives); {len(kept)} portraits, {bytes_ / 1024:.0f} KB in all; '
-      f'without a portrait: {", ".join(lacking) or "none"}; without an email: {", ".join(no_email) or "none"}')
+      f'without a portrait: {", ".join(lacking) or "none"}; without an email: {", ".join(no_email) or "none"}; '
+      f'without a phone or an office: {", ".join(thin) or "none"}')

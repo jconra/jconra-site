@@ -290,16 +290,18 @@ export function makeHover(app) {
     return hover.shown;
   };
   const put = (sx, sy, touch) => {
-    const w = card.offsetWidth, h = card.offsetHeight, E = CARD.edge;
+    const w = card.offsetWidth, h = card.offsetHeight, E = CARD.edge, bar = document.getElementById('bar');
+    const top = Math.max(E, bar && bar.offsetWidth ? bar.getBoundingClientRect().bottom + E : E);   // (the card never goes under the menus' bar)
     let x, y;
     if (touch) {
       x = clamp(sx - w / 2, E, innerWidth - w - E);
       y = sy - CARD.finger - h;
-      if (y < E) y = sy + CARD.finger;                 // (no room above the finger: below it, still clear of it)
+      if (y < top) y = sy + CARD.finger;               // (no room above the finger: below it, still clear of it)
+      if (y + h > innerHeight - E) y = clamp(innerHeight - E - h, top, innerHeight);   // (room neither side, as a tall member list wants on a phone: over the spot, inside the window)
     } else {
       x = sx + CARD.gap[0]; if (x + w > innerWidth - E) x = sx - CARD.gap[0] - w;
       y = sy + CARD.gap[1]; if (y + h > innerHeight - E) y = sy - CARD.gap[1] - h;
-      x = clamp(x, E, Math.max(E, innerWidth - w - E)); y = clamp(y, E, Math.max(E, innerHeight - h - E));
+      x = clamp(x, E, Math.max(E, innerWidth - w - E)); y = clamp(y, top, Math.max(top, innerHeight - h - E));
     }
     card.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   };
@@ -309,6 +311,7 @@ export function makeHover(app) {
     const g = ground(sx, sy);
     hover.held = true; card.classList.add('held'); pin = g ? [g.x, g.z, touch] : null;
     const hint = card.querySelector('.hint'); if (hint) hint.remove();
+    put(sx, sy, touch);                                // (held, the card may be cut to the window's height: put again at its new size)
   };
   // the data map's value at the ground under the point (a second march down to the ground, only while a map is on)
   const valued = (found, sx, sy) => {

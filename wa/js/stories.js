@@ -1,7 +1,8 @@
 // THE STORIES: people's stories, each a pin standing on the town it belongs to, and a menu of them by district.
 //
 // A PIN is a map pin: a round head with its bottom pulled down to a point on the ground, in the colour of the
-// congressional district it stands in (the districts' own colours, overlay.js), with a white rim, a dark dot in the
+// district it stands in (the congressional or the legislative, as the menu groups them: the districts' own colours,
+// overlay.js), with a white rim, a dark dot in the
 // head and a little shadow where the point meets the ground. Pins are page elements in a layer over the canvas, as the
 // names are (labels.js): moved before every frame to where their place is on the screen, the same size at every zoom,
 // and hidden when a mountain stands between them and the camera (a ray marched from the pin to the camera over the
@@ -17,21 +18,26 @@
 // their district's colour if they share one); a click on it flies the camera closer, and they split as it comes in.
 // Close in (STORY.loose) nothing is grouped, and pins on the same spot are fanned out side by side.
 //
-// THE MENU. A 'Stories' button, the first in the bar along the top (bar.js, which keeps one menu open at a time), opens a list of the ten districts, each with its colour and the number
-// of stories in it; a district opens to its stories' titles (cut to STORY.cut characters); a story there flies the
+// THE MENU. A 'Stories' button, the first in the bar along the top (bar.js, which keeps one menu open at a time), opens a list of the districts, each with its colour and the number
+// of stories in it: the ten congressional districts, or (the choice at the top of the menu, remembered in the
+// browser) the 49 legislative districts, the empty ones left out;
+// a district opens to its stories' titles (cut to STORY.cut characters); a story there flies the
 // camera to its pin and enlarges it, so one more click opens it. On a phone the menu closes once a story is picked.
 //
 // THE ADDRESS. ?story=<id> opens the page flown to that story and open, so a story can be shared as a link; the
 // address follows the story that is open.
 //
 // The stories are wa/data/stories.json (data.js loads it; its `about` says how to add one). Each story is pinned to a
-// town of places.json, or to its own lon and lat near it: never an address. Its district is worked out here, from
-// where its pin stands, against districts.json's outlines.
+// town of places.json, or to its own lon and lat near it: never an address. Its districts are worked out here, from
+// where its pin stands, against districts.json's and legislative.json's outlines.
 //
 //   makeStories(app) -> stories, or null when the map has no stories (data.stories missing)
 //     app: { data, land, mesh, camera, controls, renderer, overlay, ui, bar, fly, onFrame } (main.js). The page holds
 //       #pins, #storiesBtn, #storiesMenu and #story
-//     stories.list: every story, as the file has it, with x, z (km), district (its number, or 0 if outside them all)
+//     stories.list: every story, as the file has it, with x, z (km), district and ldistrict (its congressional and its
+//       legislative district's number, or 0 if outside them all)
+//     stories.by, stories.setBy('congress' | 'legislative'): which districts the menu groups the stories by (and
+//       the pins take the colours of)
 //     stories.on, stories.setOn(on): the pins (and the menu's button) shown or hidden (the Filters switch)
 //     stories.state: { enlarged: id or null (the one picked; the mouse's own is stories.state.hovered), open: id or null }
 //     stories.select(id): that pin enlarged;   stories.open(id): its story opened;   stories.back(): one state back
@@ -84,11 +90,17 @@ export function makeStories(app) {
   if (!data.stories || !Array.isArray(data.stories.stories)) { $('storiesBtn').hidden = true; return null; }
   const layer = $('pins'), btn = $('storiesBtn'), menuEl = $('storiesMenu'), reader = $('story'), canvas = app.renderer.domElement;
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-  const colourOf = (id) => (app.overlay && app.overlay.colours[id]) || STORY.neutral;
+  // (the colours of the set of districts the stories are grouped by)
+  const setOf = () => (by === 'legislative' ? app.legislative : app.overlay), keyOf = () => (by === 'legislative' ? 'ldistrict' : 'district');
+  const colourOf = (id) => (setOf() && setOf().colours[id]) || STORY.neutral;
+  const BY_KEY = 'jconra.wa.storiesBy';               // (where the choice is remembered: localStorage)
+  let by = 'congress';
+  try { if (localStorage.getItem(BY_KEY) === 'legislative' && app.legislative) by = 'legislative'; } catch (e) { /* no storage: by congressional district */ }
 
   // ── the stories, each stood on its town, and its district found ──
   const towns = new Map(((data.places && data.places.places) || []).map((p) => [p.name, p]));
-  const districts = ((data.districts && data.districts.districts) || []).map((d) => ({ id: d.id, rings: d.poly.flat() }));
+  const outlines = (file) => ((file && file.districts) || []).map((d) => ({ id: d.id, rings: d.poly.flat() }));
+  const districts = outlines(data.districts), ldistricts = outlines(data.legislative);
   const list = [];
   for (const s of data.stories.stories) {
     const town = towns.get(s.place);
@@ -96,16 +108,16 @@ export function makeStories(app) {
     if (typeof s.lon === 'number' && typeof s.lat === 'number') [x, z] = toMap(s.lon, s.lat);
     else if (town) ({ x, z } = town);
     else { console.warn(`The story "${s.id}" is pinned to "${s.place}", which is not a town in places.json; it is left off the map.`); continue; }
-    const d = districts.find((q) => within(q.rings, x, z));
-    list.push({ ...s, x, z, district: d ? d.id : 0 });
+    const d = districts.find((q) => within(q.rings, x, z)), ld = ldistricts.find((q) => within(q.rings, x, z));
+    list.push({ ...s, x, z, district: d ? d.id : 0, ldistrict: ld ? ld.id : 0 });
   }
   const byId = new Map(list.map((s) => [s.id, s]));
-  const stories = { list, on: true, state: { enlarged: null, hovered: null, open: null }, setOn, select, open, back, go, menu, screen };
+  const stories = { list, on: true, by, state: { enlarged: null, hovered: null, open: null }, setOn, setBy, select, open, back, go, menu, screen };
 
   // ── the pins: one element a story, and a few for groups, made as needed ──
   for (const s of list) {
     const e = el('button', 'pin', `${pinSVG}<span class="tip"><b>${esc(s.title)}</b><small>${esc(s.summary || '')}</small><i>${esc(s.place)}</i></span>`);
-    e.type = 'button'; e.style.setProperty('--c', colourOf(s.district));
+    e.type = 'button'; e.style.setProperty('--c', colourOf(s[keyOf()]));
     e.setAttribute('aria-label', `Story: ${s.title}, ${s.place}`);
     e.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') { stories.state.hovered = s.id; dirty = true; } });
     e.addEventListener('pointerleave', (ev) => { if (ev.pointerType !== 'touch' && stories.state.hovered === s.id) { stories.state.hovered = null; dirty = true; } });
@@ -196,7 +208,7 @@ export function makeStories(app) {
         place(s, h.x, h.y, `pin on${isBig ? ' big' : ''}${side}`, isBig ? 100000 : Math.round(h.y));
         continue;
       }
-      const grp = groupEl(g++), ds = new Set(h.members.map((s) => s.district)), mixed = ds.size > 1;
+      const grp = groupEl(g++), ds = new Set(h.members.map((s) => s[keyOf()])), mixed = ds.size > 1;
       grp.members = h.members; grp.x = h.x; grp.y = h.y;
       grp.el.style.setProperty('--c', mixed ? STORY.neutral : colourOf([...ds][0]));
       grp.el.querySelector('.n').textContent = h.members.length;
@@ -250,7 +262,9 @@ export function makeStories(app) {
     if (!s) throw new Error(`The map has no story called "${id}".`);
     select(id); stories.state.open = id;
     $('storyTitle').textContent = s.title;
-    $('storyWhere').innerHTML = `${esc(s.place)}${s.district ? ` · <i class="chip" style="background:${colourOf(s.district)}"></i>District ${s.district}` : ''}`;
+    const chip = (ov, id) => `<i class="chip" style="background:${(ov && ov.colours[id]) || STORY.neutral}"></i>`;
+    $('storyWhere').innerHTML = `${esc(s.place)}${s.district ? ` · ${chip(app.overlay, s.district)}Congressional District ${s.district}` : ''}`
+      + `${s.ldistrict ? ` · ${chip(app.legislative, s.ldistrict)}Legislative District ${s.ldistrict}` : ''}`;
     $('storyBody').innerHTML = (Array.isArray(s.body) ? s.body : String(s.body || '').split(/\n\s*\n/)).map((p) => `<p>${esc(p)}</p>`).join('');
     $('storyDemo').hidden = !s.demo;
     if (innerWidth <= PHONE) menu(false);
@@ -297,23 +311,41 @@ export function makeStories(app) {
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.repeat) back(); });
 
-  // ── the menu: the districts, each opening to its stories ──
-  const body = $('storiesList'), ids = [...new Set([...districts.map((d) => d.id), ...list.map((s) => s.district)])].sort((a, b) => a - b);
-  for (const id of ids) {
-    const mine = list.filter((s) => s.district === id);
-    if (!mine.length && !id) continue;
-    const row = el('div', 'sdist'), head = el('button', 'shead', `<i class="caret"></i><i class="chip" style="background:${colourOf(id)}"></i><span>${id ? `District ${id}` : 'Outside the districts'}</span><em>${mine.length}</em>`);
-    head.type = 'button'; head.setAttribute('aria-expanded', 'false'); head.disabled = !mine.length;
-    const sub = el('ul', 'sstories'); sub.hidden = true;
-    head.onclick = () => { sub.hidden = !sub.hidden; head.setAttribute('aria-expanded', String(!sub.hidden)); row.classList.toggle('open', !sub.hidden); };
-    for (const s of mine) {
-      const li = el('li'), b = el('button', null, `${esc(cutTo(s.title, STORY.cut))}<small>${esc(s.place)}</small>`);
-      b.type = 'button'; b.dataset.story = s.id; b.title = s.title;
-      b.onclick = () => go(s.id);
-      li.append(b); sub.append(li);
+  // ── the menu: the districts, each opening to its stories (made again when the grouping changes) ──
+  const body = $('storiesList');
+  const build = () => {
+    body.textContent = '';
+    const key = keyOf(), leg = key === 'ldistrict', all = leg ? ldistricts : districts;
+    const ids = [...new Set([...all.map((d) => d.id), ...list.map((s) => s[key])])].sort((a, b) => a - b);
+    for (const id of ids) {
+      const mine = list.filter((s) => s[key] === id);
+      if (!mine.length && (!id || leg)) continue;      // (the 49 legislative districts are too many to list the empty ones)
+      const row = el('div', 'sdist'), head = el('button', 'shead', `<i class="caret"></i><i class="chip" style="background:${colourOf(id)}"></i><span>${id ? `${leg ? 'Legislative District' : 'District'} ${id}` : 'Outside the districts'}</span><em>${mine.length}</em>`);
+      head.type = 'button'; head.setAttribute('aria-expanded', 'false'); head.disabled = !mine.length;
+      const sub = el('ul', 'sstories'); sub.hidden = true;
+      head.onclick = () => { sub.hidden = !sub.hidden; head.setAttribute('aria-expanded', String(!sub.hidden)); row.classList.toggle('open', !sub.hidden); };
+      for (const s of mine) {
+        const li = el('li'), b = el('button', null, `${esc(cutTo(s.title, STORY.cut))}<small>${esc(s.place)}</small>`);
+        b.type = 'button'; b.dataset.story = s.id; b.title = s.title;
+        b.onclick = () => go(s.id);
+        li.append(b); sub.append(li);
+      }
+      row.append(head, sub); body.append(row);
     }
-    row.append(head, sub); body.append(row);
+  };
+  // the grouping: congressional or legislative districts, remembered; the pins take that set's colours
+  const choice = [...menuEl.querySelectorAll('.sby [data-by]')];
+  function setBy(v, remember = true) {
+    by = v === 'legislative' && app.legislative ? 'legislative' : 'congress'; stories.by = by;
+    if (remember) try { localStorage.setItem(BY_KEY, by); } catch (e) { /* no storage: the choice lasts the visit */ }
+    for (const b of choice) { const on = b.dataset.by === by; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+    for (const s of list) s.el.style.setProperty('--c', colourOf(s[keyOf()]));
+    build(); dirty = true;
+    if (stories.state.enlarged) select(stories.state.enlarged);   // (the picked story marked in the new list)
   }
+  for (const b of choice) b.onclick = () => setBy(b.dataset.by);
+  if (!app.legislative) for (const b of choice) b.parentElement.hidden = true;
+  setBy(by, false);
   $('storiesCount').textContent = list.length;
   function menu(on) {
     menuEl.hidden = !on; btn.setAttribute('aria-expanded', String(!!on)); btn.classList.toggle('on', !!on);

@@ -34,7 +34,8 @@ const $ = (id) => document.getElementById(id);
 const RELIEF_KEY = 'jconra.wa.relief';                // where the relief is remembered (localStorage)
 const PHONE = 700;                                     // (px) at this width or less the panel is a sheet along the bottom (the site's one breakpoint)
 // what each data file is, in the credits
-const CREDITS = [['land', "Washington's shape and its neighbours"], ['districts', 'The congressional districts'], ['counties', 'The counties'], ['places', 'Towns and people'],
+const CREDITS = [['land', "Washington's shape and its neighbours"], ['districts', 'The congressional districts'], ['legislative', 'The legislative districts'],
+  ['legislators', 'The legislators'], ['counties', 'The counties'], ['places', 'Towns and people'],
   ['roads', 'Highways'], ['water', 'Lakes, rivers and the sea'], ['landmarks', 'Peaks, passes and landmarks']];
 
 // (a share, from ?relief=N per cent or what was kept; nothing that is not a number within RELIEF.range)
@@ -103,7 +104,8 @@ export function makeUI(app) {
 
   // ── About ── (the credits come from the files the map has actually loaded)
   if (app.towns) $('townsNote').textContent = app.towns.note;            // (what a house stands for)
-  const sources = CREDITS.filter(([k]) => app.data[k] && app.data[k].source).map(([k, what]) => [what, app.data[k].source]);
+  const filled = (k) => k !== 'legislators' || (Array.isArray(app.data[k].members) && app.data[k].members.length > 0);   // (the legislators only once the file names some)
+  const sources = CREDITS.filter(([k]) => app.data[k] && app.data[k].source && filled(k)).map(([k, what]) => [what, app.data[k].source]);
   if (app.data.rasters && app.data.rasters.info && app.data.rasters.info.source) sources.push(['Heights and land cover', app.data.rasters.info.source]);
   for (const [what, source] of sources) { const li = el('li'); li.append(el('b', null, what), document.createTextNode(` ${source}`)); $('credits').appendChild(li); }
 

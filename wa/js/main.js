@@ -4,7 +4,7 @@
 // (sky.js), and keeps the range styles (ranges/) so that they switch live. Everything else is handed the `app` made
 // here and asks it for what it needs:
 //
-//   app = { renderer, scene, camera, controls, tier, quality, data, water, land, mesh, ground, sky, ui, bar, maps, overlay,
+//   app = { renderer, scene, camera, controls, tier, quality, data, water, land, mesh, ground, sky, ui, bar, maps, overlay, legislative,
 //           lines, labels, styles, style, dressed, views, setStyle(id), view(specOrName), fly(specOrName), fit(),
 //           debug(name), onFrame(fn), render() }
 //     tier: 'potato' | 'normal' | 'gaming' (TIER_SET says what each means here); quality: /src/quality.js's own
@@ -25,7 +25,8 @@
 //       with a `name` are offered in the Views menu (bar.js)
 //     fly(specOrName, seconds = CAMERA.fly): the same, but the camera glides there
 //     fit(): the camera's picture fitted to the window again, centred in the part the panel leaves free (ui.covers)
-//     overlay, lines, labels, trees: the districts' picture (overlay.js; null without districts), the lines on the ground
+//     overlay, legislative: the congressional and the legislative districts' pictures (overlay.js; each null without its file)
+//     lines, labels, trees: the lines on the ground
 //       (lines.js), the names (labels.js), the forest's little pines (trees.js)
 //     landmarks: the dams, the orcas, the ferries, the barns and the wind turbines (landmarks.js)
 //     works: the airports, and the industry and ports in the built-up land the towns leave empty (works.js)
@@ -140,7 +141,7 @@ Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, zoomToCursor
 twoFingers({ camera, controls, minDistance: CAMERA.dist[0], maxDistance: CAMERA.dist[1], maxPolar: rad(CAMERA.tilt) });   // (on a touch screen, two fingers pinch, twist and tilt as on a phone's own maps: touch.js)
 
 const app = { renderer, scene, camera, controls, tier: QUAL.tier, quality: QUAL, data: null, water: null, land: null, mesh: null, ground: null, sky: null, ui: null,
-  bar: null, maps: null, overlay: null, lines: null, labels: null, styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, setRelief, view, fly, fit, debug, onFrame, render };
+  bar: null, maps: null, overlay: null, legislative: null, lines: null, labels: null, styles: STYLES, style: null, dressed: null, views: VIEWS, setStyle, setRelief, view, fly, fit, debug, onFrame, render };
 
 // ── styles, views, fields ─────────────────────────────────────────────────────
 const ms = {};                                                         // how long each part of the making took, and the last change of style (ms)
@@ -311,7 +312,7 @@ try {
   app.sky = makeSky(app); app.ground = await timed('ground', () => makeGround(app));
   onFrame(glide);                                                       // (the camera's glide first: the lines and the names follow where it has put the camera)
   app.drift = makeGlide(app);                                           // (a quick drag slides on, and W A S D and the arrows move the map: glide.js)
-  app.overlay = makeOverlay(app); app.lines = makeLines(app); app.labels = makeLabels(app); app.cut = makeCut(app);
+  app.overlay = makeOverlay(app); app.legislative = makeOverlay(app, 'legislative'); app.lines = makeLines(app); app.labels = makeLabels(app); app.cut = makeCut(app);
   app.trees = makeTrees(app);                                         // (the forest's little pines: trees.js)
   app.grass = makeGrass(app);                                         // (the dry east's bunchgrass and sage: grass.js)
   app.towns = makeTowns(app);                                         // (the people as little houses, blocks and towers: towns.js)

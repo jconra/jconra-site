@@ -1,0 +1,2360 @@
+{
+ "source": "Members, contact details and photos: Washington State Legislature (leg.wa.gov), 2025-26: its list of legislators by district and county, its sponsor web service and each member's page.",
+ "made": "2026-12-02",
+ "session": "2025-2026",
+ "about": "Who holds each seat of the 49 legislative districts now, as the Legislature lists them. Made by legislators.py, which says how to bring it up to date; to change it by hand, a member is { district, chamber: \"senate\" | \"house\", position: 1 | 2 (the House only), name, party, photo (a path under wa/data/, in legislators/), email, phone, office, web, contact, note }, everything after party may be left out, and the page shows whatever is here (with no members, \"Members to come\").",
+ "members": [
+  {
+   "district": 1,
+   "chamber": "senate",
+   "name": "Derek Stanford",
+   "party": "D",
+   "photo": "legislators/15809.966b5172a0.jpg",
+   "email": "derek.stanford@leg.wa.gov",
+   "phone": "(360) 786-7600",
+   "office": "237 John A. Cherberg Building, PO Box 40401, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/derek-stanford",
+   "contact": "https://app.leg.wa.gov/pbc/senate/1/0",
+   "id": 15809
+  },
+  {
+   "district": 1,
+   "chamber": "house",
+   "position": 1,
+   "name": "Davina Duerr",
+   "party": "D",
+   "photo": "legislators/29877.eeceb206cf.jpg",
+   "email": "davina.duerr@leg.wa.gov",
+   "phone": "(360) 786-7928",
+   "office": "305 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/davina-duerr",
+   "contact": "https://app.leg.wa.gov/pbc/house/1/1",
+   "id": 29877
+  },
+  {
+   "district": 1,
+   "chamber": "house",
+   "position": 2,
+   "name": "Shelley Kloba",
+   "party": "D",
+   "photo": "legislators/26168.db25681564.jpg",
+   "email": "shelley.kloba@leg.wa.gov",
+   "phone": "(360) 786-7900",
+   "office": "132A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/shelley-kloba",
+   "contact": "https://app.leg.wa.gov/pbc/house/1/2",
+   "id": 26168
+  },
+  {
+   "district": 2,
+   "chamber": "senate",
+   "name": "Jim McCune",
+   "party": "R",
+   "photo": "legislators/2584.c9d4a4109e.jpg",
+   "email": "jim.mccune@leg.wa.gov",
+   "phone": "(360) 786-7602",
+   "office": "210A Irv Newhouse Building, PO Box 40402, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jim-mccune",
+   "contact": "https://app.leg.wa.gov/pbc/senate/2/0",
+   "id": 2584
+  },
+  {
+   "district": 2,
+   "chamber": "house",
+   "position": 1,
+   "name": "Andrew Barkis",
+   "party": "R",
+   "photo": "legislators/24075.e8ce25ec6c.jpg",
+   "email": "andrew.barkis@leg.wa.gov",
+   "phone": "(360) 786-7824",
+   "office": "427A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/andrew-barkis",
+   "contact": "https://app.leg.wa.gov/pbc/house/2/1",
+   "id": 24075
+  },
+  {
+   "district": 2,
+   "chamber": "house",
+   "position": 2,
+   "name": "Matt Marshall",
+   "party": "R",
+   "photo": "legislators/35413.d2e8e51dce.jpg",
+   "email": "Matt.Marshall@leg.wa.gov",
+   "phone": "(360) 786-7912",
+   "office": "226A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/matt-marshall",
+   "contact": "https://app.leg.wa.gov/pbc/house/2/2",
+   "id": 35413
+  },
+  {
+   "district": 3,
+   "chamber": "senate",
+   "name": "Marcus Riccelli",
+   "party": "D",
+   "photo": "legislators/15706.c925b0967a.jpg",
+   "email": "marcus.riccelli@leg.wa.gov",
+   "phone": "(360) 786-7604",
+   "office": "309 Legislative Building, PO Box 40403, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/marcus-riccelli",
+   "contact": "https://app.leg.wa.gov/pbc/senate/3/0",
+   "id": 15706
+  },
+  {
+   "district": 3,
+   "chamber": "house",
+   "position": 1,
+   "name": "Natasha Hill",
+   "party": "D",
+   "photo": "legislators/35429.bf8577e15b.jpg",
+   "email": "Natasha.Hill@leg.wa.gov",
+   "phone": "(360) 786-7888",
+   "office": "327A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/natasha-hill",
+   "contact": "https://app.leg.wa.gov/pbc/house/3/1",
+   "id": 35429
+  },
+  {
+   "district": 3,
+   "chamber": "house",
+   "position": 2,
+   "name": "Timm Ormsby",
+   "party": "D",
+   "photo": "legislators/9207.7103320614.jpg",
+   "email": "timm.ormsby@leg.wa.gov",
+   "phone": "(360) 786-7946",
+   "office": "315 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/timm-ormsby",
+   "contact": "https://app.leg.wa.gov/pbc/house/3/2",
+   "id": 9207
+  },
+  {
+   "district": 4,
+   "chamber": "senate",
+   "name": "Leonard Christian",
+   "party": "R",
+   "photo": "legislators/18458.71907f03ce.jpg",
+   "email": "leonard.christian@leg.wa.gov",
+   "phone": "(360) 786-7606",
+   "office": "322A Irv Newhouse Building, PO Box 40404, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/leonard-christian",
+   "contact": "https://app.leg.wa.gov/pbc/senate/4/0",
+   "id": 18458
+  },
+  {
+   "district": 4,
+   "chamber": "house",
+   "position": 1,
+   "name": "Suzanne Schmidt",
+   "party": "R",
+   "photo": "legislators/34035.a686e121ae.jpg",
+   "email": "Suzanne.Schmidt@leg.wa.gov",
+   "phone": "(360) 786-7820",
+   "office": "233A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/suzanne-schmidt",
+   "contact": "https://app.leg.wa.gov/pbc/house/4/1",
+   "id": 34035
+  },
+  {
+   "district": 4,
+   "chamber": "house",
+   "position": 2,
+   "name": "Rob Chase",
+   "party": "R",
+   "photo": "legislators/31521.adac9e8fca.jpg",
+   "email": "Rob.Chase@leg.wa.gov",
+   "phone": "(360) 786-7984",
+   "office": "434 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/rob-chase",
+   "contact": "https://app.leg.wa.gov/pbc/house/4/2",
+   "id": 31521
+  },
+  {
+   "district": 5,
+   "chamber": "senate",
+   "name": "Victoria Hunt",
+   "party": "D",
+   "photo": "legislators/35410.68797541a3.jpg",
+   "email": "Victoria.Hunt@leg.wa.gov",
+   "phone": "(360) 786-7608",
+   "office": "405 Legislative Building, PO Box 40405, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/victoria-hunt",
+   "contact": "https://app.leg.wa.gov/pbc/senate/5/0",
+   "id": 35410
+  },
+  {
+   "district": 5,
+   "chamber": "house",
+   "position": 1,
+   "name": "Zach Hall",
+   "party": "D",
+   "photo": "legislators/27391.acce56d532.jpg",
+   "email": "HALL_ZA@leg.wa.gov",
+   "phone": "(360) 786-7852",
+   "office": "203A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/zach-hall",
+   "contact": "https://app.leg.wa.gov/pbc/house/5/1",
+   "id": 27391
+  },
+  {
+   "district": 5,
+   "chamber": "house",
+   "position": 2,
+   "name": "Lisa Callan",
+   "party": "D",
+   "photo": "legislators/29092.1e1ba11546.jpg",
+   "email": "Lisa.Callan@leg.wa.gov",
+   "phone": "(360) 786-7876",
+   "office": "201A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/lisa-callan",
+   "contact": "https://app.leg.wa.gov/pbc/house/5/2",
+   "id": 29092
+  },
+  {
+   "district": 6,
+   "chamber": "senate",
+   "name": "Jeff Holy",
+   "party": "R",
+   "photo": "legislators/17223.937163e5b9.jpg",
+   "email": "jeff.holy@leg.wa.gov",
+   "phone": "(360) 786-7610",
+   "office": "312A Irv Newhouse Building, PO Box 40406, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jeff-holy",
+   "contact": "https://app.leg.wa.gov/pbc/senate/6/0",
+   "id": 17223
+  },
+  {
+   "district": 6,
+   "chamber": "house",
+   "position": 1,
+   "name": "Mike Volz",
+   "party": "R",
+   "photo": "legislators/26170.a5d5a6265a.jpg",
+   "email": "mike.volz@leg.wa.gov",
+   "phone": "(360) 786-7922",
+   "office": "232A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mike-volz",
+   "contact": "https://app.leg.wa.gov/pbc/house/6/1",
+   "id": 26170
+  },
+  {
+   "district": 6,
+   "chamber": "house",
+   "position": 2,
+   "name": "Jenny Graham",
+   "party": "R",
+   "photo": "legislators/29093.ea3c173cbf.jpg",
+   "email": "jenny.graham@leg.wa.gov",
+   "phone": "(360) 786-7962",
+   "office": "230A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jenny-graham",
+   "contact": "https://app.leg.wa.gov/pbc/house/6/2",
+   "id": 29093
+  },
+  {
+   "district": 7,
+   "chamber": "senate",
+   "name": "Shelly Short",
+   "party": "R",
+   "photo": "legislators/11952.5f141fbed6.jpg",
+   "email": "shelly.short@leg.wa.gov",
+   "phone": "(360) 786-7612",
+   "office": "240A Irv Newhouse Building, PO Box 40407, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/shelly-short",
+   "contact": "https://app.leg.wa.gov/pbc/senate/7/0",
+   "id": 11952
+  },
+  {
+   "district": 7,
+   "chamber": "house",
+   "position": 1,
+   "name": "Andrew Engell",
+   "party": "R",
+   "photo": "legislators/35409.5860af8815.jpg",
+   "email": "Andrew.Engell@leg.wa.gov",
+   "phone": "(360) 786-7908",
+   "office": "122C Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/andrew-engell",
+   "contact": "https://app.leg.wa.gov/pbc/house/7/1",
+   "id": 35409
+  },
+  {
+   "district": 7,
+   "chamber": "house",
+   "position": 2,
+   "name": "Hunter Abell",
+   "party": "R",
+   "photo": "legislators/35407.86d2a41814.jpg",
+   "email": "Hunter.Abell@leg.wa.gov",
+   "phone": "(360) 786-7988",
+   "office": "122B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/hunter-abell",
+   "contact": "https://app.leg.wa.gov/pbc/house/7/2",
+   "id": 35407
+  },
+  {
+   "district": 8,
+   "chamber": "senate",
+   "name": "Matt Boehnke",
+   "party": "R",
+   "photo": "legislators/29094.f0b1d603c1.jpg",
+   "email": "matt.boehnke@leg.wa.gov",
+   "phone": "(360) 786-7614",
+   "office": "241A Irv Newhouse Building, PO Box 40408, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/matt-boehnke",
+   "contact": "https://app.leg.wa.gov/pbc/senate/8/0",
+   "id": 29094
+  },
+  {
+   "district": 8,
+   "chamber": "house",
+   "position": 1,
+   "name": "Stephanie Barnard",
+   "party": "R",
+   "photo": "legislators/34025.221debf078.jpg",
+   "email": "Stephanie.Barnard@leg.wa.gov",
+   "phone": "(360) 786-7986",
+   "office": "412 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/stephanie-barnard",
+   "contact": "https://app.leg.wa.gov/pbc/house/8/1",
+   "id": 34025
+  },
+  {
+   "district": 8,
+   "chamber": "house",
+   "position": 2,
+   "name": "April Connors",
+   "party": "R",
+   "photo": "legislators/34027.ef9fc64c20.jpg",
+   "email": "April.Connors@leg.wa.gov",
+   "phone": "(360) 786-7882",
+   "office": "426A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/april-connors",
+   "contact": "https://app.leg.wa.gov/pbc/house/8/2",
+   "id": 34027
+  },
+  {
+   "district": 9,
+   "chamber": "senate",
+   "name": "Mark Schoesler",
+   "party": "R",
+   "photo": "legislators/652.48674cc4d1.jpg",
+   "email": "mark.schoesler@leg.wa.gov",
+   "phone": "(360) 786-7620",
+   "office": "417 Legislative Building, PO Box 40409, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mark-schoesler",
+   "contact": "https://app.leg.wa.gov/pbc/senate/9/0",
+   "id": 652
+  },
+  {
+   "district": 9,
+   "chamber": "house",
+   "position": 1,
+   "name": "Mary Dye",
+   "party": "R",
+   "photo": "legislators/21490.7d2549873d.jpg",
+   "email": "mary.dye@leg.wa.gov",
+   "phone": "(360) 786-7942",
+   "office": "416 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mary-dye",
+   "contact": "https://app.leg.wa.gov/pbc/house/9/1",
+   "id": 21490
+  },
+  {
+   "district": 9,
+   "chamber": "house",
+   "position": 2,
+   "name": "Joe Schmick",
+   "party": "R",
+   "photo": "legislators/13209.d4db93e41c.jpg",
+   "email": "joe.schmick@leg.wa.gov",
+   "phone": "(360) 786-7844",
+   "office": "426B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/joe-schmick",
+   "contact": "https://app.leg.wa.gov/pbc/house/9/2",
+   "id": 13209
+  },
+  {
+   "district": 10,
+   "chamber": "senate",
+   "name": "Ron Muzzall",
+   "party": "R",
+   "photo": "legislators/29908.1bc2cd2524.jpg",
+   "email": "ron.muzzall@leg.wa.gov",
+   "phone": "(360) 786-7618",
+   "office": "310A Irv Newhouse Building, PO Box 40410, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/ron-muzzall",
+   "contact": "https://app.leg.wa.gov/pbc/senate/10/0",
+   "id": 29908
+  },
+  {
+   "district": 10,
+   "chamber": "house",
+   "position": 1,
+   "name": "Clyde Shavers",
+   "party": "D",
+   "photo": "legislators/34050.ac2c534d97.jpg",
+   "email": "Clyde.Shavers@leg.wa.gov",
+   "phone": "(360) 786-7884",
+   "office": "304 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/clyde-shavers",
+   "contact": "https://app.leg.wa.gov/pbc/house/10/1",
+   "id": 34050
+  },
+  {
+   "district": 10,
+   "chamber": "house",
+   "position": 2,
+   "name": "Dave Paul",
+   "party": "D",
+   "photo": "legislators/29095.7e150236e8.jpg",
+   "email": "dave.paul@leg.wa.gov",
+   "phone": "(360) 786-7914",
+   "office": "410 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/dave-paul",
+   "contact": "https://app.leg.wa.gov/pbc/house/10/2",
+   "id": 29095
+  },
+  {
+   "district": 11,
+   "chamber": "senate",
+   "name": "Bob Hasegawa",
+   "party": "D",
+   "photo": "legislators/10030.50fb6d24a6.jpg",
+   "email": "bob.hasegawa@leg.wa.gov",
+   "phone": "(360) 786-7616",
+   "office": "233 John A. Cherberg Building, PO Box 40411, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/bob-hasegawa",
+   "contact": "https://app.leg.wa.gov/pbc/senate/11/0",
+   "id": 10030
+  },
+  {
+   "district": 11,
+   "chamber": "house",
+   "position": 1,
+   "name": "David Hackney",
+   "party": "D",
+   "photo": "legislators/31523.b4cfa21ce3.jpg",
+   "email": "David.Hackney@leg.wa.gov",
+   "phone": "(360) 786-7956",
+   "office": "313A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/david-hackney",
+   "contact": "https://app.leg.wa.gov/pbc/house/11/1",
+   "id": 31523
+  },
+  {
+   "district": 11,
+   "chamber": "house",
+   "position": 2,
+   "name": "Steve Bergquist",
+   "party": "D",
+   "photo": "legislators/17227.69b816d26c.jpg",
+   "email": "steve.bergquist@leg.wa.gov",
+   "phone": "(360) 786-7862",
+   "office": "438B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/steve-bergquist",
+   "contact": "https://app.leg.wa.gov/pbc/house/11/2",
+   "id": 17227
+  },
+  {
+   "district": 12,
+   "chamber": "senate",
+   "name": "Keith Goehner",
+   "party": "R",
+   "photo": "legislators/29096.68916dbfcd.jpg",
+   "email": "keith.goehner@leg.wa.gov",
+   "phone": "(360) 786-7622",
+   "office": "331A Irv Newhouse Building, PO Box 40412, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/keith-goehner",
+   "contact": "https://app.leg.wa.gov/pbc/senate/12/0",
+   "id": 29096
+  },
+  {
+   "district": 12,
+   "chamber": "house",
+   "position": 1,
+   "name": "Brian Burnett",
+   "party": "R",
+   "photo": "legislators/35408.063431953a.jpg",
+   "email": "Brian.Burnett@leg.wa.gov",
+   "phone": "(360) 786-7954",
+   "office": "219A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/brian-burnett",
+   "contact": "https://app.leg.wa.gov/pbc/house/12/1",
+   "id": 35408
+  },
+  {
+   "district": 12,
+   "chamber": "house",
+   "position": 2,
+   "name": "Mike Steele",
+   "party": "R",
+   "photo": "legislators/10546.b55963b992.jpg",
+   "email": "mike.steele@leg.wa.gov",
+   "phone": "(360) 786-7832",
+   "office": "425A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mike-steele",
+   "contact": "https://app.leg.wa.gov/pbc/house/12/2",
+   "id": 10546
+  },
+  {
+   "district": 13,
+   "chamber": "senate",
+   "name": "Judy Warnick",
+   "party": "R",
+   "photo": "legislators/12084.34e45f4503.jpg",
+   "email": "judith.warnick@leg.wa.gov",
+   "phone": "(360) 786-7624",
+   "office": "316 Legislative Building, PO Box 40413, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/judy-warnick",
+   "contact": "https://app.leg.wa.gov/pbc/senate/13/0",
+   "id": 12084
+  },
+  {
+   "district": 13,
+   "chamber": "house",
+   "position": 1,
+   "name": "Tom Dent",
+   "party": "R",
+   "photo": "legislators/20761.b89d733cc9.jpg",
+   "email": "tom.dent@leg.wa.gov",
+   "phone": "(360) 786-7932",
+   "office": "417 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/tom-dent",
+   "contact": "https://app.leg.wa.gov/pbc/house/13/1",
+   "id": 20761
+  },
+  {
+   "district": 13,
+   "chamber": "house",
+   "position": 2,
+   "name": "Alex Ybarra",
+   "party": "R",
+   "photo": "legislators/29318.ad440fba7b.jpg",
+   "email": "alex.ybarra@leg.wa.gov",
+   "phone": "(360) 786-7808",
+   "office": "228A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/alex-ybarra",
+   "contact": "https://app.leg.wa.gov/pbc/house/13/2",
+   "id": 29318
+  },
+  {
+   "district": 14,
+   "chamber": "senate",
+   "name": "Curtis King",
+   "party": "R",
+   "photo": "legislators/13199.c585ef9a7f.jpg",
+   "email": "curtis.king@leg.wa.gov",
+   "phone": "(360) 786-7626",
+   "office": "340A Irv Newhouse Building, PO Box 40414, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/curtis-king",
+   "contact": "https://app.leg.wa.gov/pbc/senate/14/0",
+   "id": 13199
+  },
+  {
+   "district": 14,
+   "chamber": "house",
+   "position": 1,
+   "name": "Gloria Mendoza",
+   "party": "R",
+   "photo": "legislators/35414.287e558cfe.jpg",
+   "email": "Gloria.Mendoza@leg.wa.gov",
+   "phone": "(360) 786-7960",
+   "office": "229A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/gloria-mendoza",
+   "contact": "https://app.leg.wa.gov/pbc/house/14/1",
+   "id": 35414
+  },
+  {
+   "district": 14,
+   "chamber": "house",
+   "position": 2,
+   "name": "Deb Manjarrez",
+   "party": "R",
+   "photo": "legislators/35412.5820bfd662.jpg",
+   "email": "Deb.Manjarrez@leg.wa.gov",
+   "phone": "(360) 786-7856",
+   "office": "122F Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/deb-manjarrez",
+   "contact": "https://app.leg.wa.gov/pbc/house/14/2",
+   "id": 35412
+  },
+  {
+   "district": 15,
+   "chamber": "senate",
+   "name": "Nikki Torres",
+   "party": "R",
+   "photo": "legislators/34047.6fc2f29646.jpg",
+   "email": "Nikki.Torres@leg.wa.gov",
+   "phone": "(360) 786-7684",
+   "office": "323A Irv Newhouse Building, PO Box 40415, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/nikki-torres",
+   "contact": "https://app.leg.wa.gov/pbc/senate/15/0",
+   "id": 34047
+  },
+  {
+   "district": 15,
+   "chamber": "house",
+   "position": 1,
+   "name": "Chris Corry",
+   "party": "R",
+   "photo": "legislators/29097.9823013eee.jpg",
+   "email": "chris.corry@leg.wa.gov",
+   "phone": "(360) 786-7810",
+   "office": "335A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/chris-corry",
+   "contact": "https://app.leg.wa.gov/pbc/house/15/1",
+   "id": 29097
+  },
+  {
+   "district": 15,
+   "chamber": "house",
+   "position": 2,
+   "name": "Jeremie Dufault",
+   "party": "R",
+   "photo": "legislators/29098.c80acdd4dc.jpg",
+   "email": "DUFAULT_JE@leg.wa.gov",
+   "phone": "(360) 786-7874",
+   "office": "122E Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jeremie-dufault",
+   "contact": "https://app.leg.wa.gov/pbc/house/15/2",
+   "id": 29098
+  },
+  {
+   "district": 16,
+   "chamber": "senate",
+   "name": "Perry Dozier",
+   "party": "R",
+   "photo": "legislators/31535.59f092f429.jpg",
+   "email": "Perry.Dozier@leg.wa.gov",
+   "phone": "(360) 786-7630",
+   "office": "342 Irv Newhouse Building, PO Box 40416, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/perry-dozier",
+   "contact": "https://app.leg.wa.gov/pbc/senate/16/0",
+   "id": 31535
+  },
+  {
+   "district": 16,
+   "chamber": "house",
+   "position": 1,
+   "name": "Mark Klicker",
+   "party": "R",
+   "photo": "legislators/31524.399c59ab14.jpg",
+   "email": "Mark.Klicker@leg.wa.gov",
+   "phone": "(360) 786-7836",
+   "office": "122H Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mark-klicker",
+   "contact": "https://app.leg.wa.gov/pbc/house/16/1",
+   "id": 31524
+  },
+  {
+   "district": 16,
+   "chamber": "house",
+   "position": 2,
+   "name": "Colin Hastings",
+   "party": "R",
+   "phone": "(360) 786-7828",
+   "office": "4FL John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/colin-hastings",
+   "contact": "https://app.leg.wa.gov/pbc/house/16/2",
+   "id": 36588
+  },
+  {
+   "district": 17,
+   "chamber": "senate",
+   "name": "Paul Harris",
+   "party": "R",
+   "photo": "legislators/15813.10475ea4c0.jpg",
+   "email": "paul.harris@leg.wa.gov",
+   "phone": "(360) 786-7632",
+   "office": "242A Irv Newhouse Building, PO Box 40417, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/paul-harris",
+   "contact": "https://app.leg.wa.gov/pbc/senate/17/0",
+   "id": 15813
+  },
+  {
+   "district": 17,
+   "chamber": "house",
+   "position": 1,
+   "name": "Kevin Waters",
+   "party": "R",
+   "photo": "legislators/34038.c65d620a0b.jpg",
+   "email": "Kevin.Waters@leg.wa.gov",
+   "phone": "(360) 786-7994",
+   "office": "223A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/kevin-waters",
+   "contact": "https://app.leg.wa.gov/pbc/house/17/1",
+   "id": 34038
+  },
+  {
+   "district": 17,
+   "chamber": "house",
+   "position": 2,
+   "name": "David Stuebe",
+   "party": "R",
+   "photo": "legislators/35431.474966e609.jpg",
+   "email": "David.Stuebe@leg.wa.gov",
+   "phone": "(360) 786-7976",
+   "office": "227A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/david-stuebe",
+   "contact": "https://app.leg.wa.gov/pbc/house/17/2",
+   "id": 35431
+  },
+  {
+   "district": 18,
+   "chamber": "senate",
+   "name": "Adrian Cortes",
+   "party": "D",
+   "photo": "legislators/35473.6612efc9ee.jpg",
+   "email": "Adrian.Cortes@leg.wa.gov",
+   "phone": "(360) 786-7634",
+   "office": "411 Legislative Building, PO Box 40418, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/adrian-cortes",
+   "contact": "https://app.leg.wa.gov/pbc/senate/18/0",
+   "id": 35473
+  },
+  {
+   "district": 18,
+   "chamber": "house",
+   "position": 1,
+   "name": "Stephanie McClintock",
+   "party": "R",
+   "photo": "legislators/34032.e544f9be77.jpg",
+   "email": "Stephanie.McClintock@leg.wa.gov",
+   "phone": "(360) 786-7850",
+   "office": "418 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/stephanie-mcclintock",
+   "contact": "https://app.leg.wa.gov/pbc/house/18/1",
+   "id": 34032
+  },
+  {
+   "district": 18,
+   "chamber": "house",
+   "position": 2,
+   "name": "John Ley",
+   "party": "R",
+   "photo": "legislators/35422.441cf55fd9.jpg",
+   "email": "John.Ley@leg.wa.gov",
+   "phone": "(360) 786-7812",
+   "office": "225A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/john-ley",
+   "contact": "https://app.leg.wa.gov/pbc/house/18/2",
+   "id": 35422
+  },
+  {
+   "district": 19,
+   "chamber": "senate",
+   "name": "Jeff Wilson",
+   "party": "R",
+   "photo": "legislators/31537.178a0761ef.jpg",
+   "email": "Jeff.Wilson@leg.wa.gov",
+   "phone": "(360) 786-7636",
+   "office": "330A Irv Newhouse Building, PO Box 40419, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jeff-wilson",
+   "contact": "https://app.leg.wa.gov/pbc/senate/19/0",
+   "id": 31537
+  },
+  {
+   "district": 19,
+   "chamber": "house",
+   "position": 1,
+   "name": "Jim Walsh",
+   "party": "R",
+   "photo": "legislators/27181.fd6fd79f19.jpg",
+   "email": "jim.walsh@leg.wa.gov",
+   "phone": "(360) 786-7806",
+   "office": "415 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jim-walsh",
+   "contact": "https://app.leg.wa.gov/pbc/house/19/1",
+   "id": 27181
+  },
+  {
+   "district": 19,
+   "chamber": "house",
+   "position": 2,
+   "name": "Joel McEntire",
+   "party": "R",
+   "photo": "legislators/31525.78a6c5913a.jpg",
+   "email": "Joel.McEntire@leg.wa.gov",
+   "phone": "(360) 786-7870",
+   "office": "414 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/joel-mcentire",
+   "contact": "https://app.leg.wa.gov/pbc/house/19/2",
+   "id": 31525
+  },
+  {
+   "district": 20,
+   "chamber": "senate",
+   "name": "John Braun",
+   "party": "R",
+   "photo": "legislators/17289.01f531d718.jpg",
+   "email": "John.Braun@leg.wa.gov",
+   "phone": "(360) 786-7638",
+   "office": "314 Legislative Building, PO Box 40420, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/john-braun",
+   "contact": "https://app.leg.wa.gov/pbc/senate/20/0",
+   "id": 17289
+  },
+  {
+   "district": 20,
+   "chamber": "house",
+   "position": 1,
+   "name": "Peter Abbarno",
+   "party": "R",
+   "photo": "legislators/31526.f5b53693ab.jpg",
+   "email": "Peter.Abbarno@leg.wa.gov",
+   "phone": "(360) 786-7896",
+   "office": "425B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/peter-abbarno",
+   "contact": "https://app.leg.wa.gov/pbc/house/20/1",
+   "id": 31526
+  },
+  {
+   "district": 20,
+   "chamber": "house",
+   "position": 2,
+   "name": "Ed Orcutt",
+   "party": "R",
+   "photo": "legislators/7635.71acaf1eff.jpg",
+   "email": "ed.orcutt@leg.wa.gov",
+   "phone": "(360) 786-7990",
+   "office": "405 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/ed-orcutt",
+   "contact": "https://app.leg.wa.gov/pbc/house/20/2",
+   "id": 7635
+  },
+  {
+   "district": 21,
+   "chamber": "senate",
+   "name": "Marko Liias",
+   "party": "D",
+   "photo": "legislators/13546.6cc4633eac.jpg",
+   "email": "marko.liias@leg.wa.gov",
+   "phone": "(360) 786-7640",
+   "office": "305 John A. Cherberg Building, PO Box 40421, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/marko-liias",
+   "contact": "https://app.leg.wa.gov/pbc/senate/21/0",
+   "id": 13546
+  },
+  {
+   "district": 21,
+   "chamber": "house",
+   "position": 1,
+   "name": "Strom Peterson",
+   "party": "D",
+   "photo": "legislators/20755.92a71f0be2.jpg",
+   "email": "strom.peterson@leg.wa.gov",
+   "phone": "(360) 786-7950",
+   "office": "311 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/strom-peterson",
+   "contact": "https://app.leg.wa.gov/pbc/house/21/1",
+   "id": 20755
+  },
+  {
+   "district": 21,
+   "chamber": "house",
+   "position": 2,
+   "name": "Lillian Ortiz-Self",
+   "party": "D",
+   "photo": "legislators/18546.d993286f75.jpg",
+   "email": "lillian.ortiz-self@leg.wa.gov",
+   "phone": "(360) 786-7972",
+   "office": "434B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/lillian-ortiz-self",
+   "contact": "https://app.leg.wa.gov/pbc/house/21/2",
+   "id": 18546
+  },
+  {
+   "district": 22,
+   "chamber": "senate",
+   "name": "Jessica Bateman",
+   "party": "D",
+   "photo": "legislators/17117.5c8371cf7e.jpg",
+   "email": "jessica.bateman@leg.wa.gov",
+   "phone": "(360) 786-7642",
+   "office": "409 Legislative Building, PO Box 40422, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jessica-bateman",
+   "contact": "https://app.leg.wa.gov/pbc/senate/22/0",
+   "id": 17117
+  },
+  {
+   "district": 22,
+   "chamber": "house",
+   "position": 1,
+   "name": "Beth Doglio",
+   "party": "D",
+   "photo": "legislators/26175.c33b90631f.jpg",
+   "email": "beth.doglio@leg.wa.gov",
+   "phone": "(360) 786-7940",
+   "office": "209A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/beth-doglio",
+   "contact": "https://app.leg.wa.gov/pbc/house/22/1",
+   "id": 26175
+  },
+  {
+   "district": 22,
+   "chamber": "house",
+   "position": 2,
+   "name": "Lisa Parshley",
+   "party": "D",
+   "photo": "legislators/35415.8911a79dcd.jpg",
+   "email": "Lisa.Parshley@leg.wa.gov",
+   "phone": "(360) 786-7992",
+   "office": "207A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/lisa-parshley",
+   "contact": "https://app.leg.wa.gov/pbc/house/22/2",
+   "id": 35415
+  },
+  {
+   "district": 23,
+   "chamber": "senate",
+   "name": "Drew Hansen",
+   "party": "D",
+   "photo": "legislators/16499.e26c82cd54.jpg",
+   "email": "drew.hansen@leg.wa.gov",
+   "phone": "(360) 786-7644",
+   "office": "403 Legislative Building, PO Box 40423, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/drew-hansen",
+   "contact": "https://app.leg.wa.gov/pbc/senate/23/0",
+   "id": 16499
+  },
+  {
+   "district": 23,
+   "chamber": "house",
+   "position": 1,
+   "name": "Tarra Simmons",
+   "party": "D",
+   "photo": "legislators/31527.062eee8f2c.jpg",
+   "email": "Tarra.Simmons@leg.wa.gov",
+   "phone": "(360) 786-7934",
+   "office": "429A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/tarra-simmons",
+   "contact": "https://app.leg.wa.gov/pbc/house/23/1",
+   "id": 31527
+  },
+  {
+   "district": 23,
+   "chamber": "house",
+   "position": 2,
+   "name": "Greg Nance",
+   "party": "D",
+   "photo": "legislators/34760.def1aa215a.jpg",
+   "email": "Greg.Nance@leg.wa.gov",
+   "phone": "(360) 786-7842",
+   "office": "409 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/greg-nance",
+   "contact": "https://app.leg.wa.gov/pbc/house/23/2",
+   "id": 34760
+  },
+  {
+   "district": 24,
+   "chamber": "senate",
+   "name": "Mike Chapman",
+   "party": "D",
+   "photo": "legislators/26176.1081833d7e.jpg",
+   "email": "mike.chapman@leg.wa.gov",
+   "phone": "(360) 786-7646",
+   "office": "402 Legislative Building, PO Box 40424, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mike-chapman",
+   "contact": "https://app.leg.wa.gov/pbc/senate/24/0",
+   "id": 26176
+  },
+  {
+   "district": 24,
+   "chamber": "house",
+   "position": 1,
+   "name": "Adam Bernbaum",
+   "party": "D",
+   "photo": "legislators/34240.e062e9aaa8.jpg",
+   "email": "BERNBAUM_AD@leg.wa.gov",
+   "phone": "(360) 786-7916",
+   "office": "315A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/adam-bernbaum",
+   "contact": "https://app.leg.wa.gov/pbc/house/24/1",
+   "id": 34240
+  },
+  {
+   "district": 24,
+   "chamber": "house",
+   "position": 2,
+   "name": "Steve Tharinger",
+   "party": "D",
+   "photo": "legislators/15816.c78ea8f4d6.jpg",
+   "email": "steve.tharinger@leg.wa.gov",
+   "phone": "(360) 786-7904",
+   "office": "314 John L. O'Brien Building, PO Box 40600 , Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/steve-tharinger",
+   "contact": "https://app.leg.wa.gov/pbc/house/24/2",
+   "id": 15816
+  },
+  {
+   "district": 25,
+   "chamber": "senate",
+   "name": "Chris Gildon",
+   "party": "R",
+   "photo": "legislators/29101.308dadbc7e.jpg",
+   "email": "chris.gildon@leg.wa.gov",
+   "phone": "(360) 786-7648",
+   "office": "311A Irv Newhouse Building, PO Box 40425, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/chris-gildon",
+   "contact": "https://app.leg.wa.gov/pbc/senate/25/0",
+   "id": 29101
+  },
+  {
+   "district": 25,
+   "chamber": "house",
+   "position": 1,
+   "name": "Michael Keaton",
+   "party": "R",
+   "photo": "legislators/35411.99cdead49c.jpg",
+   "email": "Michael.Keaton@leg.wa.gov",
+   "phone": "(360) 786-7948",
+   "office": "406 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/michael-keaton",
+   "contact": "https://app.leg.wa.gov/pbc/house/25/1",
+   "id": 35411
+  },
+  {
+   "district": 25,
+   "chamber": "house",
+   "position": 2,
+   "name": "Cyndy Jacobsen",
+   "party": "R",
+   "photo": "legislators/31528.92372d220d.jpg",
+   "email": "Cyndy.Jacobsen@leg.wa.gov",
+   "phone": "(360) 786-7968",
+   "office": "122A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/cyndy-jacobsen",
+   "contact": "https://app.leg.wa.gov/pbc/house/25/2",
+   "id": 31528
+  },
+  {
+   "district": 26,
+   "chamber": "senate",
+   "name": "Deborah Krishnadasan",
+   "party": "D",
+   "photo": "legislators/35470.7681e26d59.jpg",
+   "email": "Deborah.Krishnadasan@leg.wa.gov",
+   "phone": "(360) 786-7650",
+   "office": "230 John A. Cherberg Building, PO Box 40426, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/deborah-krishnadasan",
+   "contact": "https://app.leg.wa.gov/pbc/senate/26/0",
+   "id": 35470
+  },
+  {
+   "district": 26,
+   "chamber": "house",
+   "position": 1,
+   "name": "Adison Richards",
+   "party": "D",
+   "photo": "legislators/20893.1ba88b2e75.jpg",
+   "email": "RICHARDS_AD@leg.wa.gov",
+   "phone": "(360) 786-7964",
+   "office": "314 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/adison-richards",
+   "contact": "https://app.leg.wa.gov/pbc/house/26/1",
+   "id": 20893
+  },
+  {
+   "district": 26,
+   "chamber": "house",
+   "position": 2,
+   "name": "Michelle Valdez",
+   "party": "R",
+   "photo": "legislators/20760.525d40281f.jpg",
+   "email": "Michelle.Valdez@leg.wa.gov",
+   "phone": "(360) 786-7802",
+   "office": "427B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/michelle-valdez",
+   "contact": "https://app.leg.wa.gov/pbc/house/26/2",
+   "id": 20760
+  },
+  {
+   "district": 27,
+   "chamber": "senate",
+   "name": "Yasmin Trudeau",
+   "party": "D",
+   "photo": "legislators/20732.7033148ddd.jpg",
+   "email": "yasmin.trudeau@leg.wa.gov",
+   "phone": "(360) 786-7652",
+   "office": "227 John A. Cherberg Building, PO Box 40427, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/yasmin-trudeau",
+   "contact": "https://app.leg.wa.gov/pbc/senate/27/0",
+   "id": 20732
+  },
+  {
+   "district": 27,
+   "chamber": "house",
+   "position": 1,
+   "name": "Laurie Jinkins",
+   "party": "D",
+   "photo": "legislators/15817.a0d3aabe69.jpg",
+   "email": "laurie.jinkins@leg.wa.gov",
+   "phone": "(360) 786-7930",
+   "office": "339C Legislative Building, PO Box 40600 , Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/laurie-jinkins",
+   "contact": "https://app.leg.wa.gov/pbc/house/27/1",
+   "id": 15817
+  },
+  {
+   "district": 27,
+   "chamber": "house",
+   "position": 2,
+   "name": "Jake Fey",
+   "party": "D",
+   "photo": "legislators/17241.376d22ae56.jpg",
+   "email": "jake.fey@leg.wa.gov",
+   "phone": "(360) 786-7974",
+   "office": "303A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jake-fey",
+   "contact": "https://app.leg.wa.gov/pbc/house/27/2",
+   "id": 17241
+  },
+  {
+   "district": 28,
+   "chamber": "senate",
+   "name": "T'wina Nobles",
+   "party": "D",
+   "photo": "legislators/31536.057ee0db3b.jpg",
+   "email": "T'wina.Nobles@leg.wa.gov",
+   "phone": "(360) 786-7654",
+   "office": "416 Legislative Building, PO Box 40428, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/t%27wina-nobles",
+   "contact": "https://app.leg.wa.gov/pbc/senate/28/0",
+   "id": 31536
+  },
+  {
+   "district": 28,
+   "chamber": "house",
+   "position": 1,
+   "name": "Mari Leavitt",
+   "party": "D",
+   "photo": "legislators/29102.6bfbf219ce.jpg",
+   "email": "mari.leavitt@leg.wa.gov",
+   "phone": "(360) 786-7890",
+   "office": "309A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mari-leavitt",
+   "contact": "https://app.leg.wa.gov/pbc/house/28/1",
+   "id": 29102
+  },
+  {
+   "district": 28,
+   "chamber": "house",
+   "position": 2,
+   "name": "Dan Bronoske",
+   "party": "D",
+   "photo": "legislators/31529.b4fae863f8.jpg",
+   "email": "Dan.Bronoske@leg.wa.gov",
+   "phone": "(360) 786-7958",
+   "office": "132D Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/dan-bronoske",
+   "contact": "https://app.leg.wa.gov/pbc/house/28/2",
+   "id": 31529
+  },
+  {
+   "district": 29,
+   "chamber": "senate",
+   "name": "Steve Conway",
+   "party": "D",
+   "photo": "legislators/972.919c34d0f3.jpg",
+   "email": "steve.conway@leg.wa.gov",
+   "phone": "(360) 786-7656",
+   "office": "241 John A. Cherberg Building, PO Box 40429 , Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/steve-conway",
+   "contact": "https://app.leg.wa.gov/pbc/senate/29/0",
+   "id": 972
+  },
+  {
+   "district": 29,
+   "chamber": "house",
+   "position": 1,
+   "name": "Melanie Morgan",
+   "party": "D",
+   "photo": "legislators/29103.68a8348391.jpg",
+   "email": "melanie.morgan@leg.wa.gov",
+   "phone": "(360) 786-7906",
+   "office": "132E Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/melanie-morgan",
+   "contact": "https://app.leg.wa.gov/pbc/house/29/1",
+   "id": 29103
+  },
+  {
+   "district": 29,
+   "chamber": "house",
+   "position": 2,
+   "name": "Sharlett Mena",
+   "party": "D",
+   "photo": "legislators/27494.20706b050c.jpg",
+   "email": "sharlett.mena@leg.wa.gov",
+   "phone": "(360) 786-7996",
+   "office": "319 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/sharlett-mena",
+   "contact": "https://app.leg.wa.gov/pbc/house/29/2",
+   "id": 27494
+  },
+  {
+   "district": 30,
+   "chamber": "senate",
+   "name": "Claire Wilson",
+   "party": "D",
+   "photo": "legislators/29090.63418ff0b6.jpg",
+   "email": "claire.wilson@leg.wa.gov",
+   "phone": "(360) 786-7658",
+   "office": "407 Legislative Building, PO Box 40430, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/claire-wilson",
+   "contact": "https://app.leg.wa.gov/pbc/senate/30/0",
+   "id": 29090
+  },
+  {
+   "district": 30,
+   "chamber": "house",
+   "position": 1,
+   "name": "Jamila Taylor",
+   "party": "D",
+   "photo": "legislators/31530.640dc779ff.jpg",
+   "email": "Jamila.Taylor@leg.wa.gov",
+   "phone": "(360) 786-7898",
+   "office": "303 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jamila-taylor",
+   "contact": "https://app.leg.wa.gov/pbc/house/30/1",
+   "id": 31530
+  },
+  {
+   "district": 30,
+   "chamber": "house",
+   "position": 2,
+   "name": "Kristine Reeves",
+   "party": "D",
+   "photo": "legislators/27182.055348a76a.jpg",
+   "email": "kristine.reeves@leg.wa.gov",
+   "phone": "(360) 786-7830",
+   "office": "132F Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/kristine-reeves",
+   "contact": "https://app.leg.wa.gov/pbc/house/30/2",
+   "id": 27182
+  },
+  {
+   "district": 31,
+   "chamber": "senate",
+   "name": "Phil Fortunato",
+   "party": "R",
+   "photo": "legislators/3474.b4e731e9e1.jpg",
+   "email": "phil.fortunato@leg.wa.gov",
+   "phone": "(360) 786-7660",
+   "office": "341A Irv Newhouse Building, PO Box 40431, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/phil-fortunato",
+   "contact": "https://app.leg.wa.gov/pbc/senate/31/0",
+   "id": 3474
+  },
+  {
+   "district": 31,
+   "chamber": "house",
+   "position": 1,
+   "name": "Drew Stokesbary",
+   "party": "R",
+   "photo": "legislators/20756.ba053319eb.jpg",
+   "email": "drew.stokesbary@leg.wa.gov",
+   "phone": "(360) 786-7846",
+   "office": "335C Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/drew-stokesbary",
+   "contact": "https://app.leg.wa.gov/pbc/house/31/1",
+   "id": 20756
+  },
+  {
+   "district": 31,
+   "chamber": "house",
+   "position": 2,
+   "name": "Joshua Penner",
+   "party": "R",
+   "photo": "legislators/35416.7681aa3f47.jpg",
+   "email": "Joshua.Penner@leg.wa.gov",
+   "phone": "(360) 786-7866",
+   "office": "419 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/joshua-penner",
+   "contact": "https://app.leg.wa.gov/pbc/house/31/2",
+   "id": 35416
+  },
+  {
+   "district": 32,
+   "chamber": "senate",
+   "name": "Jesse Salomon",
+   "party": "D",
+   "photo": "legislators/29089.34a9b78de5.jpg",
+   "email": "jesse.salomon@leg.wa.gov",
+   "phone": "(360) 786-7662",
+   "office": "235 John A. Cherberg Building, PO Box 40432, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jesse-salomon",
+   "contact": "https://app.leg.wa.gov/pbc/senate/32/0",
+   "id": 29089
+  },
+  {
+   "district": 32,
+   "chamber": "house",
+   "position": 1,
+   "name": "Cindy Ryu",
+   "party": "D",
+   "photo": "legislators/15736.cbc98e8e45.jpg",
+   "email": "cindy.ryu@leg.wa.gov",
+   "phone": "(360) 786-7880",
+   "office": "303 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/cindy-ryu",
+   "contact": "https://app.leg.wa.gov/pbc/house/32/1",
+   "id": 15736
+  },
+  {
+   "district": 32,
+   "chamber": "house",
+   "position": 2,
+   "name": "Lauren Davis",
+   "party": "D",
+   "photo": "legislators/29104.3d0f77fe63.jpg",
+   "email": "Lauren.Davis@leg.wa.gov",
+   "phone": "(360) 786-7910",
+   "office": "316 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/lauren-davis",
+   "contact": "https://app.leg.wa.gov/pbc/house/32/2",
+   "id": 29104
+  },
+  {
+   "district": 33,
+   "chamber": "senate",
+   "name": "Tina Orwall",
+   "party": "D",
+   "photo": "legislators/14205.2de5d7322f.jpg",
+   "email": "tina.orwall@leg.wa.gov",
+   "phone": "(360) 786-7664",
+   "office": "404 Legislative Building, PO Box 40433, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/tina-orwall",
+   "contact": "https://app.leg.wa.gov/pbc/senate/33/0",
+   "id": 14205
+  },
+  {
+   "district": 33,
+   "chamber": "house",
+   "position": 1,
+   "name": "Edwin Obras",
+   "party": "D",
+   "photo": "legislators/35464.efcbd9766c.jpg",
+   "email": "Edwin.Obras@leg.wa.gov",
+   "phone": "(360) 786-7834",
+   "office": "215A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/edwin-obras",
+   "contact": "https://app.leg.wa.gov/pbc/house/33/1",
+   "id": 35464
+  },
+  {
+   "district": 33,
+   "chamber": "house",
+   "position": 2,
+   "name": "Mia Gregerson",
+   "party": "D",
+   "photo": "legislators/18264.ef147a7f72.jpg",
+   "email": "mia.gregerson@leg.wa.gov",
+   "phone": "(360) 786-7868",
+   "office": "310 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mia-gregerson",
+   "contact": "https://app.leg.wa.gov/pbc/house/33/2",
+   "id": 18264
+  },
+  {
+   "district": 34,
+   "chamber": "senate",
+   "name": "Emily Alvarado",
+   "party": "D",
+   "photo": "legislators/34024.05dbe22233.jpg",
+   "email": "Emily.Alvarado@leg.wa.gov",
+   "phone": "(360) 786-7667",
+   "office": "415 Legislative Building, PO Box 40434, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/emily-alvarado",
+   "contact": "https://app.leg.wa.gov/pbc/senate/34/0",
+   "id": 34024
+  },
+  {
+   "district": 34,
+   "chamber": "house",
+   "position": 1,
+   "name": "Brianna Thomas",
+   "party": "D",
+   "photo": "legislators/15410.30501ea1e4.jpg",
+   "email": "THOMAS_BR@leg.wa.gov",
+   "phone": "(360) 786-7978",
+   "office": "331A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/brianna-thomas",
+   "contact": "https://app.leg.wa.gov/pbc/house/34/1",
+   "id": 15410
+  },
+  {
+   "district": 34,
+   "chamber": "house",
+   "position": 2,
+   "name": "Joe Fitzgibbon",
+   "party": "D",
+   "photo": "legislators/13198.8b28942e44.jpg",
+   "email": "joe.fitzgibbon@leg.wa.gov",
+   "phone": "(360) 786-7952",
+   "office": "339A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/joe-fitzgibbon",
+   "contact": "https://app.leg.wa.gov/pbc/house/34/2",
+   "id": 13198
+  },
+  {
+   "district": 35,
+   "chamber": "senate",
+   "name": "Drew MacEwen",
+   "party": "R",
+   "photo": "legislators/17221.325fbbb692.jpg",
+   "email": "drew.macewen@leg.wa.gov",
+   "phone": "(360) 786-7668",
+   "office": "321A Irv Newhouse Building, PO Box 40435, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/drew-macewen",
+   "contact": "https://app.leg.wa.gov/pbc/senate/35/0",
+   "id": 17221
+  },
+  {
+   "district": 35,
+   "chamber": "house",
+   "position": 1,
+   "name": "Dan Griffey",
+   "party": "R",
+   "photo": "legislators/20752.3f3236d246.jpg",
+   "email": "dan.griffey@leg.wa.gov",
+   "phone": "(360) 786-7966",
+   "office": "403 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/dan-griffey",
+   "contact": "https://app.leg.wa.gov/pbc/house/35/1",
+   "id": 20752
+  },
+  {
+   "district": 35,
+   "chamber": "house",
+   "position": 2,
+   "name": "Travis Couture",
+   "party": "R",
+   "photo": "legislators/34029.58f321b736.jpg",
+   "email": "Travis.Couture@leg.wa.gov",
+   "phone": "(360) 786-7902",
+   "office": "404 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/travis-couture",
+   "contact": "https://app.leg.wa.gov/pbc/house/35/2",
+   "id": 34029
+  },
+  {
+   "district": 36,
+   "chamber": "senate",
+   "name": "Noel Frame",
+   "party": "D",
+   "photo": "legislators/23902.9a1ed525fe.jpg",
+   "email": "noel.frame@leg.wa.gov",
+   "phone": "(360) 786-7670",
+   "office": "220 John A. Cherberg Building, PO Box 40436, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/noel-frame",
+   "contact": "https://app.leg.wa.gov/pbc/senate/36/0",
+   "id": 23902
+  },
+  {
+   "district": 36,
+   "chamber": "house",
+   "position": 1,
+   "name": "Julia Reed",
+   "party": "D",
+   "photo": "legislators/34033.fa8a52e3c8.jpg",
+   "email": "Julia.Reed@leg.wa.gov",
+   "phone": "(360) 786-7814",
+   "office": "307A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/julia-reed",
+   "contact": "https://app.leg.wa.gov/pbc/house/36/1",
+   "id": 34033
+  },
+  {
+   "district": 36,
+   "chamber": "house",
+   "position": 2,
+   "name": "Liz Berry",
+   "party": "D",
+   "photo": "legislators/31531.3a98e5a435.jpg",
+   "email": "Liz.Berry@leg.wa.gov",
+   "phone": "(360) 786-7860",
+   "office": "132B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/liz-berry",
+   "contact": "https://app.leg.wa.gov/pbc/house/36/2",
+   "id": 31531
+  },
+  {
+   "district": 37,
+   "chamber": "senate",
+   "name": "Rebecca Saldaña",
+   "party": "D",
+   "photo": "legislators/27290.d5376cadab.jpg",
+   "email": "rebecca.saldana@leg.wa.gov",
+   "phone": "(360) 786-7688",
+   "office": "219 John A. Cherberg Building, PO Box 40437, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/rebecca-salda%C3%B1a",
+   "contact": "https://app.leg.wa.gov/pbc/senate/37/0",
+   "id": 27290
+  },
+  {
+   "district": 37,
+   "chamber": "house",
+   "position": 1,
+   "name": "Sharon Tomiko Santos",
+   "party": "D",
+   "photo": "legislators/3483.704d26a207.jpg",
+   "email": "sharontomiko.santos@leg.wa.gov",
+   "phone": "(360) 786-7944",
+   "office": "317A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/sharon-tomiko-santos",
+   "contact": "https://app.leg.wa.gov/pbc/house/37/1",
+   "id": 3483
+  },
+  {
+   "district": 37,
+   "chamber": "house",
+   "position": 2,
+   "name": "Chipalo Street",
+   "party": "D",
+   "photo": "legislators/34036.4d652f11f3.jpg",
+   "email": "Chipalo.Street@leg.wa.gov",
+   "phone": "(360) 786-7838",
+   "office": "310 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/chipalo-street",
+   "contact": "https://app.leg.wa.gov/pbc/house/37/2",
+   "id": 34036
+  },
+  {
+   "district": 38,
+   "chamber": "senate",
+   "name": "June Robinson",
+   "party": "D",
+   "photo": "legislators/18265.9988518c4e.jpg",
+   "email": "june.robinson@leg.wa.gov",
+   "phone": "(360) 786-7674",
+   "office": "303 John A. Cherberg Building, PO Box 40438, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/june-robinson",
+   "contact": "https://app.leg.wa.gov/pbc/senate/38/0",
+   "id": 18265
+  },
+  {
+   "district": 38,
+   "chamber": "house",
+   "position": 1,
+   "name": "Julio Cortes",
+   "party": "D",
+   "photo": "legislators/34028.31a3e2c531.jpg",
+   "email": "Julio.Cortes@leg.wa.gov",
+   "phone": "(360) 786-7840",
+   "office": "323A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/julio-cortes",
+   "contact": "https://app.leg.wa.gov/pbc/house/38/1",
+   "id": 34028
+  },
+  {
+   "district": 38,
+   "chamber": "house",
+   "position": 2,
+   "name": "Mary Fosse",
+   "party": "D",
+   "photo": "legislators/31542.0bcd8951fd.jpg",
+   "email": "Mary.Fosse@leg.wa.gov",
+   "phone": "(360) 786-7864",
+   "office": "306 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/mary-fosse",
+   "contact": "https://app.leg.wa.gov/pbc/house/38/2",
+   "id": 31542
+  },
+  {
+   "district": 39,
+   "chamber": "senate",
+   "name": "Keith Wagoner",
+   "party": "R",
+   "photo": "legislators/28317.4691bd8bc8.jpg",
+   "email": "keith.wagoner@leg.wa.gov",
+   "phone": "(360) 786-7676",
+   "office": "332A Irv Newhouse Building, PO Box 40439, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/keith-wagoner",
+   "contact": "https://app.leg.wa.gov/pbc/senate/39/0",
+   "id": 28317
+  },
+  {
+   "district": 39,
+   "chamber": "house",
+   "position": 1,
+   "name": "Sam Low",
+   "party": "R",
+   "photo": "legislators/34031.3b6fc0b423.jpg",
+   "email": "Sam.Low@leg.wa.gov",
+   "phone": "(360) 786-7967",
+   "office": "122D Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/sam-low",
+   "contact": "https://app.leg.wa.gov/pbc/house/39/1",
+   "id": 34031
+  },
+  {
+   "district": 39,
+   "chamber": "house",
+   "position": 2,
+   "name": "Carolyn Eslick",
+   "party": "R",
+   "photo": "legislators/27988.d49aa341d9.jpg",
+   "email": "carolyn.eslick@leg.wa.gov",
+   "phone": "(360) 786-7816",
+   "office": "231A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/carolyn-eslick",
+   "contact": "https://app.leg.wa.gov/pbc/house/39/2",
+   "id": 27988
+  },
+  {
+   "district": 40,
+   "chamber": "senate",
+   "name": "Liz Lovelett",
+   "party": "D",
+   "photo": "legislators/29548.27d46c491f.jpg",
+   "email": "liz.lovelett@leg.wa.gov",
+   "phone": "(360) 786-7678",
+   "office": "305 Legislative Building, PO Box 40440, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/liz-lovelett",
+   "contact": "https://app.leg.wa.gov/pbc/senate/40/0",
+   "id": 29548
+  },
+  {
+   "district": 40,
+   "chamber": "house",
+   "position": 1,
+   "name": "Debra Lekanoff",
+   "party": "D",
+   "photo": "legislators/29106.726b627a02.jpg",
+   "email": "debra.lekanoff@leg.wa.gov",
+   "phone": "(360) 786-7800",
+   "office": "411 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/debra-lekanoff",
+   "contact": "https://app.leg.wa.gov/pbc/house/40/1",
+   "id": 29106
+  },
+  {
+   "district": 40,
+   "chamber": "house",
+   "position": 2,
+   "name": "Alex Ramel",
+   "party": "D",
+   "photo": "legislators/30127.e20a361733.jpg",
+   "email": "alex.ramel@leg.wa.gov",
+   "phone": "(360) 786-7970",
+   "office": "434A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/alex-ramel",
+   "contact": "https://app.leg.wa.gov/pbc/house/40/2",
+   "id": 30127
+  },
+  {
+   "district": 41,
+   "chamber": "senate",
+   "name": "Lisa Wellman",
+   "party": "D",
+   "photo": "legislators/27211.81c3c3ef9e.jpg",
+   "email": "lisa.wellman@leg.wa.gov",
+   "phone": "(360) 786-7641",
+   "office": "224 John A. Cherberg Building, PO Box 40441, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/lisa-wellman",
+   "contact": "https://app.leg.wa.gov/pbc/senate/41/0",
+   "id": 27211
+  },
+  {
+   "district": 41,
+   "chamber": "house",
+   "position": 1,
+   "name": "Janice Zahn",
+   "party": "D",
+   "photo": "legislators/35736.fca44280eb.jpg",
+   "email": "Janice.Zahn@leg.wa.gov",
+   "phone": "(360) 786-7894",
+   "office": "213A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/janice-zahn",
+   "contact": "https://app.leg.wa.gov/pbc/house/41/1",
+   "id": 35736
+  },
+  {
+   "district": 41,
+   "chamber": "house",
+   "position": 2,
+   "name": "My-Linh Thai",
+   "party": "D",
+   "photo": "legislators/29107.eb11a953d0.jpg",
+   "email": "my-linh.thai@leg.wa.gov",
+   "phone": "(360) 786-7926",
+   "office": "408 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/my-linh-thai",
+   "contact": "https://app.leg.wa.gov/pbc/house/41/2",
+   "id": 29107
+  },
+  {
+   "district": 42,
+   "chamber": "senate",
+   "name": "Sharon Shewmake",
+   "party": "D",
+   "photo": "legislators/29108.396c104460.jpg",
+   "email": "sharon.shewmake@leg.wa.gov",
+   "phone": "(360) 786-7682",
+   "office": "215 John A. Cherberg Building, PO Box 40442, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/sharon-shewmake",
+   "contact": "https://app.leg.wa.gov/pbc/senate/42/0",
+   "id": 29108
+  },
+  {
+   "district": 42,
+   "chamber": "house",
+   "position": 1,
+   "name": "Alicia Rule",
+   "party": "D",
+   "photo": "legislators/31533.ea1985d230.jpg",
+   "email": "Alicia.Rule@leg.wa.gov",
+   "phone": "(360) 786-7980",
+   "office": "315 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/alicia-rule",
+   "contact": "https://app.leg.wa.gov/pbc/house/42/1",
+   "id": 31533
+  },
+  {
+   "district": 42,
+   "chamber": "house",
+   "position": 2,
+   "name": "Joe Timmons",
+   "party": "D",
+   "photo": "legislators/34037.30931e2ba3.jpg",
+   "email": "Joe.Timmons@leg.wa.gov",
+   "phone": "(360) 786-7854",
+   "office": "309 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/joe-timmons",
+   "contact": "https://app.leg.wa.gov/pbc/house/42/2",
+   "id": 34037
+  },
+  {
+   "district": 43,
+   "chamber": "senate",
+   "name": "Jamie Pedersen",
+   "party": "D",
+   "photo": "legislators/12002.0e0b40bd1d.jpg",
+   "email": "jamie.pedersen@leg.wa.gov",
+   "phone": "(360) 786-7628",
+   "office": "307 Legislative Building, PO Box 40443, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/jamie-pedersen",
+   "contact": "https://app.leg.wa.gov/pbc/senate/43/0",
+   "id": 12002
+  },
+  {
+   "district": 43,
+   "chamber": "house",
+   "position": 1,
+   "name": "Nicole Macri",
+   "party": "D",
+   "photo": "legislators/26178.15ec86e5c6.jpg",
+   "email": "nicole.macri@leg.wa.gov",
+   "phone": "(360) 786-7826",
+   "office": "308 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/nicole-macri",
+   "contact": "https://app.leg.wa.gov/pbc/house/43/1",
+   "id": 26178
+  },
+  {
+   "district": 43,
+   "chamber": "house",
+   "position": 2,
+   "name": "Shaun Scott",
+   "party": "D",
+   "photo": "legislators/35430.6fe78cb047.jpg",
+   "email": "Shaun.Scott@leg.wa.gov",
+   "phone": "(360) 786-7920",
+   "office": "329A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/shaun-scott",
+   "contact": "https://app.leg.wa.gov/pbc/house/43/2",
+   "id": 35430
+  },
+  {
+   "district": 44,
+   "chamber": "senate",
+   "name": "John Lovick",
+   "party": "D",
+   "photo": "legislators/3476.9c32763960.jpg",
+   "email": "john.lovick@leg.wa.gov",
+   "phone": "(360) 786-7686",
+   "office": "212 John A. Cherberg Building, PO Box 40444, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/john-lovick",
+   "contact": "https://app.leg.wa.gov/pbc/senate/44/0",
+   "id": 3476
+  },
+  {
+   "district": 44,
+   "chamber": "house",
+   "position": 1,
+   "name": "Brandy Donaghy",
+   "party": "D",
+   "photo": "legislators/33818.a52b26bce0.jpg",
+   "email": "Brandy.Donaghy@leg.wa.gov",
+   "phone": "(360) 786-7804",
+   "office": "301A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/brandy-donaghy",
+   "contact": "https://app.leg.wa.gov/pbc/house/44/1",
+   "id": 33818
+  },
+  {
+   "district": 44,
+   "chamber": "house",
+   "position": 2,
+   "name": "April Berg",
+   "party": "D",
+   "photo": "legislators/31534.0e386e718f.jpg",
+   "email": "April.Berg@leg.wa.gov",
+   "phone": "(360) 786-7892",
+   "office": "132C Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/april-berg",
+   "contact": "https://app.leg.wa.gov/pbc/house/44/2",
+   "id": 31534
+  },
+  {
+   "district": 45,
+   "chamber": "senate",
+   "name": "Manka Dhingra",
+   "party": "D",
+   "photo": "legislators/28022.49ac57f3d8.jpg",
+   "email": "manka.dhingra@leg.wa.gov",
+   "phone": "(360) 786-7672",
+   "office": "219 John A. Cherberg Building, PO Box 40445, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/manka-dhingra",
+   "contact": "https://app.leg.wa.gov/pbc/senate/45/0",
+   "id": 28022
+  },
+  {
+   "district": 45,
+   "chamber": "house",
+   "position": 1,
+   "name": "Roger Goodman",
+   "party": "D",
+   "photo": "legislators/11999.8256e0aa8f.jpg",
+   "email": "roger.goodman@leg.wa.gov",
+   "phone": "(360) 786-7878",
+   "office": "436B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/roger-goodman",
+   "contact": "https://app.leg.wa.gov/pbc/house/45/1",
+   "id": 11999
+  },
+  {
+   "district": 45,
+   "chamber": "house",
+   "position": 2,
+   "name": "Larry Springer",
+   "party": "D",
+   "photo": "legislators/10039.04f34d8e12.jpg",
+   "email": "larry.springer@leg.wa.gov",
+   "phone": "(360) 786-7822",
+   "office": "437A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/larry-springer",
+   "contact": "https://app.leg.wa.gov/pbc/house/45/2",
+   "id": 10039
+  },
+  {
+   "district": 46,
+   "chamber": "senate",
+   "name": "Javier Valdez",
+   "party": "D",
+   "photo": "legislators/27975.dcef964750.jpg",
+   "email": "javier.valdez@leg.wa.gov",
+   "phone": "(360) 786-7690",
+   "office": "226 John A. Cherberg Building, PO Box 40446, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/javier-valdez",
+   "contact": "https://app.leg.wa.gov/pbc/senate/46/0",
+   "id": 27975
+  },
+  {
+   "district": 46,
+   "chamber": "house",
+   "position": 1,
+   "name": "Gerry Pollet",
+   "party": "D",
+   "photo": "legislators/16596.ca5b9cda2c.jpg",
+   "email": "gerry.pollet@leg.wa.gov",
+   "phone": "(360) 786-7886",
+   "office": "438A Legislative Building, PO Box 40600 , Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/gerry-pollet",
+   "contact": "https://app.leg.wa.gov/pbc/house/46/1",
+   "id": 16596
+  },
+  {
+   "district": 46,
+   "chamber": "house",
+   "position": 2,
+   "name": "Darya Farivar",
+   "party": "D",
+   "photo": "legislators/34030.49afe86c4d.jpg",
+   "email": "Darya.Farivar@leg.wa.gov",
+   "phone": "(360) 786-7818",
+   "office": "325A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/darya-farivar",
+   "contact": "https://app.leg.wa.gov/pbc/house/46/2",
+   "id": 34030
+  },
+  {
+   "district": 47,
+   "chamber": "senate",
+   "name": "Claudia Kauffman",
+   "party": "D",
+   "photo": "legislators/12073.4514bd3413.jpg",
+   "email": "claudia.kauffman@leg.wa.gov",
+   "phone": "(360) 786-7692",
+   "office": "218 John A. Cherberg Building, PO Box 40447, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/claudia-kauffman",
+   "contact": "https://app.leg.wa.gov/pbc/senate/47/0",
+   "id": 12073
+  },
+  {
+   "district": 47,
+   "chamber": "house",
+   "position": 1,
+   "name": "Debra Entenman",
+   "party": "D",
+   "photo": "legislators/11403.c1764d1b9a.jpg",
+   "email": "Debra.Entenman@leg.wa.gov",
+   "phone": "(360) 786-7918",
+   "office": "319A Joel Pritchard Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/debra-entenman",
+   "contact": "https://app.leg.wa.gov/pbc/house/47/1",
+   "id": 11403
+  },
+  {
+   "district": 47,
+   "chamber": "house",
+   "position": 2,
+   "name": "Chris Stearns",
+   "party": "D",
+   "photo": "legislators/34023.2de99dfc23.jpg",
+   "email": "Chris.Stearns@leg.wa.gov",
+   "phone": "(360) 786-7858",
+   "office": "430 Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/chris-stearns",
+   "contact": "https://app.leg.wa.gov/pbc/house/47/2",
+   "id": 34023
+  },
+  {
+   "district": 48,
+   "chamber": "senate",
+   "name": "Vandana Slatter",
+   "party": "D",
+   "photo": "legislators/27504.9f975b1113.jpg",
+   "email": "vandana.slatter@leg.wa.gov",
+   "phone": "(360) 786-7694",
+   "office": "213 John A. Cherberg Building, PO Box 40448, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/vandana-slatter",
+   "contact": "https://app.leg.wa.gov/pbc/senate/48/0",
+   "id": 27504
+  },
+  {
+   "district": 48,
+   "chamber": "house",
+   "position": 1,
+   "name": "Osman Salahuddin",
+   "party": "D",
+   "photo": "legislators/35655.b881f53705.jpg",
+   "email": "Osman.Salahuddin@leg.wa.gov",
+   "phone": "(360) 786-7936",
+   "office": "312 John L. O'Brien Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/osman-salahuddin",
+   "contact": "https://app.leg.wa.gov/pbc/house/48/1",
+   "id": 35655
+  },
+  {
+   "district": 48,
+   "chamber": "house",
+   "position": 2,
+   "name": "Amy Walen",
+   "party": "D",
+   "photo": "legislators/29109.a013825014.jpg",
+   "email": "amy.walen@leg.wa.gov",
+   "phone": "(360) 786-7848",
+   "office": "437B Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/amy-walen",
+   "contact": "https://app.leg.wa.gov/pbc/house/48/2",
+   "id": 29109
+  },
+  {
+   "district": 49,
+   "chamber": "senate",
+   "name": "Annette Cleveland",
+   "party": "D",
+   "photo": "legislators/17294.504eea5669.jpg",
+   "email": "Annette.Cleveland@leg.wa.gov",
+   "phone": "(360) 786-7696",
+   "office": "223 John A. Cherberg Building, PO Box 40449, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/annette-cleveland",
+   "contact": "https://app.leg.wa.gov/pbc/senate/49/0",
+   "id": 17294
+  },
+  {
+   "district": 49,
+   "chamber": "house",
+   "position": 1,
+   "name": "Sharon Wylie",
+   "party": "D",
+   "photo": "legislators/16462.e6e84e25c4.jpg",
+   "email": "sharon.wylie@leg.wa.gov",
+   "phone": "(360) 786-7924",
+   "office": "414 John L. O'Brien Building, PO Box 40600 , Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/sharon-wylie",
+   "contact": "https://app.leg.wa.gov/pbc/house/49/1",
+   "id": 16462
+  },
+  {
+   "district": 49,
+   "chamber": "house",
+   "position": 2,
+   "name": "Monica Jurado Stonier",
+   "party": "D",
+   "photo": "legislators/17279.1875049c21.jpg",
+   "email": "monica.stonier@leg.wa.gov",
+   "phone": "(360) 786-7872",
+   "office": "436A Legislative Building, PO Box 40600, Olympia, WA 98504",
+   "web": "https://leg.wa.gov/legislators/member/monica-jurado-stonier",
+   "contact": "https://app.leg.wa.gov/pbc/house/49/2",
+   "id": 17279
+  }
+ ],
+ "districts": [
+  {
+   "district": 1,
+   "counties": [
+    "King (part)",
+    "Snohomish (part)"
+   ]
+  },
+  {
+   "district": 2,
+   "counties": [
+    "Pierce (part)",
+    "Thurston (part)"
+   ]
+  },
+  {
+   "district": 3,
+   "counties": [
+    "Spokane (part)"
+   ]
+  },
+  {
+   "district": 4,
+   "counties": [
+    "Spokane (part)"
+   ]
+  },
+  {
+   "district": 5,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 6,
+   "counties": [
+    "Spokane (part)"
+   ]
+  },
+  {
+   "district": 7,
+   "counties": [
+    "Chelan (part)",
+    "Douglas (part)",
+    "Ferry",
+    "Okanogan",
+    "Pend Oreille",
+    "Spokane (part)",
+    "Stevens"
+   ]
+  },
+  {
+   "district": 8,
+   "counties": [
+    "Benton (part)",
+    "Franklin (part)"
+   ]
+  },
+  {
+   "district": 9,
+   "counties": [
+    "Adams (part)",
+    "Asotin",
+    "Columbia",
+    "Garfield",
+    "Lincoln",
+    "Spokane (part)",
+    "Whitman"
+   ]
+  },
+  {
+   "district": 10,
+   "counties": [
+    "Island",
+    "Skagit (part)",
+    "Snohomish (part)"
+   ]
+  },
+  {
+   "district": 11,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 12,
+   "counties": [
+    "Chelan (part)",
+    "King (part)",
+    "Snohomish (part)"
+   ]
+  },
+  {
+   "district": 13,
+   "counties": [
+    "Adams (part)",
+    "Douglas (part)",
+    "Grant (part)",
+    "Kittitas"
+   ]
+  },
+  {
+   "district": 14,
+   "counties": [
+    "Benton (part)",
+    "Franklin (part)",
+    "Klickitat (part)",
+    "Yakima (part)"
+   ]
+  },
+  {
+   "district": 15,
+   "counties": [
+    "Benton (part)",
+    "Yakima (part)"
+   ]
+  },
+  {
+   "district": 16,
+   "counties": [
+    "Benton (part)",
+    "Franklin (part)",
+    "Grant (part)",
+    "Walla Walla"
+   ]
+  },
+  {
+   "district": 17,
+   "counties": [
+    "Clark (part)",
+    "Klickitat (part)",
+    "Skamania"
+   ]
+  },
+  {
+   "district": 18,
+   "counties": [
+    "Clark (part)"
+   ]
+  },
+  {
+   "district": 19,
+   "counties": [
+    "Cowlitz (part)",
+    "Grays Harbor (part)",
+    "Lewis (part)",
+    "Pacific",
+    "Thurston (part)",
+    "Wahkiakum"
+   ]
+  },
+  {
+   "district": 20,
+   "counties": [
+    "Clark (part)",
+    "Cowlitz (part)",
+    "Lewis (part)",
+    "Thurston (part)"
+   ]
+  },
+  {
+   "district": 21,
+   "counties": [
+    "Snohomish (part)"
+   ]
+  },
+  {
+   "district": 22,
+   "counties": [
+    "Thurston (part)"
+   ]
+  },
+  {
+   "district": 23,
+   "counties": [
+    "Kitsap (part)"
+   ]
+  },
+  {
+   "district": 24,
+   "counties": [
+    "Clallam",
+    "Grays Harbor (part)",
+    "Jefferson"
+   ]
+  },
+  {
+   "district": 25,
+   "counties": [
+    "Pierce (part)"
+   ]
+  },
+  {
+   "district": 26,
+   "counties": [
+    "Kitsap (part)",
+    "Pierce (part)"
+   ]
+  },
+  {
+   "district": 27,
+   "counties": [
+    "Pierce (part)"
+   ]
+  },
+  {
+   "district": 28,
+   "counties": [
+    "Pierce (part)"
+   ]
+  },
+  {
+   "district": 29,
+   "counties": [
+    "Pierce (part)"
+   ]
+  },
+  {
+   "district": 30,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 31,
+   "counties": [
+    "King (part)",
+    "Pierce (part)"
+   ]
+  },
+  {
+   "district": 32,
+   "counties": [
+    "King (part)",
+    "Snohomish (part)"
+   ]
+  },
+  {
+   "district": 33,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 34,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 35,
+   "counties": [
+    "Kitsap (part)",
+    "Mason",
+    "Thurston (part)"
+   ]
+  },
+  {
+   "district": 36,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 37,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 38,
+   "counties": [
+    "Snohomish (part)"
+   ]
+  },
+  {
+   "district": 39,
+   "counties": [
+    "Skagit (part)",
+    "Snohomish (part)"
+   ]
+  },
+  {
+   "district": 40,
+   "counties": [
+    "San Juan",
+    "Skagit (part)",
+    "Whatcom (part)"
+   ]
+  },
+  {
+   "district": 41,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 42,
+   "counties": [
+    "Whatcom (part)"
+   ]
+  },
+  {
+   "district": 43,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 44,
+   "counties": [
+    "Snohomish (part)"
+   ]
+  },
+  {
+   "district": 45,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 46,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 47,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 48,
+   "counties": [
+    "King (part)"
+   ]
+  },
+  {
+   "district": 49,
+   "counties": [
+    "Clark (part)"
+   ]
+  }
+ ]
+}
