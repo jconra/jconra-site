@@ -194,6 +194,42 @@ index ed3301e..b611f5f 100644
  
    const cab = new THREE.Vector3(), head = new THREE.Vector3();
    const { layout, terrain } = ctx.world;
+diff --git a/src/ui/controls.js b/src/ui/controls.js
+index f1a1bc8..ad38f31 100644
+--- a/src/ui/controls.js
++++ b/src/ui/controls.js
+@@ -3,6 +3,8 @@ const HINT = 'C driver\'s cab · D director · 1–5 cameras · drag to look ·
+ const SHOT_KEYS = { Digit1: 'drone', Digit2: 'trackside', Digit3: 'bridge', Digit4: 'interior', Digit5: 'tunnel' };
+ const SHOT_NAMES = { drone: '1  Drone', trackside: '2  Trackside', bridge: '3  Viaduct', interior: '4  Window seat', tunnel: '5  Tunnel exit' };
+ const CLICK_SLOP = 6;   // pixels a press may wander and still count as a click or a tap
++// LAB: a click no longer captures the mouse, so the cursor stays free for the lab panel. ?lock=1 brings it back.
++const LOCK_ON_CLICK = new URLSearchParams(location.search).get('lock') === '1';
+ 
+ export function createControls({ element, hud, onGesture, onSelect, onCab, onDirector, onMute, onLook, isDirector, isPhoto, onPhoto, onLeavePhoto }) {
+   const held = new Set();
+@@ -59,17 +61,20 @@ export function createControls({ element, hud, onGesture, onSelect, onCab, onDir
+     onGesture();
+     if (e.button !== 0) return;
+     dragging = true; dragged = 0;
++    element.style.cursor = 'grabbing';
+     pressedAt = { x: e.clientX, y: e.clientY };
+   });
+   addEventListener('pointerup', (e) => {
+     if (dragging && dragged < CLICK_SLOP && !isDirector()) {
+       // In photo mode a click or a tap is the way back. Otherwise it captures the mouse for free look.
+       if (isPhoto?.()) onLeavePhoto?.();
+-      else if (e.pointerType !== 'touch' && !document.pointerLockElement) element.requestPointerLock?.();
++      else if (LOCK_ON_CLICK && e.pointerType !== 'touch' && !document.pointerLockElement) element.requestPointerLock?.();
+     }
+     dragging = false;
++    element.style.cursor = 'grab';
+   });
+-  addEventListener('pointercancel', () => { dragging = false; });
++  addEventListener('pointercancel', () => { dragging = false; element.style.cursor = 'grab'; });
++  element.style.cursor = 'grab';
+   addEventListener('pointermove', (e) => {
+     const locked = document.pointerLockElement === element;
+     if (!dragging && !locked) return;
 diff --git a/src/vegetation/index.js b/src/vegetation/index.js
 index e6f29cd..15f90b0 100644
 --- a/src/vegetation/index.js

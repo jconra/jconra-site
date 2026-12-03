@@ -25,6 +25,8 @@ const CSS = `
 #lab { position: fixed; top: 14px; right: 14px; z-index: 50; width: 270px; max-height: calc(100vh - 28px);
   overflow-y: auto; background: rgba(14, 11, 8, 0.82); color: #efe2c8; border: 1px solid rgba(233, 185, 107, 0.35);
   border-radius: 10px; font: 12px/1.35 system-ui, sans-serif; backdrop-filter: blur(6px); }
+#lab, #lab * { cursor: default; }
+#lab button, #lab header, #lab label.part, #lab a, #lab input { cursor: pointer; }
 #lab.closed { width: auto; }
 #lab.closed .body { display: none; }
 #lab header { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; cursor: pointer;
