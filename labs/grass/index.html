@@ -43,25 +43,47 @@
 <div id="panel">
   <h1>🌱 GRASS PLAYGROUND</h1>
 
-  <div class="grp"><div class="lbl">Blade style (triangles each)</div>
+  <div class="grp"><div class="lbl">Field</div>
+    <div class="seg" id="modes">
+      <button data-m="patch" class="on">Patch</button>
+      <button data-m="rings">Tuft rings</button>
+    </div>
+    <div class="hint" id="modeHint"></div>
+  </div>
+
+  <div class="grp" id="ringGrp" style="display:none"><div class="lbl">Tuft rings</div>
+    <div class="row"><label>Tuft spacing (near) <b id="v_spacing"></b></label><input type="range" id="spacing" min="0.18" max="0.8" step="0.01"></div>
+    <div class="row"><label>Near ring reach <b id="v_reach"></b></label><input type="range" id="reach" min="4" max="20" step="0.5"></div>
+    <div class="row"><label>Density <b id="v_density"></b></label><input type="range" id="density" min="0.1" max="1" step="0.02"></div>
+    <div class="row"><label>Patchiness <b id="v_patch"></b></label><input type="range" id="patch" min="0" max="1" step="0.02"></div>
+    <div class="row"><label>Seed heads <b id="v_seeds"></b></label><input type="range" id="seeds" min="0" max="1" step="0.02"></div>
+    <div class="row"><label>Walk speed (m/s) <b id="v_walk"></b></label><input type="range" id="walk" min="0" max="8" step="0.1"></div>
+    <div class="seg" style="margin-top:6px">
+      <button id="tintRings">Colour the rings</button>
+      <button id="camFace" class="on">Blades face camera</button>
+    </div>
+    <div class="row"><label>Seed head colour</label><input type="color" id="seedCol"></div>
+  </div>
+
+  <div class="grp" id="styleGrp"><div class="lbl">Blade style (triangles each)</div>
     <div class="seg" id="styles">
       <button data-s="cone" class="on">Cone · 12</button>
       <button data-s="spike">Spike · 1</button>
-      <button data-s="blade">Blade · 2</button>
+      <button data-s="blade">Blade · 3</button>
       <button data-s="curve">Curve · 2×segs</button>
-      <button data-s="billboard">Billboard · 2</button>
+      <button data-s="billboard">Billboard · 3</button>
     </div>
     <div class="hint" id="styleHint"></div>
   </div>
 
-  <div class="grp"><div class="lbl">Field</div>
-    <div class="row"><label>Tufts <b id="v_count"></b></label><input type="range" id="count" min="200" max="12000" step="100"></div>
+  <div class="grp"><div class="lbl">Tufts</div>
+    <div class="row patchOnly"><label>Tufts <b id="v_count"></b></label><input type="range" id="count" min="200" max="12000" step="100"></div>
     <div class="row"><label>Blades / tuft <b id="v_blades"></b></label><input type="range" id="blades" min="2" max="18" step="1"></div>
     <div class="row"><label>Curve segments <b id="v_segs"></b></label><input type="range" id="segs" min="2" max="10" step="1"></div>
     <div class="row"><label>Curve bend <b id="v_bend"></b></label><input type="range" id="bend" min="0" max="0.8" step="0.02"></div>
     <div class="row"><label>Colour variety <b id="v_vary"></b></label><input type="range" id="vary" min="0" max="1" step="0.02"></div>
     <div class="row"><label>Tuft spread <b id="v_spread"></b></label><input type="range" id="spread" min="0.03" max="0.6" step="0.01"></div>
-    <div class="row"><label>Patch size <b id="v_area"></b></label><input type="range" id="area" min="8" max="60" step="1"></div>
+    <div class="row patchOnly"><label>Patch size <b id="v_area"></b></label><input type="range" id="area" min="8" max="60" step="1"></div>
     <div class="row"><label>Sink into ground <b id="v_sink"></b></label><input type="range" id="sink" min="0" max="0.3" step="0.01"></div>
   </div>
 
@@ -71,7 +93,7 @@
       <div class="row"><label>H max <b id="v_hmax"></b></label><input type="range" id="hmax" min="0.2" max="2.0" step="0.02"></div>
     </div>
     <div class="row"><label>Width <b id="v_width"></b></label><input type="range" id="width" min="0.01" max="0.16" step="0.005"></div>
-    <div class="row"><label>Lean (not billboard) <b id="v_lean"></b></label><input type="range" id="lean" min="0" max="1.4" step="0.05"></div>
+    <div class="row patchOnly"><label>Lean (not billboard) <b id="v_lean"></b></label><input type="range" id="lean" min="0" max="1.4" step="0.05"></div>
   </div>
 
   <div class="grp"><div class="lbl">Colour (live)</div>
@@ -226,7 +248,7 @@ function makeBlade(style, bl, width) {
     g.setAttribute('position', new THREE.Float32BufferAttribute([-width, 0, 0, width, 0, 0, 0, bl, 0], 3));
     g.computeVertexNormals();
   } else if (style === 'curve') {                    // a strip of segments along a bezier, bending over toward the tip
-    const seg = P.segs, tw = width * 0.18, bend = P.bend * bl, pts = [];
+    const seg = P.segs, tw = 0, bend = P.bend * bl, pts = [];   // tw = 0: the last row closes to a point
     // quadratic bezier from the root, up, then over: the tip leans `bend` sideways (+x, before the tuft's turn)
     const P0 = [0, 0], P1 = [0, bl * 0.62], P2 = [bend, bl];
     for (let i = 0; i <= seg; i++) {
@@ -244,12 +266,13 @@ function makeBlade(style, bl, width) {
     g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
     g.computeVertexNormals();
-  } else {                                           // 'blade' / 'billboard': tapered quad, 2 triangles
-    const tw = width * 0.28;                          // tip narrower than base → tapered
+  } else {                                           // 'blade' / 'billboard': a quad up to the shoulder, then a point, 3 triangles
+    const sw = width * 0.78, sh = bl * 0.62;          // shoulder: a little narrower than the base, about two thirds up
     g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([
-      -width, 0, 0,  width, 0, 0,  tw, bl, 0,
-      -width, 0, 0,  tw, bl, 0,  -tw, bl, 0,
+      -width, 0, 0,  width, 0, 0,  sw, sh, 0,
+      -width, 0, 0,  sw, sh, 0,  -sw, sh, 0,
+      -sw, sh, 0,  sw, sh, 0,  0, bl, 0,
     ], 3));
     g.computeVertexNormals();
   }
@@ -322,16 +345,294 @@ function mergeGeometries(list) {
   return out;
 }
 
+// ── Tuft rings: the Golden Line's grass, in WebGL ───────────────────────────
+// Three rings around the orbit target. Each is ONE tuft mesh drawn thousands of times (instanced), with no
+// per-tuft data on the CPU at all: the vertex shader turns the instance number into a cell of a world grid
+// around the target, and hashes that cell for the tuft's jitter, turn, height and whether it grows. A cell's
+// tuft is the same wherever the camera is, so nothing swims as you walk, and nothing is rebuilt.
+//   near: full tufts of curved blades that close to a point, plus seed stems
+//   mid:  twice the spacing, fewer segments, wider blades
+//   far:  four times the spacing, three crossed cards painted with grass on a canvas
+// The rings overlap by a band where one thins out as the next fills in (by the cell's hash), so there is
+// no line on the ground where the detail changes.
+const RING_COLOURS = [new THREE.Color('#ff6a4d'), new THREE.Color('#ffd24d'), new THREE.Color('#4dc3ff')];
+const ringShared = {
+  uTime: uni.uTime, uWindAmp: uni.uWindAmp, uWindFreq: uni.uWindFreq, uWindSpeed: uni.uWindSpeed,
+  uRoot: uni.uRoot, uTip: uni.uTip, uRootBand: uni.uRootBand, uUnlit: uni.uUnlit, uSun: uni.uSun,
+  uFocus: { value: new THREE.Vector3() },
+  uDensity: { value: 0.9 }, uPatch: { value: 0.45 }, uSeeds: { value: 0.3 },
+  uHMin: { value: 0.35 }, uHMax: { value: 0.6 }, uVary: { value: 0.5 }, uSink: { value: 0.06 },
+  uTintRings: { value: 0 }, uCamFace: { value: 1 },
+  uSeedCol: { value: new THREE.Color('#c8b27a') },
+};
+
+const RING_VERT = `
+  attribute vec3 aTan;     // spine direction at this vertex (y in units of tuft height); for cards, the card's normal
+  attribute vec4 aBlade;   // x: signed half width (m), y: height fraction, z: part (0 blade, 1 seed stem/head, 2 card), w: random
+  uniform vec3 uFocus;
+  uniform float uSpacing, uGrid, uInner, uOuter, uFade;
+  uniform float uDensity, uPatch, uSeeds, uHMin, uHMax, uVary, uSink, uCamFace;
+  uniform float uTime, uWindAmp, uWindFreq, uWindSpeed;
+  varying float vH; varying vec3 vN; varying vec2 vVary; varying vec2 vUv; varying float vPart;
+
+  // Dave Hoskins' hash: no sin(), so it holds up on big cell numbers
+  float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
+  }
+
+  void main() {
+    // instance number -> a cell of the world grid around the focus
+    int g = int(uGrid);
+    vec2 local = vec2(float(gl_InstanceID % g), float(gl_InstanceID / g)) - floor(uGrid * 0.5);
+    vec2 cell = floor(uFocus.xz / uSpacing) + local;
+    float r0 = hash12(cell), r1 = hash12(cell + 17.31), r2 = hash12(cell + 41.97), r3 = hash12(cell + 73.13), r4 = hash12(cell + 97.71);
+    vec2 centre = (cell + vec2(r0, r1)) * uSpacing;
+
+    // which ring keeps it: fade in past the inner edge, out past the outer edge, decided by the cell's own hash
+    float d = length(centre - uFocus.xz);
+    float keep = (uInner > 0.0 ? smoothstep(uInner - uFade, uInner + uFade, d) : 1.0)
+               * (1.0 - smoothstep(uOuter - uFade, uOuter + uFade, d));
+    // patches: big soft blotches where the grass thins and shortens (stands in for "what grows here")
+    float m = smoothstep(0.32, 0.68, vnoise(centre * 0.09) * 0.7 + vnoise(centre * 0.31) * 0.3);
+    float grows = mix(1.0, m, uPatch);
+    bool alive = r2 < keep * uDensity * grows;
+    if (aBlade.z == 1.0 && r3 > uSeeds) alive = false;          // seed stems on only some tufts
+
+    float h = mix(uHMin, uHMax, r3) * mix(1.0, 0.45 + 0.55 * m, uPatch);
+    float a = r4 * 6.2831853, ca = cos(a), sa = sin(a);
+    mat2 turn = mat2(ca, sa, -sa, ca);
+
+    vec3 p = vec3(centre.x, 0.0, centre.y);
+    vec2 pxz = turn * position.xz;
+    p += vec3(pxz.x, position.y * h - uSink, pxz.y);
+    vec2 txz = turn * aTan.xz;
+    vec3 toCam = normalize(cameraPosition - p);
+
+    if (aBlade.z < 1.5) {
+      // a ribbon: the spine is real 3D (curved, leaning); its width is laid out sideways
+      vec3 tan = normalize(vec3(txz.x, aTan.y * h, txz.y));
+      vec3 side;
+      if (uCamFace > 0.5) side = normalize(cross(tan, toCam) + vec3(1e-5, 0.0, 0.0));   // flat side turned toward the camera
+      else { float b = a + aBlade.w * 6.2831853; side = vec3(cos(b), 0.0, sin(b)); }    // fixed in the world, like a plain mesh
+      p += side * aBlade.x;
+      vN = normalize(cross(side, tan));
+      if (dot(vN, toCam) < 0.0) vN = -vN;
+    } else {
+      vN = normalize(vec3(txz.x, 0.0, txz.y));
+    }
+
+    // wind, the same as the patch: phase from world position so gusts travel
+    float ph  = p.x * uWindFreq + p.z * uWindFreq * 0.85 + uTime * uWindSpeed;
+    float ph2 = p.x * uWindFreq * 0.42 - p.z * uWindFreq * 0.55 + uTime * uWindSpeed * 0.6;
+    float bendW = aBlade.y * aBlade.y;
+    p.x += bendW * uWindAmp * (sin(ph) + 0.5 * sin(ph2));
+    p.z += bendW * uWindAmp * 0.8 * (cos(ph * 0.9) + 0.5 * sin(ph2));
+
+    vH = aBlade.y; vPart = aBlade.z; vUv = uv;
+    vVary = vec2((r0 - 0.5) * uVary * 0.12 + (aBlade.w - 0.5) * uVary * 0.04,
+                 (r1 - 0.5) * uVary * 0.5 + (aBlade.w - 0.5) * uVary * 0.2);
+    gl_Position = alive ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(0.0, 0.0, 2.0, 1.0);   // dead: every vertex on one point, nothing drawn
+  }`;
+
+const RING_FRAG = `
+  uniform vec3 uRoot, uTip, uSun, uSeedCol, uRingCol;
+  uniform float uRootBand, uUnlit, uTintRings;
+  uniform sampler2D uCard;
+  varying float vH; varying vec3 vN; varying vec2 vVary; varying vec2 vUv; varying float vPart;
+  vec3 vary(vec3 c) {
+    float a = vVary.x * 6.2831853; float cs = cos(a), sn = sin(a);
+    vec3 k = vec3(0.57735);
+    c = c * cs + cross(k, c) * sn + k * dot(k, c) * (1.0 - cs);
+    return clamp(c * (1.0 + vVary.y), 0.0, 1.0);
+  }
+  void main() {
+    float shade = 1.0;
+    if (vPart > 1.5) {                                   // far card: the painting decides where grass is
+      vec4 t = texture2D(uCard, vUv);
+      if (t.a < 0.5) discard;
+      shade = t.r;
+    }
+    float g = clamp((vH - uRootBand) / max(0.001, 1.0 - uRootBand), 0.0, 1.0);
+    vec3 col = vary(mix(uRoot, uTip, g)) * shade;
+    if (vPart > 0.5 && vPart < 1.5) col = mix(col, uSeedCol, smoothstep(0.85, 1.05, vH));   // seed stems dry out toward the head
+    float d = abs(dot(normalize(vN), normalize(uSun)));
+    col *= mix(0.62 + 0.42 * d, 1.0, uUnlit);
+    if (uTintRings > 0.5) col = mix(col, uRingCol, 0.55);
+    gl_FragColor = vec4(col, 1.0);
+  }`;
+
+// One tuft's mesh. x, z are metres around the tuft centre; y is in units of the tuft's height (the shader scales it).
+class TuftBuilder {
+  constructor() { this.pos = []; this.tan = []; this.blade = []; this.uv = []; this.idx = []; this.n = 0; }
+  vert(p, t, w, part, rnd, u = 0, v = 0) {
+    this.pos.push(...p); this.tan.push(...t); this.blade.push(w, p[1], part, rnd); this.uv.push(u, v);
+    return this.n++;
+  }
+  // a ribbon along pts with half widths; a zero width at the last point closes it to a single tip vertex
+  ribbon(pts, widths, part, rnd) {
+    const rows = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      const t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      if (widths[i] === 0 && i === pts.length - 1) rows.push([this.vert(pts[i], t, 0, part, rnd)]);
+      else rows.push([this.vert(pts[i], t, -widths[i], part, rnd), this.vert(pts[i], t, widths[i], part, rnd)]);
+    }
+    for (let i = 0; i < rows.length - 1; i++) {
+      const a = rows[i], b = rows[i + 1];
+      if (b.length === 1) this.idx.push(a[0], a[1], b[0]);
+      else this.idx.push(a[0], a[1], b[0], a[1], b[1], b[0]);
+    }
+  }
+  card(angle, width, rnd) {                               // a vertical quad through the centre; aTan carries its normal
+    const c = Math.cos(angle), s = Math.sin(angle), nrm = [-s, 0, c], hw = width / 2, base = this.n;
+    this.vert([-c * hw, 0, -s * hw], nrm, 0, 2, rnd, 0, 0);
+    this.vert([c * hw, 0, s * hw], nrm, 0, 2, rnd, 1, 0);
+    this.vert([c * hw, 1, s * hw], nrm, 0, 2, rnd, 1, 1);
+    this.vert([-c * hw, 1, -s * hw], nrm, 0, 2, rnd, 0, 1);
+    this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  build() {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('aTan', new THREE.Float32BufferAttribute(this.tan, 3));
+    g.setAttribute('aBlade', new THREE.Float32BufferAttribute(this.blade, 4));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setIndex(this.idx);
+    return g;
+  }
+  get triangles() { return this.idx.length / 3; }
+}
+
+// A blade's spine: from a point in the tuft, up and leaning over, more at the top (lean in metres).
+function spine(base, dir, lean, height, segs) {
+  const pts = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs, o = lean * t * t;
+    pts.push([base[0] + dir[0] * o, height * t, base[1] + dir[1] * o]);
+  }
+  return pts;
+}
+
+function seededRandom(seed) {                             // mulberry32: the same tuft every rebuild
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+function buildTuft({ blades, radius, segs, width, lean, seeds, seed }) {
+  const r = seededRandom(seed), b = new TuftBuilder();
+  for (let i = 0; i < blades; i++) {
+    const ang = r() * Math.PI * 2, rad = Math.sqrt(r()) * radius;
+    const base = [Math.cos(ang) * rad, Math.sin(ang) * rad];
+    const out = r() * Math.PI * 2, dir = [Math.cos(out), Math.sin(out)];   // blades lean every way, a little outward
+    dir[0] += base[0] * 2; dir[1] += base[1] * 2;
+    const dl = Math.hypot(dir[0], dir[1]) || 1; dir[0] /= dl; dir[1] /= dl;
+    const height = 0.55 + 0.45 * r();
+    const pts = spine(base, dir, lean * (0.4 + 0.9 * r()) * height, height, segs);
+    // widest a little above the root, then narrowing to nothing at the tip
+    const w = width * (0.75 + 0.5 * r());
+    const widths = pts.map((_, k) => { const t = k / segs; return k === segs ? 0 : w * (0.8 + 0.2 * Math.sin(Math.PI * Math.min(1, t * 1.6))) * (1 - Math.pow(t, 1.4)); });
+    b.ribbon(pts, widths, 0, r());
+  }
+  for (let i = 0; i < seeds; i++) {                       // seed stems: thin, taller, with a spindle-shaped head
+    const ang = r() * Math.PI * 2, base = [Math.cos(ang) * radius * 0.4 * r(), Math.sin(ang) * radius * 0.4 * r()];
+    const out = r() * Math.PI * 2, dir = [Math.cos(out), Math.sin(out)];
+    const top = 1.15 + 0.25 * r(), sl = lean * 0.35;
+    const stem = spine(base, dir, sl, top, 4);
+    const rnd = r();
+    b.ribbon(stem, stem.map(() => width * 0.1), 1, rnd);
+    const tip = stem[4], head = [];
+    for (let k = 0; k <= 4; k++) head.push([tip[0] + dir[0] * sl * 0.15 * k / 4, tip[1] + 0.2 * k / 4, tip[2] + dir[1] * sl * 0.15 * k / 4]);
+    b.ribbon(head, [width * 0.1, width * 0.28, width * 0.3, width * 0.18, 0], 1, rnd);   // a slim spindle, not a paddle
+  }
+  return b;
+}
+
+function buildCards(width) {
+  const b = new TuftBuilder();
+  for (let i = 0; i < 3; i++) b.card(i * Math.PI / 3 + 0.3, width, i / 3);
+  return b;
+}
+
+// The far cards' picture: pointed blades painted on a canvas (alpha = grass, red = shade).
+function paintCardTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'), r = seededRandom(9);
+  for (let i = 0; i < 70; i++) {
+    const bx = 10 + r() * 236, h = 256 * (0.45 + 0.55 * r()), w = 3 + r() * 5, lean = (r() - 0.5) * 70;
+    const l = Math.round(150 + r() * 105);
+    x.fillStyle = `rgb(${l},${l},${l})`;
+    x.beginPath();
+    x.moveTo(bx - w, 256);
+    x.quadraticCurveTo(bx - w * 0.6, 256 - h * 0.55, bx + lean, 256 - h);   // left edge up to the point
+    x.quadraticCurveTo(bx + w * 0.6, 256 - h * 0.55, bx + w, 256);           // and back down the right edge
+    x.closePath(); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+const cardTexture = paintCardTexture();
+
+const rings = [];
+function ringMaterial(index) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      ...ringShared,
+      uSpacing: { value: 1 }, uGrid: { value: 1 }, uInner: { value: 0 }, uOuter: { value: 1 }, uFade: { value: 1 },
+      uRingCol: { value: RING_COLOURS[index] }, uCard: { value: cardTexture },
+    },
+    vertexShader: RING_VERT, fragmentShader: RING_FRAG, side: THREE.DoubleSide,
+  });
+}
+
+function buildRings(P) {
+  rings.forEach(r => { scene.remove(r.mesh); r.mesh.geometry.dispose(); r.mesh.material.dispose(); });
+  rings.length = 0;
+  const hmid = (P.hmin + P.hmax) / 2, lean = P.bend * hmid * 0.9;
+  const s0 = P.spacing, reach = P.reach;
+  const specs = [
+    { spacing: s0,     inner: 0,           outer: reach,       fade: reach * 0.12,
+      tuft: buildTuft({ blades: P.blades, radius: P.spread / 2, segs: Math.max(2, P.segs), width: P.width, lean, seeds: 2, seed: 41 }) },
+    // a mid tuft stands for four near ones, so it carries about three times the blades over a wider spot
+    { spacing: s0 * 2, inner: reach,       outer: reach * 2.6, fade: reach * 0.12,
+      tuft: buildTuft({ blades: Math.round(P.blades * 3), radius: Math.max(P.spread, s0 * 0.7), segs: Math.max(2, Math.ceil(P.segs / 2)), width: P.width * 1.4, lean, seeds: 2, seed: 47 }) },
+    { spacing: s0 * 4, inner: reach * 2.6, outer: reach * 6.5, fade: reach * 0.25,
+      tuft: buildCards(s0 * 4 * 1.25) },
+  ];
+  specs.forEach((sp, i) => {
+    const geo = sp.tuft.build();
+    const grid = Math.ceil(2 * (sp.outer + sp.fade) / sp.spacing) + 2;
+    geo.instanceCount = grid * grid;
+    const mat = ringMaterial(i);
+    mat.uniforms.uSpacing.value = sp.spacing; mat.uniforms.uGrid.value = grid;
+    mat.uniforms.uInner.value = sp.inner; mat.uniforms.uOuter.value = sp.outer; mat.uniforms.uFade.value = sp.fade;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;                             // the shader places it; three's bounds know nothing of that
+    mesh.visible = P.mode === 'rings';
+    scene.add(mesh);
+    rings.push({ mesh, cells: grid * grid, tris: sp.tuft.triangles, spacing: sp.spacing, outer: sp.outer });
+  });
+  ringShared.uHMin.value = P.hmin; ringShared.uHMax.value = Math.max(P.hmin + 0.02, P.hmax);
+  ringShared.uVary.value = P.vary; ringShared.uSink.value = P.sink;
+  updateStats();
+}
+
 // ── controls ────────────────────────────────────────────────────────────────
-const P = { style: 'cone', count: 4000, blades: 9, spread: 0.16, area: 26, hmin: 0.35, hmax: 0.6, width: 0.05, lean: 0.8, sink: 0.06, segs: 6, bend: 0.35, vary: 0.5 };
+const P = { mode: 'patch', style: 'cone', count: 4000, blades: 9, spread: 0.16, area: 26, hmin: 0.35, hmax: 0.6, width: 0.05, lean: 0.8, sink: 0.06, segs: 6, bend: 0.35, vary: 0.5,
+            spacing: 0.26, reach: 10, density: 0.9, patch: 0.45, seeds: 0.3, walk: 0 };
+const MODE_HINT = {
+  patch: 'one square of scattered tufts, built on the CPU into a single mesh. Good for judging a blade up close.',
+  rings: 'endless grass the way the Golden Line does it: three rings of instanced tufts placed by the GPU on a world grid. Near: curved blades + seed stems. Mid: coarser tufts. Far: painted cards. Walk to see that nothing swims.',
+};
 const STYLE_HINT = {
   cone: 'the current game blade — a 3D 4-sided cone. Heaviest.',
   spike: 'one flat triangle tapering to a point. Leanest; vanishes edge-on unless dense.',
-  blade: 'a flat tapered quad — reads most blade-like. Vanishes edge-on unless dense.',
-  curve: 'a strip of segments along a bezier, rounded edges, bending over at the tip — the stylised big-blade look. Segments × 2 tri/blade.',
-  billboard: 'flat quad that turns to face you (stays upright) — never edge-on, only 2 tris.',
+  blade: 'a flat blade: straight sides to a shoulder, then a point. Vanishes edge-on unless dense.',
+  curve: 'a strip of segments along a bezier, rounded edges, bending over to a point — the stylised big-blade look. Segments × 2 tri/blade.',
+  billboard: 'the pointed blade, turned to face you (stays upright) — never edge-on, 3 tris.',
 };
-const ids = ['count', 'blades', 'spread', 'area', 'sink', 'hmin', 'hmax', 'width', 'lean', 'wamp', 'wspeed', 'wfreq', 'segs', 'bend', 'vary'];
+const ids = ['count', 'blades', 'spread', 'area', 'sink', 'hmin', 'hmax', 'width', 'lean', 'wamp', 'wspeed', 'wfreq', 'segs', 'bend', 'vary', 'spacing', 'reach', 'density', 'patch', 'seeds', 'walk'];
 const el = {}; ids.forEach(id => el[id] = document.getElementById(id));
 const rootEl = document.getElementById('root'), tipEl = document.getElementById('tip');
 const hex = c => '#' + c.getHexString();
@@ -354,8 +655,14 @@ function syncLabels() {
   rootEl.value = hex(uni.uRoot.value); tipEl.value = hex(uni.uTip.value); document.getElementById('ground').value = hex(ground.material.color);
   document.getElementById('rootband').value = uni.uRootBand.value; document.getElementById('v_rootband').textContent = uni.uRootBand.value.toFixed(2);
   document.getElementById('styleHint').textContent = STYLE_HINT[P.style];
+  for (const [id, dp] of [['spacing', 2], ['reach', 1], ['density', 2], ['patch', 2], ['seeds', 2], ['walk', 1]]) {
+    el[id].value = P[id]; document.getElementById('v_' + id).textContent = (+P[id]).toFixed(dp);
+  }
+  document.getElementById('seedCol').value = hex(ringShared.uSeedCol.value);
+  document.getElementById('modeHint').textContent = MODE_HINT[P.mode];
 }
 function updateStats() {
+  if (P.mode === 'rings') return updateRingStats();
   document.getElementById('stats').innerHTML =
     `style: <b>${P.style}</b> (<b>${triPer}</b> tri/blade) · blades: <b>${bladeCount.toLocaleString()}</b> · triangles: <b>${Math.round(triCount).toLocaleString()}</b> · fps: <b id="fps">–</b>`;
   document.getElementById('out').value =
@@ -366,15 +673,50 @@ wind: amp ${uni.uWindAmp.value.toFixed(3)}  freq ${uni.uWindFreq.value.toFixed(2
 ${bladeCount.toLocaleString()} blades over ${P.area}×${P.area}  (≈ ${(bladeCount / (P.area * P.area)).toFixed(1)}/u²) · ${Math.round(triCount).toLocaleString()} tris total`;
 }
 
+function updateRingStats() {
+  const names = ['near', 'mid', 'far'];
+  const rows = rings.map((r, i) => `${names[i]}: <b>${r.cells.toLocaleString()}</b> cells × <b>${r.tris}</b> tri, every ${r.spacing.toFixed(2)} m to ${r.outer.toFixed(0)} m`);
+  const total = rings.reduce((a, r) => a + r.cells * r.tris, 0);
+  document.getElementById('stats').innerHTML = rows.join('<br>') +
+    `<br>up to <b>${Math.round(total).toLocaleString()}</b> triangles (empty cells draw nothing) · fps: <b id="fps">–</b>`;
+  document.getElementById('out').value =
+`mode: tuft rings   spacing ${P.spacing.toFixed(2)} m   near reach ${P.reach} m   density ${P.density.toFixed(2)}   patchiness ${P.patch.toFixed(2)}   seed heads ${P.seeds.toFixed(2)}
+blades/tuft: ${P.blades}   segments: ${P.segs}   bend: ${P.bend.toFixed(2)}   height: ${P.hmin.toFixed(2)}–${P.hmax.toFixed(2)}   width: ${P.width.toFixed(3)}   tuft spread: ${P.spread.toFixed(2)}   sink: ${P.sink.toFixed(2)}
+root: ${hex(uni.uRoot.value)}   tip: ${hex(uni.uTip.value)}   seed: ${hex(ringShared.uSeedCol.value)}   root band: ${uni.uRootBand.value.toFixed(2)}   lighting: ${uni.uUnlit.value ? 'UNLIT' : 'lit'}   ground: ${hex(ground.material.color)}
+blades face camera: ${ringShared.uCamFace.value ? 'yes' : 'no'}
+wind: amp ${uni.uWindAmp.value.toFixed(3)}  freq ${uni.uWindFreq.value.toFixed(2)}  speed ${uni.uWindSpeed.value.toFixed(2)}`;
+}
+
 let regenT = null;
-const regen = () => { clearTimeout(regenT); regenT = setTimeout(() => buildField(P), 40); };
+const rebuild = () => P.mode === 'rings' ? buildRings(P) : buildField(P);
+const regen = () => { clearTimeout(regenT); regenT = setTimeout(rebuild, 40); };
 const bindRange = (id, key, dp) => el[id].oninput = e => { P[key] = +e.target.value; document.getElementById('v_' + id).textContent = dp != null ? (+e.target.value).toFixed(dp) : e.target.value; regen(); };
 bindRange('count', 'count'); bindRange('blades', 'blades'); bindRange('segs', 'segs'); bindRange('bend', 'bend', 2); bindRange('vary', 'vary', 2); bindRange('spread', 'spread', 2); bindRange('area', 'area');
 bindRange('hmin', 'hmin', 2); bindRange('hmax', 'hmax', 2); bindRange('width', 'width', 3); bindRange('lean', 'lean', 2);
 el.wamp.oninput = e => { uni.uWindAmp.value = +e.target.value; document.getElementById('v_wamp').textContent = (+e.target.value).toFixed(3); updateStats(); };
 el.wspeed.oninput = e => { uni.uWindSpeed.value = +e.target.value; document.getElementById('v_wspeed').textContent = (+e.target.value).toFixed(2); updateStats(); };
 el.wfreq.oninput = e => { uni.uWindFreq.value = +e.target.value; document.getElementById('v_wfreq').textContent = (+e.target.value).toFixed(2); updateStats(); };
-el.sink.oninput = e => { P.sink = +e.target.value; document.getElementById('v_sink').textContent = P.sink.toFixed(2); if (grassMesh) grassMesh.position.y = -P.sink; updateStats(); };   // live: just move the mesh
+el.sink.oninput = e => { P.sink = +e.target.value; document.getElementById('v_sink').textContent = P.sink.toFixed(2); if (grassMesh) grassMesh.position.y = -P.sink; ringShared.uSink.value = P.sink; updateStats(); };   // live: just move the mesh
+// ring sliders: spacing and reach change the meshes; the rest are uniforms, live
+bindRange('spacing', 'spacing', 2); bindRange('reach', 'reach', 1);
+for (const [id, u] of [['density', 'uDensity'], ['patch', 'uPatch'], ['seeds', 'uSeeds']]) {
+  el[id].oninput = e => { P[id] = +e.target.value; ringShared[u].value = P[id]; document.getElementById('v_' + id).textContent = P[id].toFixed(2); updateStats(); };
+}
+el.walk.oninput = e => { P.walk = +e.target.value; document.getElementById('v_walk').textContent = P.walk.toFixed(1); };
+document.getElementById('seedCol').oninput = e => { ringShared.uSeedCol.value.set(e.target.value); updateStats(); };
+document.getElementById('tintRings').onclick = e => { ringShared.uTintRings.value ^= 1; e.target.classList.toggle('on', !!ringShared.uTintRings.value); };
+document.getElementById('camFace').onclick = e => { ringShared.uCamFace.value ^= 1; e.target.classList.toggle('on', !!ringShared.uCamFace.value); updateStats(); };
+function setMode(m) {
+  P.mode = m;
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  document.getElementById('ringGrp').style.display = m === 'rings' ? '' : 'none';
+  document.getElementById('styleGrp').style.display = m === 'rings' ? 'none' : '';
+  document.querySelectorAll('.patchOnly').forEach(r => r.style.display = m === 'rings' ? 'none' : '');
+  document.getElementById('modeHint').textContent = MODE_HINT[m];
+  if (m === 'rings') { if (grassMesh) grassMesh.visible = false; buildRings(P); }
+  else { rings.forEach(r => r.mesh.visible = false); cam.tx = cam.tz = 0; ground.position.set(0, -0.01, 0); placeCam(); buildField(P); }
+}
+document.querySelectorAll('#modes button').forEach(btn => btn.onclick = () => setMode(btn.dataset.m));   // live: just move the mesh
 document.getElementById('rootband').oninput = e => { uni.uRootBand.value = +e.target.value; document.getElementById('v_rootband').textContent = (+e.target.value).toFixed(2); updateStats(); };
 rootEl.oninput = e => { uni.uRoot.value.set(e.target.value); updateStats(); };
 tipEl.oninput = e => { uni.uTip.value.set(e.target.value); updateStats(); };
@@ -385,7 +727,7 @@ document.querySelectorAll('.seg [data-lit]').forEach(btn => btn.onclick = () => 
   document.querySelectorAll('.seg [data-lit]').forEach(b => b.classList.toggle('on', b === btn));
   updateStats();
 });
-document.getElementById('regen').onclick = () => buildField(P);
+document.getElementById('regen').onclick = rebuild;
 document.getElementById('copy').onclick = () => { document.getElementById('out').select(); document.execCommand('copy'); };
 document.querySelectorAll('#styles button').forEach(btn => btn.onclick = () => {
   P.style = btn.dataset.s;
@@ -394,12 +736,18 @@ document.querySelectorAll('#styles button').forEach(btn => btn.onclick = () => {
   buildField(P);
 });
 
-syncLabels(); placeCam(); buildField(P);
+syncLabels(); placeCam();
+setMode(new URLSearchParams(location.search).has('rings') ? 'rings' : 'patch');
 
 let last = performance.now(), fpsT = 0, fpsN = 0;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   uni.uTime.value += dt;
+  if (P.mode === 'rings') {
+    if (P.walk > 0) { cam.tx -= Math.sin(cam.yaw) * P.walk * dt; cam.tz -= Math.cos(cam.yaw) * P.walk * dt; placeCam(); }   // walk the way the camera looks
+    ringShared.uFocus.value.set(cam.tx, 0, cam.tz);
+    ground.position.set(cam.tx, -0.01, cam.tz);
+  }
   renderer.render(scene, camera);
   fpsN++; fpsT += dt;
   if (fpsT > 0.5) { const f = document.getElementById('fps'); if (f) f.textContent = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
