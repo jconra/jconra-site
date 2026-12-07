@@ -141,7 +141,7 @@ const hash = (a, b, s) => {
 const pick = (list, u) => list[Math.min(list.length - 1, Math.floor(u * list.length))];
 
 // ── THE SHAPES, each a unit (a footprint of 1 by 1 round its middle, 1 high, standing on y = 0), flat-shaded. Every
-// corner carries aPart: what it is part of (0 wall, 1 roof, 2 lit, 3 wall with windows) and its tone (darker low down)
+// corner carries aPart: what it is part of (0 wall, 1 roof, 2 lit, 3 wall with windows, 4 dark glass) and its tone (darker low down)
 function shape(build) {
   const pos = [], nor = [], part = [], low = TOWNS.colour.low, a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
   const tri = (p, q, r, kind) => {
@@ -190,8 +190,33 @@ const SHAPES = {
     const c = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]], top = V(0, 1, 0);
     for (let m = 0; m < 4; m++) tri(V(c[m][0], 0.86, c[m][1]), V(c[(m + 1) % 4][0], 0.86, c[(m + 1) % 4][1]), top, 2);
   }),
-  // the Space Needle: three legs drawn as one waisted column, the saucer with its halo, its roof, the spire
-  needle: () => shape(({ lathe }) => lathe([[0.075, 0, 0], [0.024, 0.36, 0], [0.016, 0.6, 0], [0.03, 0.765, 0], [0.11, 0.815, 2], [0.118, 0.84, 1], [0.06, 0.872, 1], [0.014, 0.878, 0], [0.012, 0.9, 0], [0, 1, 0]], 10)),
+  // the Space Needle, 1 high to its spire's tip (its real proportions, 184 m): three pairs of legs splayed at the
+  // ground, pinched together a third of the way up and opening again to hold the top house; the elevator core up the
+  // middle; the SkyLine level's disc at 30 m; the top house: its sloping underside, a band of dark glass, the wide
+  // flared halo, the Galaxy Gold roof (the instance's roof colour) and the spire
+  needle: () => shape(({ lathe, tri, V }) => {
+    // a straight beam from p to q, w across, its four faces turned outward
+    const beam = (p, q, w) => {
+      const d = q.clone().sub(p).normalize(), u = new THREE.Vector3().crossVectors(d, Math.abs(d.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).normalize().multiplyScalar(w / 2);
+      const v = new THREE.Vector3().crossVectors(d, u).normalize().multiplyScalar(w / 2), mid = p.clone().add(q).multiplyScalar(0.5);
+      const c = [u.clone().add(v), u.clone().sub(v), u.clone().negate().sub(v), u.clone().negate().add(v)];
+      for (let k = 0; k < 4; k++) {
+        const a0 = p.clone().add(c[k]), a1 = p.clone().add(c[(k + 1) % 4]), b1 = q.clone().add(c[(k + 1) % 4]), b0 = q.clone().add(c[k]);
+        const n = a1.clone().sub(a0).cross(b1.clone().sub(a0)), out = c[k].clone().add(c[(k + 1) % 4]);
+        if (n.dot(out) >= 0) { tri(a0, a1, b1, 0); tri(a0, b1, b0, 0); } else { tri(a0, b1, a1, 0); tri(a0, b0, b1, 0); }
+      }
+    };
+    const at = (r, y, t) => V(r * Math.cos(t), y, -r * Math.sin(t));
+    for (let leg = 0; leg < 3; leg++) for (const side of [-1, 1]) {   // (each leg a pair of struts, apart at the ground and the top, close at the waist)
+      const t = (leg / 3) * Math.PI * 2;
+      const foot = at(0.105, 0, t + side * 0.2), waist = at(0.034, 0.34, t + side * 0.33), top = at(0.062, 0.72, t + side * 0.28);
+      beam(foot, waist, 0.014); beam(waist, top, 0.012);
+    }
+    lathe([[0.022, 0, 0], [0.02, 0.71, 0]], 8);                                                       // the elevator core
+    lathe([[0.02, 0.165, 0], [0.072, 0.168, 0], [0.072, 0.178, 0], [0.02, 0.184, 0]], 16);            // the SkyLine level
+    lathe([[0.022, 0.704, 0], [0.052, 0.722, 0], [0.083, 0.748, 4], [0.088, 0.782, 0], [0.125, 0.796, 1], [0.127, 0.806, 1],
+      [0.052, 0.832, 1], [0.022, 0.842, 0], [0.012, 0.85, 0], [0.008, 0.93, 0], [0, 1, 0]], 20);       // the top house, its halo, roof and spire
+  }),
 };
 const trisOf = (g) => g.attributes.position.count / 3;
 
@@ -242,7 +267,8 @@ const TOWN_COLOUR = /* glsl */`
   #include <color_fragment>
   diffuseColor.rgb *= vTownCol;
   float townGlow = 0.0;
-  if (vTownPart.x > 2.5) {
+  if (vTownPart.x > 3.5) diffuseColor.rgb = vec3(0.07, 0.1, 0.13) + uTownGlass * 0.6;   // (part 4: dark glass: the Needle's windows)
+  else if (vTownPart.x > 2.5) {
     vec2 f = fract(vTownWin.xy);
     float pane = step(0.38, f.x) * step(f.x, 0.86) * step(0.22, f.y) * step(f.y, 0.78);
     float h = fract(sin(dot(floor(vTownWin.xy), vec2(12.9898, 78.233)) + vTownPart.z * 91.7) * 43758.5453);
