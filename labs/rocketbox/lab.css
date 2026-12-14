@@ -1,0 +1,82 @@
+/* THE ROCKETBOX LAB's look: the labs' dark warm glass, copied from the math-games Real-time Ecosystem Lab (ecosystem.css,
+   its first part: the strip, chips, the master menu, the windows, hover tips) so this lab needs nothing from that repo. */
+:root { --ink: #f1ebe4; --ink-2: #cdbfb2; --mute: #9d8f83; --acc: #e0905e; --acc-hi: #f5c59c; --glass: rgba(24, 18, 15, 0.9); --edge: rgba(224, 144, 94, 0.38);
+  --chip: #2b221d; --chip-2: #3a2e27; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #14100d; color: var(--ink); font: 500 14px/1.4 system-ui, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
+  -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#c.pick { cursor: crosshair; }
+button, input, textarea, select { font: inherit; color: inherit; }
+/* the strip top-left: the name, the way back, pause and speed */
+.el-top { position: fixed; left: 0; top: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: calc(100vw - 16px); padding: 6px 10px;
+  background: var(--glass); border: 1px solid var(--edge); border-width: 0 1px 1px 0; border-radius: 0 0 10px 0; }
+.el-top h1 { margin: 0; font: 700 16px/1 system-ui, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--acc-hi); }
+.el-top a { color: var(--ink-2); font-size: 13px; }
+.el-views { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { flex: none; border: 1px solid #4a3a30; border-radius: 15px; padding: 3px 10px; background: linear-gradient(var(--chip-2), var(--chip)); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.chip:hover { border-color: var(--acc); }
+.chip.on { background: linear-gradient(var(--acc-hi), var(--acc)); color: #22140b; border-color: var(--acc-hi); }
+.chip.sub { font-weight: 500; color: var(--ink-2); }
+.chip.sub.on { color: #22140b; }
+.chip:disabled { opacity: 0.45; cursor: default; }
+.el-status { position: fixed; left: 8px; bottom: 8px; z-index: 8; max-width: calc(100vw - 16px); padding: 3px 9px; border-radius: 8px; background: var(--glass); color: var(--ink-2);
+  font-size: 12.5px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.el-status:empty { display: none; }
+/* (in this lab the status line is the second row of the top strip, so no window ever sits on it) */
+.el-top .el-status { position: static; flex: 1 1 100%; max-width: none; padding: 0; background: none; }
+.el-news { position: fixed; right: 8px; bottom: 36px; z-index: 7; max-width: min(420px, calc(100vw - 16px)); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none; }
+@media (pointer: coarse) { .el-news { bottom: 8px; } }
+.el-news div { padding: 2px 9px; border-radius: 8px; background: rgba(24, 18, 15, 0.72); color: var(--ink-2); font-size: 12.5px; transition: opacity 1.2s; }
+.el-news div.old { opacity: 0; }
+.el-hint { position: fixed; right: 8px; bottom: 8px; z-index: 7; padding: 3px 9px; border-radius: 8px; background: rgba(24, 18, 15, 0.55); color: var(--ink-2); font-size: 12px; pointer-events: none; }
+@media (pointer: coarse) { .el-hint { display: none; } }
+.el-loading { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; font: 600 22px system-ui, sans-serif; letter-spacing: 0.06em; color: var(--acc-hi); background: #1b1411; }
+#oops { position: fixed; left: 8px; right: 8px; top: 48px; z-index: 2000; max-height: 50vh; overflow: auto; margin: 0; padding: 8px 10px; border-radius: 8px; background: #3b0d0d; color: #ffd6d6;
+  font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* ── the master menu ── */
+.cm { position: fixed; z-index: 1000; left: 0; top: 0; width: 236px; background: var(--glass); border: 1px solid var(--edge); border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); user-select: none; -webkit-user-select: none; }
+.cm-bar { display: flex; align-items: center; gap: 6px; padding: 4px 10px; cursor: grab; touch-action: none; font: 700 11px/1.6 system-ui, "Segoe UI", sans-serif;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--acc-hi); border-bottom: 1px solid rgba(224, 144, 94, .22); }
+.cm-grip { color: var(--mute); font-size: 14px; letter-spacing: 0; }
+.cm-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
+.cm-b { border: 1px solid #4a3a30; border-radius: 7px; padding: 4px 2px; background: linear-gradient(var(--chip-2), var(--chip)); color: var(--ink); font-size: 12px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-b:hover { border-color: var(--acc); }
+.cm-b.on { background: linear-gradient(var(--acc-hi), var(--acc)); color: #22140b; border-color: var(--acc-hi); }
+/* ── a window ── */
+.cw { position: fixed; z-index: 20; left: 0; top: 0; display: flex; flex-direction: column; background: var(--glass); border: 1px solid var(--edge); border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); overflow: hidden; }
+.cw[hidden] { display: none; }
+.cw-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 12px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: rgba(224, 144, 94, 0.10); border-bottom: 1px solid rgba(224, 144, 94, .25); }
+.cw-title { flex: 1; font: 700 13px/1.6 system-ui, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--acc-hi); }
+.cw-x { flex: none; width: 30px; height: 28px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--ink-2); font-size: 22px; line-height: 1; cursor: pointer; }
+.cw-x:hover { border-color: var(--acc); color: var(--ink); }
+.cw-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 8px 10px 14px; display: flex; flex-direction: column; gap: 8px;
+  scrollbar-width: thin; scrollbar-color: rgba(224, 144, 94, .5) transparent; }
+.cw-sec { display: flex; flex-direction: column; gap: 6px; }
+.cw-sec + .cw-sec { border-top: 1px solid rgba(224, 144, 94, .16); padding-top: 7px; }
+.cw-h { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+details.cw-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--ink-2); }
+details.cw-fold > summary::-webkit-details-marker { display: none; }
+details.cw-fold > summary::before { content: '▸'; color: var(--acc); font-size: 12px; width: 10px; }
+details.cw-fold[open] > summary::before { content: '▾'; }
+details.cw-fold[open] > summary { margin-bottom: 6px; }
+details.cw-fold > *:not(summary) { margin-bottom: 6px; }
+.cw-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.cw-note { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; overflow-wrap: anywhere; }
+.cw-sum { font-size: 12.5px; color: var(--ink); line-height: 1.5; background: rgba(224, 144, 94, 0.07); border-radius: 7px; padding: 4px 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cw-slider { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.kl-label { flex: 0 0 112px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+.kl-val { flex: none; min-width: 50px; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.cw input[type=range] { flex: 1 1 100px; min-width: 90px; accent-color: var(--acc); }
+.cw input[type=number], .cw input[type=text], .cw select { width: 84px; border: 1px solid #4a3a30; border-radius: 8px; padding: 2px 6px; background: #17110e; color: var(--ink); }
+.cw textarea { width: 100%; resize: vertical; border: 1px solid #4a3a30; border-radius: 8px; padding: 4px 6px; background: #17110e; color: var(--ink);
+  font: 11.5px/1.35 ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; }
+@media (max-width: 520px) { .cm { width: 214px; } .kl-label { flex-basis: 96px; } }
+.el-tip { position: fixed; z-index: 3000; max-width: 280px; padding: 7px 10px; border-radius: 8px; pointer-events: none;
+  background: #241a15; color: var(--ink); border: 1px solid #6a4a38; box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; opacity: 0; transition: opacity .12s; }
+.el-tip.on { opacity: 1; }

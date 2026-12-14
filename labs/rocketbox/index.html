@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Rocketbox People Lab</title>
+<meta name="description" content="The 115 Microsoft Rocketbox people (MIT) in one place: a gallery, one person at real size with 25 clips and a moving face, and line-ups of a group side by side.">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="lab.css?v=1">
+<link rel="stylesheet" href="rb.css?v=1">
+<script>
+// the on-screen error box comes first, so a crash shows on screen instead of a blank page (a phone has no console)
+(() => {
+  const show = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => { show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+  window.__oops = show;
+})();
+</script>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="The people, in 3D"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div class="el-top">
+  <h1>Rocketbox People</h1><a href="../">All labs</a>
+  <div class="el-views" id="modes" role="toolbar" aria-label="What to show"></div>
+</div>
+<div class="el-status" id="status" aria-live="polite">Starting…</div>
+<div class="el-hint">drag to turn · wheel or pinch to zoom · right-drag or two fingers to slide · Fly in the menu for W A S D</div>
+<main id="gallery" class="rb-gallery" aria-label="Every person"></main>
+<div class="rb-cannot" id="cannot" hidden><h2>The Rocketbox Lab cannot draw here</h2><p></p><a href="../">All labs</a></div>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
