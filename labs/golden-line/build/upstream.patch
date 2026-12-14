@@ -1,0 +1,257 @@
+diff --git a/src/effects/index.js b/src/effects/index.js
+index 72ff710..c6c8526 100644
+--- a/src/effects/index.js
++++ b/src/effects/index.js
+@@ -14,6 +14,8 @@ import { createMotes } from './motes.js';
+ 
+ export async function create(ctx) {
+   const { renderer, camera, atmosphere, tod, world, consist } = ctx;
++  // LAB: steam (with its shadow), birds and dust motes each get a group of their own
++  const sub = (name) => (ctx.labScene ? { ...ctx, scene: ctx.labScene(name) } : ctx);
+ 
+   const t0 = performance.now();
+   const atlas = await bakePuffAtlas(renderer);
+@@ -23,11 +25,11 @@ export async function create(ctx) {
+ 
+   const field = createField();
+   const sceneDepth = viewportDepthTexture();   // one shared depth copy for this module
+-  const smoke = createSmokeRender({ capacity: CAPACITY, atlas, noise3d, field, sceneDepth, ctx });
++  const smoke = createSmokeRender({ capacity: CAPACITY, atlas, noise3d, field, sceneDepth, ctx: sub('steam') });
+   const plume = createPlume({ world, consist });
+-  const shadow = createGroundShadow({ plume, world, sceneDepth, ctx });
+-  const birds = createBirds({ ctx });
+-  const motes = createMotes({ ctx });
++  const shadow = createGroundShadow({ plume, world, sceneDepth, ctx: sub('steam') });
++  const birds = createBirds({ ctx: sub('birds') });
++  const motes = createMotes({ ctx: sub('motes') });
+ 
+   let cpuMs = 0, jumpMs = 0;
+   let snap = true;
+diff --git a/src/main.js b/src/main.js
+index 48ff390..0e6edcd 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -26,6 +26,7 @@ import { createHud } from './ui/hud.js';
+ import { createLoader } from './ui/loader.js';
+ import { createFilm } from './capture/film.js';
+ import { clamp } from './core/math.js';
++import { createLabPanel } from './lab/panel.js';
+ 
+ const params = new URLSearchParams(location.search);
+ const HUD = params.get('hud') !== '0';
+@@ -68,6 +69,25 @@ async function boot() {
+   document.body.appendChild(canvas);
+ 
+   const scene = new THREE.Scene();
++  // LAB: every part of the world adds its meshes to a group of its own, so the lab panel can hide the part
++  // whole. A part is handed a stand-in for the scene that routes add, remove and children to its group and
++  // passes everything else (environment, traverse, ...) through to the real scene.
++  const labGroups = {};
++  function labScene(name) {
++    let group = labGroups[name];
++    if (!group) { group = labGroups[name] = new THREE.Group(); group.name = `lab-${name}`; scene.add(group); }
++    return new Proxy(scene, {
++      get(target, prop) {
++        if (prop === 'add') return (...objects) => { group.add(...objects); return target; };
++        if (prop === 'remove') return (...objects) => { group.remove(...objects); return target; };
++        if (prop === 'children') return group.children;
++        const value = Reflect.get(target, prop, target);
++        return typeof value === 'function' ? value.bind(target) : value;
++      },
++      set(target, prop, value) { return Reflect.set(target, prop, value, target); },
++    });
++  }
++  const lab = { haze: 1, groups: labGroups };
+   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 14000);
+   camera.layers.enable(LAYER.NO_REFLECT);
+ 
+@@ -97,13 +117,13 @@ async function boot() {
+   const origin = createOrigin();
+   const streamer = createStreamer(world);
+   const terrainMaterial = createTerrainMaterial({ textures, atmosphere });
+-  const terrain = createTerrainChunks({ scene, origin, material: terrainMaterial, trackY: track.Y });
++  const terrain = createTerrainChunks({ scene: labScene('terrain'), origin, material: terrainMaterial, trackY: track.Y });
+   streamer.onChunk(terrain);
+ 
+   const ctx = {
+     THREE, renderer, scene, camera, post, world, consist, origin, streamer, atmosphere, lighting, textures, tod,
+     LAYER, g, horizonVisibility,
+-    params,
++    params, labScene,
+   };
+   const modules = {};
+   for (const [name, factory] of [
+@@ -112,7 +132,7 @@ async function boot() {
+   ]) {
+     await loader.stage(name);
+     const t0 = performance.now();
+-    modules[name] = (await factory(ctx)) || {};
++    modules[name] = (await factory({ ...ctx, scene: labScene(name) })) || {};
+     log(`${name} ready in ${(performance.now() - t0).toFixed(0)} ms`);
+   }
+   const moduleList = Object.values(modules);
+@@ -176,7 +196,7 @@ async function boot() {
+     const base = track.Y(trainZ) - 33;
+     state.valleyBase = state.valleyBase === null || state.jumped ? base : state.valleyBase + (base - state.valleyBase) * (1 - Math.exp(-dt * 0.4));
+     atmosphere.uniforms.valleyBase.value = state.valleyBase;
+-    atmosphere.uniforms.hazeScale.value = 1 - inside * 0.9;
++    atmosphere.uniforms.hazeScale.value = (1 - inside * 0.9) * lab.haze;
+     lighting.apply(tod.params);
+ 
+     // The eye. Out of doors it opens wide in the dark of a bore and stays open until the camera itself is
+@@ -472,7 +492,7 @@ async function boot() {
+         cuts: perf.cuts, jumps: perf.jumps, drawCalls: perf.drawCalls, triangles: perf.triangles, worst,
+       };
+     },
+-    modules, world, consist, scene, camera, renderer, post, atmosphere, lighting, tod, cameraman, streamer,
++    modules, world, consist, scene, camera, renderer, post, atmosphere, lighting, tod, cameraman, streamer, lab,
+   });
+   cameraman.on('jump', () => { if (perf.on) perf.jumps++; });
+   // Frame-by-frame rendering of the film (tools/render-video.mjs); idle unless that tool asks for it.
+@@ -513,6 +533,8 @@ async function boot() {
+   hud.show();
+   readyResolve({ ms: Math.round(performance.now() - started) });
+ 
++  if (params.get('lab') !== '0') createLabPanel(window.__ride);
++
+   const startCamera = params.get('cam');
+   if (startCamera && PRESETS[startCamera]) window.__ride.compose({ ...PRESETS[startCamera], keepRunning: true });
+   if (params.get('director') === '1') window.__ride.setDirector(true);
+diff --git a/src/render/atmosphere.js b/src/render/atmosphere.js
+index dd42afc..6571454 100644
+--- a/src/render/atmosphere.js
++++ b/src/render/atmosphere.js
+@@ -34,6 +34,7 @@ export function createAtmosphere({ renderer, scene, textures }) {
+     groundFill: g(1),                             // share of the sky light that reaches ground and crop
+     lamps: g(0),                                  // 0 in daylight → 1 when lamps and windows are lit
+     hazeScale: g(1),                              // interiors and tunnels dim the haze
++    ridges: g(1),                                 // LAB: 0 takes the far ridges out of the sky
+   };
+ 
+   const sunFlat = vec2(Math.sin(SUN_AZIMUTH), Math.cos(SUN_AZIMUTH));
+diff --git a/src/render/pipeline.js b/src/render/pipeline.js
+index 38a73ba..7f87576 100644
+--- a/src/render/pipeline.js
++++ b/src/render/pipeline.js
+@@ -42,8 +42,11 @@ export function createPipeline({ renderer, scene, camera }) {
+     return mix(vec4(0), vec4(input.rgb.mul(keep), input.a), smoothstep(threshold, threshold.add(smoothWidth), v));
+   };
+   pipeline.outputNode = color.add(glow);
++  let bloomScale = 1;   // LAB
+   return {
+     pipeline,
++    set bloomScale(v) { bloomScale = v; },
++    get bloomScale() { return bloomScale; },
+     scenePass,
+     bloom: glow,
+     /**
+@@ -53,7 +56,7 @@ export function createPipeline({ renderer, scene, camera }) {
+      * Both 0 restores the everyday bloom. Uniforms only.
+      */
+     setGlare(open, dazzle = 0) {
+-      glow.strength.value = REST.strength + open * 0.16 + dazzle * 0.4;
++      glow.strength.value = (REST.strength + open * 0.16 + dazzle * 0.4) * bloomScale;
+       glow.radius.value = REST.radius + open * 0.32 + dazzle * 0.38;
+       glow.threshold.value = REST.threshold - open * 0.86 - dazzle * (1 - open) * 0.68;
+       glow.smoothWidth.value = 0.01 + open * 0.3 + dazzle * 0.25;
+diff --git a/src/render/ridges.js b/src/render/ridges.js
+index ce2cf87..4c4bcfd 100644
+--- a/src/render/ridges.js
++++ b/src/render/ridges.js
+@@ -72,7 +72,7 @@ export function createFarRidges({ u, textures, sunFlat, hazeColor }) {
+         const layer = RIDGE_LAYERS[i];
+         const ridge = crest(i, flat, toward);
+         const under = ridge.height.sub(el).toVar();
+-        const cover = smoothstep(pixel.negate(), pixel, ridge.serrated.sub(el));
++        const cover = smoothstep(pixel.negate(), pixel, ridge.serrated.sub(el)).mul(u.ridges);
+         // The air thickens and lights up toward the sun, so the same ridge goes pale gold there.
+         const amount = float(layer.air).add(nearSun.mul((1 - layer.air) * 0.42));
+         // Woods, bare tops and gullies: broad patches on the two nearer ranges, fading with the air.
+diff --git a/src/structures/index.js b/src/structures/index.js
+index ed3301e..b611f5f 100644
+--- a/src/structures/index.js
++++ b/src/structures/index.js
+@@ -188,7 +188,9 @@ export async function create(ctx) {
+   const stats = { slow: [], empty: [], maxJump: 0, steps: 0, maxStep: 0, maxStepKey: '', flushing: false, maxUpdate: 0, sumUpdate: 0, frames: 0, maxAddChunk: 0 };
+   const queue = createJobQueue(stats);
+   const shared = { ctx, helpers, materials, signs, queue };
+-  const trackway = createTrackway(shared);
++  // LAB: the permanent way, and towns with the lineside, each get a group of their own
++  const sub = (name) => (ctx.labScene ? { ...shared, ctx: { ...ctx, scene: ctx.labScene(name) } } : shared);
++  const trackway = createTrackway(sub('track'));
+   createKeepers(scene, materials);
+   const owned = new Set([materials.built, materials.builtInst, materials.masonry, materials.track, materials.lining,
+     materials.wire, materials.ivy, materials.glow, materials.straw, materials.turf, ...materials.signMaterials]);
+@@ -215,9 +217,9 @@ export async function create(ctx) {
+     };
+   }
+ 
+-  const town = createTownBuilder(shared);
++  const town = createTownBuilder(sub('towns'));
+   const builders = { viaduct: buildViaduct, river: buildRiverBridge, tunnel: buildTunnel, town: town.build };
+-  const lineside = createLineside(shared, town.prefabs);
++  const lineside = createLineside(sub('towns'), town.prefabs);
+ 
+   const cab = new THREE.Vector3(), head = new THREE.Vector3();
+   const { layout, terrain } = ctx.world;
+diff --git a/src/ui/controls.js b/src/ui/controls.js
+index f1a1bc8..ad38f31 100644
+--- a/src/ui/controls.js
++++ b/src/ui/controls.js
+@@ -3,6 +3,8 @@ const HINT = 'C driver\'s cab · D director · 1–5 cameras · drag to look ·
+ const SHOT_KEYS = { Digit1: 'drone', Digit2: 'trackside', Digit3: 'bridge', Digit4: 'interior', Digit5: 'tunnel' };
+ const SHOT_NAMES = { drone: '1  Drone', trackside: '2  Trackside', bridge: '3  Viaduct', interior: '4  Window seat', tunnel: '5  Tunnel exit' };
+ const CLICK_SLOP = 6;   // pixels a press may wander and still count as a click or a tap
++// LAB: a click no longer captures the mouse, so the cursor stays free for the lab panel. ?lock=1 brings it back.
++const LOCK_ON_CLICK = new URLSearchParams(location.search).get('lock') === '1';
+ 
+ export function createControls({ element, hud, onGesture, onSelect, onCab, onDirector, onMute, onLook, isDirector, isPhoto, onPhoto, onLeavePhoto }) {
+   const held = new Set();
+@@ -59,17 +61,20 @@ export function createControls({ element, hud, onGesture, onSelect, onCab, onDir
+     onGesture();
+     if (e.button !== 0) return;
+     dragging = true; dragged = 0;
++    element.style.cursor = 'grabbing';
+     pressedAt = { x: e.clientX, y: e.clientY };
+   });
+   addEventListener('pointerup', (e) => {
+     if (dragging && dragged < CLICK_SLOP && !isDirector()) {
+       // In photo mode a click or a tap is the way back. Otherwise it captures the mouse for free look.
+       if (isPhoto?.()) onLeavePhoto?.();
+-      else if (e.pointerType !== 'touch' && !document.pointerLockElement) element.requestPointerLock?.();
++      else if (LOCK_ON_CLICK && e.pointerType !== 'touch' && !document.pointerLockElement) element.requestPointerLock?.();
+     }
+     dragging = false;
++    element.style.cursor = 'grab';
+   });
+-  addEventListener('pointercancel', () => { dragging = false; });
++  addEventListener('pointercancel', () => { dragging = false; element.style.cursor = 'grab'; });
++  element.style.cursor = 'grab';
+   addEventListener('pointermove', (e) => {
+     const locked = document.pointerLockElement === element;
+     if (!dragging && !locked) return;
+diff --git a/src/vegetation/index.js b/src/vegetation/index.js
+index e6f29cd..15f90b0 100644
+--- a/src/vegetation/index.js
++++ b/src/vegetation/index.js
+@@ -9,15 +9,17 @@ import { createGrassSystem } from './grass.js';
+ import { createReeds } from './reeds.js';
+ 
+ export async function create(ctx) {
++  // LAB: trees, grass and reeds each get a group of their own
++  const sub = (name) => (ctx.labScene ? { ...ctx, scene: ctx.labScene(name) } : ctx);
+   const foliage = createFoliageAtlas();
+   const bark = createBarkTexture();
+   const protos = PROTOS.map(buildPrototype);
+   const impostors = await captureImpostors(ctx.renderer, protos, foliage, bark);
+   const wind = createWind(ctx);
+-  const trees = createTreeSystem(ctx, { protos, foliage, bark, impostors, wind });
++  const trees = createTreeSystem(sub('trees'), { protos, foliage, bark, impostors, wind });
+   const grassAtlas = createGrassAtlas();
+-  const grass = createGrassSystem(ctx, { atlas: grassAtlas, wind });
+-  const reeds = createReeds(ctx, { atlas: grassAtlas, wind });
++  const grass = createGrassSystem(sub('grass'), { atlas: grassAtlas, wind });
++  const reeds = createReeds(sub('reeds'), { atlas: grassAtlas, wind });
+ 
+   const api = {
+     update(frame) {
