@@ -5,6 +5,7 @@
 // around the screen by its top bar, and dismissed with an X in the top-right"). A copy, so this lab needs nothing from
 // either game.
 //   THE MASTER MENU: small buttons, one a window; dragged by its top bar; never closes.
+//     The button at the right of its bar minimises it to the bar alone and opens it again (kept with the places).
 //   A WINDOW: dragged by its top bar, closed by its X (or Esc, the one in front); its inside wraps and scrolls up and
 //   down only, never sideways. Where each is and which are open is kept for this browser tab.
 //   const M = makeMenus({ items: [{ id, label, title }], store, onOpen(id, on) })
@@ -21,6 +22,10 @@ export function makeMenus({ items, store = 'ecosystemlab.windows.v1', onOpen = (
   master.className = 'cm'; master.setAttribute('aria-label', title);
   const mbar = document.createElement('div'); mbar.className = 'cm-bar'; mbar.title = 'Drag me anywhere';
   mbar.innerHTML = '<span class="cm-grip" aria-hidden="true">⠿</span><span>' + title + '</span>';
+  // (the master menu MINIMISES, never closes (the game's maker, 2026-12-06: "a master menu ... which can be minimized, but
+  // never closed"): the button at the right of its bar shrinks it to the bar alone and opens it again; kept with the places)
+  const mini = document.createElement('button'); mini.type = 'button'; mini.className = 'cm-min'; mbar.append(mini);
+  let small = false;
   const list = document.createElement('div'); list.className = 'cm-items';
   const btn = {};
   for (const it of items) {
@@ -29,6 +34,20 @@ export function makeMenus({ items, store = 'ecosystemlab.windows.v1', onOpen = (
     list.append(b); btn[it.id] = b;
   }
   master.append(mbar, list); document.body.append(master);
+  // (small: only the bar shows, everything else in the menu (its buttons, a lab's own rows) hidden by the css; its right
+  // edge stays where it was; open windows stay open)
+  function shrink(on, keep = true) {
+    const r = master.getBoundingClientRect();
+    small = !!on; master.classList.toggle('cm-small', small);
+    master.style.maxWidth = small ? Math.ceil(r.width) + 'px' : '';          // (never wider than it is open)
+    const say = small ? 'Open this menu' : 'Shrink this menu to its bar';
+    // (its hover description: where the lab's hover tips have taken the title into data-tip, there)
+    mini.textContent = small ? '+' : '−'; if (mini.dataset.tip != null) mini.dataset.tip = say; else mini.title = say;
+    mini.setAttribute('aria-label', say); mini.setAttribute('aria-expanded', String(!small));
+    if (keep) { master.style.left = '0px'; place(master, r.right - master.offsetWidth, r.top); save(); }          // (measured at the left, where nothing squeezes it)
+  }
+  shrink(false, false);
+  mini.onclick = () => shrink(!small);
   function make(it) {
     const w = document.createElement('section'); w.className = 'cw'; w.id = 'win-' + it.id; w.hidden = true;
     w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', it.label);
@@ -64,7 +83,7 @@ export function makeMenus({ items, store = 'ecosystemlab.windows.v1', onOpen = (
   }
   const at = (el) => [parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0];
   function save() {
-    const s = { master: at(master), open: order.slice(), at: { ...(kept.at || {}) } };
+    const s = { master: at(master), small, open: order.slice(), at: { ...(kept.at || {}) } };
     for (const [id, W] of wins) if (!W.el.hidden) s.at[id] = at(W.el);
     try { sessionStorage.setItem(store, JSON.stringify(s)); } catch (_) { /* not kept */ }
     kept = s;
@@ -107,17 +126,18 @@ export function makeMenus({ items, store = 'ecosystemlab.windows.v1', onOpen = (
     save();
   }
   requestAnimationFrame(() => {
+    if (kept.small) shrink(true, false);
     if (kept.master) place(master, kept.master[0], kept.master[1]);
     // (the real-time lab: under the strip along the top on every screen, so the strip's buttons never hide under it)
     else place(master, innerWidth - master.offsetWidth - GAP, top() + GAP);
     for (const id of kept.open || []) if (items.some((i) => i.id === id)) open(id, true);
   });
-  drag(mbar, master, save);
+  drag(mbar, master, save, (e) => mini.contains(e.target));
   addEventListener('resize', fit);
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !order.length) return;
     const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     open(order[order.length - 1], false);
   });
-  return { master, open, front, fit, isOpen: (id) => !!(wins.get(id) && !wins.get(id).el.hidden), body: (id) => (wins.get(id) || make(items.find((i) => i.id === id))).body };
+  return { master, open, minimise: shrink, isSmall: () => small, front, fit, isOpen: (id) => !!(wins.get(id) && !wins.get(id).el.hidden), body: (id) => (wins.get(id) || make(items.find((i) => i.id === id))).body };
 }

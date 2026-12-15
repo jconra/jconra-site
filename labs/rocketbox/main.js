@@ -13,7 +13,7 @@
 //     from its release v0.1.3 (avatars/, thumbs/, animations/, index.json), Microsoft Rocketbox's licence beside them
 import * as THREE from 'three';
 import { loadAvatar, AvatarAnimator, loadClipSet, clipSetUrl, clipSkeletonFor } from './lib/rocketbox-threejs/index.js';
-import { makeMenus } from './windows.js?v=1';
+import { makeMenus } from './windows.js?v=2';
 import { el, chip, row, group, control, hoverTips } from './ui.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
 import { GROUPS, groupOf, nameOf, CLIP_GROUPS, CLIPS, FACE_SLIDERS, LOOKS, VISEMES } from './people.js?v=1';
